@@ -1,0 +1,930 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * HTTP server for the web page.
+ *
+ * Each request is handled in a separate thread. The threads read copies of the
+ * state and store new settings in @web, which the main loop applies.
+ *
+ * Protection against requests from other web sites through the browser: the
+ * Host header must match (DNS rebinding), and POST /set requires the header
+ * X-Sdr, which other origins cannot send without CORS permission.
+ */
+#include <arpa/inet.h>
+#include <complex.h>
+#include <limits.h>
+#include <math.h>
+#include <signal.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
+#include "adsb.h"
+#include "demod.h"
+#include "netscan.h"
+#include "packets.h"
+#include "web.h"
+
+#define SPECTRUM_MEAN 19 /* FFTs averaged: approx. 10 spectra per second */
+#define FILE_MAX 1048576
+
+pthread_mutex_t web_lock = PTHREAD_MUTEX_INITIALIZER;
+struct web web;
+
+static int web_port;
+static bool web_everyone;
+static char page_dir[PATH_MAX];
+
+/*
+ * Spectrum
+ */
+
+static int spectrum_samples;
+static int spectrum_blocks;
+
+/* Power spectra of the last blocks of 5.12 ms, for spectrum_snr(). */
+#define BLOCKS_KEPT 400
+static float blocks[BLOCKS_KEPT][SPECTRUM];
+static unsigned int block_at;
+
+/* Discard all samples and spectra, after tuning. */
+void spectrum_reset(void)
+{
+	spectrum_samples = 0;
+	spectrum_blocks = 0;
+	memset(blocks, 0, sizeof(blocks));
+}
+
+static int reverse_bits(int v)
+{
+	int bit, r = 0;
+
+	for (bit = 1; bit < SPECTRUM; bit <<= 1, v >>= 1)
+		r = r << 1 | (v & 1);
+	return r;
+}
+
+/* In-place radix-2 FFT, input in bit-reversed order. */
+static void spectrum_fft(float complex x[SPECTRUM])
+{
+	static float complex turn[SPECTRUM / 2];
+	float complex a, b;
+	int half, i, j;
+
+	if (!crealf(turn[0])) {
+		for (i = 0; i < SPECTRUM / 2; i++)
+			turn[i] = cexp(-2 * I * M_PI * i / SPECTRUM);
+	}
+	for (half = 1; half < SPECTRUM; half *= 2) {
+		for (i = 0; i < SPECTRUM; i += 2 * half) {
+			for (j = 0; j < half; j++) {
+				a = x[i + j];
+				b = x[i + j + half] *
+				    turn[j * (SPECTRUM / 2 / half)];
+				x[i + j] = a + b;
+				x[i + j + half] = a - b;
+			}
+		}
+	}
+}
+
+static int compare_power(const void *a, const void *b)
+{
+	const float x = *(const float *)a, y = *(const float *)b;
+
+	return (x > y) - (x < y);
+}
+
+/**
+ * spectrum_snr() - maximum SNR of a signal during the last 2 s
+ * @off: offset from the center of the spectrum, kHz
+ * @half: half of the signal bandwidth, kHz
+ *
+ * Return: SNR in dB, noise measured in the same bandwidth. 0: no signal, or not
+ * above 0 dB.
+ */
+int spectrum_snr(double off, double half)
+{
+	const int from =
+		clamp((off - half + 50) * SPECTRUM / 100, 0, SPECTRUM - 1);
+	const int to =
+		clamp((off + half + 50) * SPECTRUM / 100, from, SPECTRUM - 1);
+	float sorted[SPECTRUM], best = 1, noise, sum;
+	int b, i;
+
+	for (b = 0; b < BLOCKS_KEPT; b++) {
+		memcpy(sorted, blocks[b], sizeof(sorted));
+		qsort(sorted, SPECTRUM, sizeof(*sorted), compare_power);
+		/* Exponential distribution of noise: median = ln 2 * mean. */
+		noise = sorted[SPECTRUM / 2] / .693f;
+		if (noise <= 0)
+			continue;
+		sum = 0;
+		for (i = from; i <= to; i++)
+			sum += blocks[b][i];
+		best = fmaxf(best, sum / (to - from + 1) / noise - 1);
+	}
+	return lrintf(10 * log10f(best));
+}
+
+/**
+ * spectrum_feed() - add samples to the spectrum
+ * @iq: I/Q samples at 100 kS/s
+ * @n: number of samples
+ *
+ * Updates @web.spec approx. 10 times per second.
+ *
+ * Context: Takes web_lock.
+ */
+void spectrum_feed(const int16_t iq[][2], int n)
+{
+	static float complex x[SPECTRUM];
+	static float window[SPECTRUM];
+	static float sum[SPECTRUM];
+	float a;
+	int k, i;
+
+	if (!window[1]) {
+		for (i = 0; i < SPECTRUM; i++)
+			window[i] = (.5 - .5 * cos(2 * M_PI * i / SPECTRUM)) /
+				    (SPECTRUM / 2);
+	}
+
+	for (k = 0; k < n; k++) {
+		i = spectrum_samples++;
+		x[reverse_bits(i)] = (iq[k][0] + I * iq[k][1]) * window[i];
+		if (spectrum_samples < SPECTRUM)
+			continue;
+		spectrum_samples = 0;
+		spectrum_fft(x);
+
+		if (!spectrum_blocks)
+			memset(sum, 0, sizeof(sum));
+		for (i = 0; i < SPECTRUM; i++) {
+			/* Ascending frequency, negative ones first. */
+			a = cabsf(x[(i + SPECTRUM / 2) % SPECTRUM]);
+			blocks[block_at][i] = a * a;
+			sum[i] += a * a;
+		}
+		block_at = (block_at + 1) % BLOCKS_KEPT;
+		if (++spectrum_blocks < SPECTRUM_MEAN)
+			continue;
+		spectrum_blocks = 0;
+
+		pthread_mutex_lock(&web_lock);
+		for (i = 0; i < SPECTRUM; i++)
+			web.spec[i] =
+				10 * log10f(sum[i] / SPECTRUM_MEAN + .000001f);
+		pthread_mutex_unlock(&web_lock);
+	}
+}
+
+/*
+ * Responses
+ */
+
+static void answer(int fd, const char *status, const char *type,
+		   const char *body, size_t n)
+{
+	char buf[400];
+	struct text h = { .buf = buf, .size = sizeof(buf) };
+	ssize_t sent;
+
+	text_add(&h, "HTTP/1.1 %s\r\n", status);
+	text_add(&h, "Content-Type: %s\r\n", type);
+	text_add(&h, "Content-Length: %zu\r\n", n);
+	text_add(&h, "Cache-Control: no-store\r\n");
+	text_add(&h, "Connection: close\r\n");
+	text_add(&h, "X-Content-Type-Options: nosniff\r\n");
+	text_add(&h, "Content-Security-Policy: ");
+	text_add(&h, "default-src 'self' 'unsafe-inline'; img-src data:; ");
+	text_add(&h, "frame-ancestors 'none'\r\n\r\n");
+	if (send(fd, buf, h.len, 0) != (ssize_t)h.len)
+		return;
+
+	while (n) {
+		sent = send(fd, body, n, 0);
+		if (sent <= 0)
+			return;
+		body += sent;
+		n -= sent;
+	}
+}
+
+static void answer_text(int fd, const char *status)
+{
+	answer(fd, status, "text/plain", status, strlen(status));
+}
+
+static void answer_json(int fd, const struct text *t)
+{
+	answer(fd, "200 OK", "application/json", t->buf, t->len);
+}
+
+/* Allocate a response buffer. On failure, sends error 500, returns false. */
+static bool text_alloc(int fd, struct text *t, size_t size)
+{
+	t->buf = malloc(size);
+	t->size = size;
+	t->len = 0;
+	if (!t->buf)
+		answer_text(fd, "500 out of memory");
+	return t->buf;
+}
+
+static struct web *web_copy(void)
+{
+	struct web *w = malloc(sizeof(*w));
+
+	if (w) {
+		pthread_mutex_lock(&web_lock);
+		*w = web;
+		pthread_mutex_unlock(&web_lock);
+	}
+	return w;
+}
+
+static void settings_json(const struct settings *s, struct text *t)
+{
+	text_add(t, "\"khz\":%.3f,\"mode\":\"%s\",\"gain\":%d,\"vol\":%d",
+		 s->khz, mode_names[s->mode], s->gain, s->vol);
+	text_add(t, ",\"sql\":%d,\"mute\":%d,\"width\":%d,\"offset\":%d",
+		 s->sql, s->mute, s->width, s->offset);
+	text_add(t, ",\"hold\":%d,\"dc\":%d,\"job\":%d,\"scan\":%d", s->hold,
+		 s->dc, s->job, s->scan);
+	text_add(t, ",\"from\":%d,\"to\":%d", s->from, s->to);
+	text_add(t, ",\"wmin\":%d,\"wmax\":%d", width_limits[s->mode].min,
+		 width_limits[s->mode].max);
+}
+
+/* GET /state: settings, status and spectrum. */
+static void send_state(int fd)
+{
+	const struct range *r;
+	struct text t;
+	struct web *w;
+	int i;
+
+	if (!text_alloc(fd, &t, SPECTRUM * 9 + 1200))
+		return;
+	w = web_copy();
+	if (!w) {
+		answer_text(fd, "500 out of memory");
+		goto out;
+	}
+
+	text_add(&t, "{");
+	settings_json(&w->set, &t);
+	text_add(&t, ",\"at\":%d,\"db\":%.1f", netscan_mhz(),
+		 isfinite(w->db) ? w->db : -90);
+	text_add(&t, ",\"cpu\":%d,\"gaps\":%d,\"lost\":%u", w->cpu, w->gaps,
+		 w->lost);
+	text_add(&t, ",\"board\":%s,\"center\":%.3f", json_bool(w->board),
+		 w->center);
+	text_add(&t, ",\"silent\":%s,\"tcp\":%d", json_bool(w->silent), w->tcp);
+	text_add(&t, ",\"pieces\":%u,\"gained\":%d", w->pieces, w->gain_used);
+	text_add(&t, ",\"sweeps\":%u,\"hop\":%d", w->sweeps, w->hop + HOP / 2);
+	text_add(&t, ",\"ranges\":[");
+	for (i = 0; i < RANGES; i++) {
+		r = &ranges[i];
+		text_add(&t, "%s[%d,%d,%d,%d]", i ? "," : "", r->min, r->max,
+			 r->proven, r->n);
+	}
+	text_add(&t, "],\"spec\":[");
+	for (i = 0; i < SPECTRUM; i++)
+		text_add(&t, "%s%.1f", i ? "," : "",
+			 isfinite(w->spec[i]) ? w->spec[i] : -60);
+	text_add(&t, "]}");
+	answer_json(fd, &t);
+out:
+	free(w);
+	free(t.buf);
+}
+
+/* Levels of a narrow span, with its center and bin width in kHz. */
+static void add_zoom(struct text *t, const struct web *w)
+{
+	int i;
+
+	text_add(t, "{\"n\":%u,\"parts\":[],\"zoom\":[%.3f,%.7f],\"level\":[",
+		 w->sweeps, w->zoomed, zoom_bin_khz(w->set.fine));
+	for (i = 0; i < ZOOM_LEVELS; i++)
+		text_add(t, "%s%d", i ? "," : "", w->wide[i]);
+	text_add(t, "]}");
+}
+
+/*
+ * GET /sweep: levels in units of 0.5 dB, 256 per 20 MHz, all parts
+ * concatenated, or the levels of a narrow span.
+ */
+static void send_sweep(int fd)
+{
+	const char *comma = "";
+	int r, a, b, i, end;
+	int first = 0; /* index of the first hop of the range */
+	struct text t;
+	struct web *w;
+
+	if (!text_alloc(fd, &t, sizeof(w->wide) * 4 + 400))
+		return;
+	w = web_copy();
+	if (!w) {
+		answer_text(fd, "500 out of memory");
+		goto out;
+	}
+
+	if (w->set.zoom) {
+		add_zoom(&t, w);
+		answer_json(fd, &t);
+		goto out;
+	}
+	text_add(&t, "{\"n\":%u,\"parts\":[", w->sweeps);
+	for (r = 0; r < RANGES; r++) {
+		if (!sweep_part(r, w->set.from, w->set.to, &a, &b))
+			continue;
+		text_add(&t, "%s[%d,%d]", comma, a, b);
+		comma = ",";
+	}
+	text_add(&t, "],\"level\":[");
+	comma = "";
+	for (r = 0; r < RANGES; first += ranges[r++].hops) {
+		if (!sweep_part(r, w->set.from, w->set.to, &a, &b))
+			continue;
+		i = (first + (a - ranges[r].min) / HOP) * HOP_LEVELS;
+		end = i + (b - a) / HOP * HOP_LEVELS;
+		for (; i < end; i++) {
+			text_add(&t, "%s%d", comma, w->wide[i]);
+			comma = ",";
+		}
+	}
+	text_add(&t, "]}");
+	answer_json(fd, &t);
+out:
+	free(w);
+	free(t.buf);
+}
+
+/* GET /aircraft */
+static void send_aircraft(int fd)
+{
+	struct adsb *a;
+	struct text t;
+
+	if (!text_alloc(fd, &t, 80000))
+		return;
+	pthread_mutex_lock(&web_lock);
+	a = adsb_copy();
+	pthread_mutex_unlock(&web_lock);
+	if (a) {
+		adsb_json(a, seconds_now(), &t);
+		answer_json(fd, &t);
+	} else {
+		answer_text(fd, "500 out of memory");
+	}
+	free(a);
+	free(t.buf);
+}
+
+/* GET /nets */
+static void send_nets(int fd)
+{
+	struct netscan *n;
+	struct text t;
+
+	if (!text_alloc(fd, &t, 200000))
+		return;
+	pthread_mutex_lock(&web_lock);
+	n = netscan_copy();
+	pthread_mutex_unlock(&web_lock);
+	if (n) {
+		netscan_json(n, seconds_now(), &t);
+		answer_json(fd, &t);
+	} else {
+		answer_text(fd, "500 out of memory");
+	}
+	free(n);
+	free(t.buf);
+}
+
+/* GET /packets?from=N */
+static void send_packets(int fd, const char *args)
+{
+	struct packet_log *log = malloc(sizeof(*log));
+	struct text t = { 0 };
+	unsigned int from = 0, count;
+
+	if (!log) {
+		answer_text(fd, "500 out of memory");
+		return;
+	}
+	pthread_mutex_lock(&web_lock);
+	*log = packet_log;
+	pthread_mutex_unlock(&web_lock);
+	if (args && !strncmp(args, "from=", 5))
+		from = strtoul(args + 5, NULL, 10);
+	/* The host program was restarted, packet numbers begin at 0. */
+	if (from > log->n)
+		from = 0;
+	count = log->n - from < PACKETS ? log->n - from : PACKETS;
+	if (text_alloc(fd, &t,
+		       count * (PACKET_BYTES * 2 + PACKET_TEXT * 2 + 400) +
+			       100)) {
+		packet_log_json(log, from, &t);
+		answer_json(fd, &t);
+	}
+	free(t.buf);
+	free(log);
+}
+
+/* Send a file from the directory of the executable. */
+static void send_file(int fd, const char *name, const char *type)
+{
+	char path[PATH_MAX + 32];
+	char *buf = NULL;
+	FILE *f;
+
+	snprintf(path, sizeof(path), "%s/%s", page_dir, name);
+	f = fopen(path, "rb");
+	if (f)
+		buf = malloc(FILE_MAX);
+	if (buf)
+		answer(fd, "200 OK", type, buf, fread(buf, 1, FILE_MAX, f));
+	else
+		answer_text(fd, "500 file not found");
+	free(buf);
+	if (f)
+		fclose(f);
+}
+
+/*
+ * Settings: POST /set?khz=2440000&mode=usb
+ */
+
+enum { AS_KHZ, AS_MODE, AS_SWITCH, AS_WHOLE, AS_ROUND, AS_DOWN, AS_UP };
+
+/**
+ * struct order - definition of a query parameter
+ * @name: parameter name
+ * @flag: SET_..., 0: only valid in combination with "scan"
+ * @how: AS_..., value format
+ * @min: minimum value
+ * @max: maximum value
+ * @place: offset in struct settings
+ */
+struct order {
+	const char *name;
+	unsigned int flag;
+	int how;
+	double min;
+	double max;
+	size_t place;
+};
+
+#define PLACE(field) offsetof(struct settings, field)
+
+static const struct order orders[] = {
+	{ "khz", SET_KHZ, AS_KHZ, 1, DIAL_MAX, PLACE(khz) },
+	{ "mode", SET_MODE, AS_MODE, 0, 0, PLACE(mode) },
+	{ "gain", SET_GAIN, AS_WHOLE, -1, 79, PLACE(gain) },
+	{ "vol", SET_VOL, AS_ROUND, 0, 200, PLACE(vol) },
+	{ "sql", SET_SQL, AS_SWITCH, 0, 1, PLACE(sql) },
+	{ "mute", SET_MUTE, AS_SWITCH, 0, 1, PLACE(mute) },
+	{ "width", SET_WIDTH, AS_ROUND, 50, 40000, PLACE(width) },
+	{ "offset", SET_OFFSET, AS_ROUND, -45, 45, PLACE(offset) },
+	{ "hold", SET_HOLD, AS_SWITCH, 0, 1, PLACE(hold) },
+	{ "dc", SET_DC, AS_SWITCH, 0, 1, PLACE(dc) },
+	{ "job", SET_JOB, AS_WHOLE, 0, JOB_FRAMES, PLACE(job) },
+	{ "scan", SET_SCAN, AS_SWITCH, 0, 1, PLACE(scan) },
+	{ "from", 0, AS_DOWN, 0, 7400, PLACE(from) },
+	{ "to", 0, AS_UP, 0, 7400, PLACE(to) },
+	{ "looks", 0, AS_WHOLE, 1, 50, PLACE(looks) },
+	{ "zoom", 0, AS_ROUND, 0, DIAL_MAX, PLACE(zoom) },
+	{ "fine", 0, AS_SWITCH, 0, 1, PLACE(fine) },
+};
+
+/* Return: false unless @s is a number from @lo to @hi. Rejects NaN. */
+static bool read_number(const char *s, double lo, double hi, double *out)
+{
+	char *end;
+
+	*out = strtod(s, &end);
+	return end != s && !*end && *out >= lo && *out <= hi;
+}
+
+/* Parse the value of a parameter. Return: false if it is invalid. */
+static bool read_order(const struct order *o, const char *value,
+		       struct settings *s)
+{
+	void *place = (char *)s + o->place;
+	int *number = place;
+	double v;
+
+	if (o->how == AS_MODE) {
+		*number = mode_by_name(value);
+		return *number < MODES;
+	}
+	if (o->how == AS_SWITCH && strcmp(value, "0") && strcmp(value, "1"))
+		return false;
+	if (!read_number(value, o->min, o->max, &v))
+		return false;
+
+	switch (o->how) {
+	case AS_KHZ:
+		*(double *)place = v;
+		return true;
+	case AS_WHOLE:
+		*number = v;
+		return v == floor(v);
+	case AS_ROUND:
+		*number = lround(v);
+		return true;
+	case AS_UP:
+		*number = ceil(v);
+		return true;
+	default:
+		*number = v;
+		return true;
+	}
+}
+
+static const struct order *find_order(const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(orders); i++) {
+		if (!strcmp(name, orders[i].name))
+			return &orders[i];
+	}
+	return NULL;
+}
+
+/* Return: true if a tuning range overlaps with @from to @to, MHz. */
+static bool can_sweep(int from, int to)
+{
+	int r, a, b;
+
+	for (r = 0; r < RANGES; r++) {
+		if (sweep_part(r, from, to, &a, &b))
+			return true;
+	}
+	return false;
+}
+
+/* Check and complete combinations. Return: false if they conflict. */
+static bool check_orders(struct settings *s, unsigned int *changed)
+{
+	/*
+	 * JOB_AIR cannot be combined with other jobs. Neither can JOB_FRAMES,
+	 * which is the maximum accepted by read_order().
+	 */
+	if (s->job > JOB_AIR && s->job & JOB_AIR)
+		return false;
+	if (s->job) {
+		if (s->scan)
+			return false;
+		if (s->job == JOB_AIR) {
+			s->khz = ADSB_KHZ;
+			*changed |= SET_KHZ;
+		}
+		*changed |= SET_SCAN;
+	}
+	return !s->scan || can_sweep(s->from, s->to);
+}
+
+/* Store the settings in @web for the main loop. */
+static void place_orders(const struct settings *s, unsigned int changed)
+{
+	struct settings *to = &web.set;
+	const struct order *o;
+	size_t i;
+
+	/* Tuning ends a sweep, tuning and sweeps end a job. */
+	if (changed & SET_KHZ)
+		changed |= SET_SCAN;
+	if (changed & SET_SCAN)
+		changed |= SET_JOB;
+
+	pthread_mutex_lock(&web_lock);
+	for (i = 0; i < ARRAY_SIZE(orders); i++) {
+		o = &orders[i];
+		if (o->how == AS_KHZ || !(changed & o->flag))
+			continue;
+		memcpy((char *)to + o->place, (const char *)s + o->place,
+		       sizeof(int));
+	}
+	if (changed & SET_KHZ)
+		to->khz = s->khz;
+	if (s->scan) {
+		to->from = s->from;
+		to->to = s->to;
+		to->looks = s->looks;
+		to->zoom = s->zoom;
+		to->fine = s->fine;
+	}
+	/* A new mode resets the width: discard a pending one. */
+	if (changed & SET_MODE && !(changed & SET_WIDTH))
+		web.changed &= ~SET_WIDTH;
+	web.changed |= changed;
+	pthread_mutex_unlock(&web_lock);
+}
+
+/**
+ * take_orders() - parse and store the settings of a query string
+ * @args: query string without the question mark, modified by the parser
+ *
+ * Settings are stored only if all parameters are valid.
+ *
+ * Return: false if a parameter is invalid.
+ */
+static bool take_orders(char *args)
+{
+	struct settings s = { .looks = 6 };
+	const struct order *o;
+	unsigned int changed = 0;
+	char *save = NULL;
+	char *name, *value;
+
+	for (name = strtok_r(args, "&", &save); name;
+	     name = strtok_r(NULL, "&", &save)) {
+		value = strchr(name, '=');
+		if (!value)
+			return false;
+		*value++ = 0;
+		o = find_order(name);
+		if (!o || !read_order(o, value, &s))
+			return false;
+		changed |= o->flag;
+	}
+	if (!check_orders(&s, &changed))
+		return false;
+	place_orders(&s, changed);
+	return true;
+}
+
+/*
+ * Requests
+ */
+
+/**
+ * header_is() - check the value of a request header
+ * @h: the request
+ * @name: header name
+ * @want: expected value, compared case insensitively
+ *
+ * Return: true if the header occurs exactly once and has this value.
+ */
+static bool header_is(const char *h, const char *name, const char *want)
+{
+	const size_t name_len = strlen(name);
+	const size_t want_len = strlen(want);
+	const char *value;
+	int found = 0;
+
+	for (h = strstr(h, "\r\n"); h; h = strstr(h, "\r\n")) {
+		h += 2;
+		if (strncasecmp(h, name, name_len) || h[name_len] != ':')
+			continue;
+		value = h + name_len + 1;
+		while (*value == ' ')
+			value++;
+		if (strncasecmp(value, want, want_len) ||
+		    value[want_len] != '\r')
+			return false;
+		found++;
+	}
+	return found == 1;
+}
+
+static bool host_is(const char *request, const char *host)
+{
+	char want[300];
+
+	snprintf(want, sizeof(want), "%s:%d", host, web_port);
+	if (header_is(request, "Host", want))
+		return true;
+	/* Browsers omit the default port. */
+	return web_port == 80 && header_is(request, "Host", host);
+}
+
+/* Return: true if Host is the local address of @fd or HOSTNAME.local. */
+static bool host_is_own(int fd, const char *request)
+{
+	char ip[INET_ADDRSTRLEN], name[256] = "", local[270];
+	struct sockaddr_in me;
+	socklen_t len = sizeof(me);
+
+	if (!getsockname(fd, (struct sockaddr *)&me, &len) &&
+	    inet_ntop(AF_INET, &me.sin_addr, ip, sizeof(ip)) &&
+	    host_is(request, ip))
+		return true;
+
+	gethostname(name, sizeof(name) - 1);
+	name[strcspn(name, ".")] = 0;
+	if (!*name)
+		return false;
+	snprintf(local, sizeof(local), "%s.local", name);
+	return host_is(request, local);
+}
+
+/* Prevents DNS rebinding: foreign host names can resolve to this host. */
+static bool host_ok(int fd, const char *request)
+{
+	if (host_is(request, "localhost") || host_is(request, "127.0.0.1"))
+		return true;
+	return web_everyone && host_is_own(fd, request);
+}
+
+static void answer_get(int fd, const char *path, const char *args)
+{
+	if (!strcmp(path, "/state"))
+		send_state(fd);
+	else if (!strcmp(path, "/sweep"))
+		send_sweep(fd);
+	else if (!strcmp(path, "/aircraft"))
+		send_aircraft(fd);
+	else if (!strcmp(path, "/nets"))
+		send_nets(fd);
+	else if (!strcmp(path, "/packets"))
+		send_packets(fd, args);
+	else if (!strcmp(path, "/"))
+		send_file(fd, "index.html", "text/html; charset=utf-8");
+	else if (!strcmp(path, "/bands.js"))
+		send_file(fd, "bands.js", "text/javascript; charset=utf-8");
+	else
+		answer_text(fd, "404 Not Found");
+}
+
+/* @request: complete header, the last line ends with CR LF. */
+static void answer_request(int fd, char *request)
+{
+	const bool get = !strncmp(request, "GET ", 4);
+	const bool post = !strncmp(request, "POST ", 5);
+	const bool known = host_ok(fd, request);
+	const bool ours = header_is(request, "X-Sdr", "1");
+	char *path = request + (post ? 5 : 4);
+	char *args;
+
+	path[strcspn(path, " \r\n")] = 0;
+	args = strchr(path, '?');
+	if (args)
+		*args++ = 0;
+
+	if (!known) {
+		answer_text(fd, "403 Forbidden");
+	} else if (!strcmp(path, "/set")) {
+		if (!post)
+			answer_text(fd, "405 Method Not Allowed");
+		else if (!ours)
+			answer_text(fd, "403 Forbidden");
+		else if (args && take_orders(args))
+			answer_text(fd, "200 OK");
+		else
+			answer_text(fd, "400 Bad Request");
+	} else if (!get) {
+		answer_text(fd, "405 Method Not Allowed");
+	} else {
+		answer_get(fd, path, args);
+	}
+}
+
+static void *client_thread(void *arg)
+{
+	const int fd = (int)(intptr_t)arg;
+	char request[8192] = "";
+	char *end = NULL;
+	size_t n = 0;
+	ssize_t got;
+
+	while (!end && n < sizeof(request) - 1) {
+		got = recv(fd, request + n, sizeof(request) - 1 - n, 0);
+		if (got <= 0)
+			break;
+		n += got;
+		request[n] = 0;
+		end = strstr(request, "\r\n\r\n");
+	}
+	if (end) {
+		end[2] = 0;
+		answer_request(fd, request);
+	}
+	close(fd);
+	return NULL;
+}
+
+static void *listen_thread(void *arg)
+{
+	const struct timeval timeout = { .tv_sec = 2 };
+	const int listener = (int)(intptr_t)arg;
+	pthread_attr_t attr;
+	pthread_t thread;
+	int fd;
+
+	pthread_attr_init(&attr);
+	pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+	for (;;) {
+		fd = accept(listener, NULL, NULL);
+		if (fd < 0) {
+			usleep(10000);
+			continue;
+		}
+		setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+			   sizeof(timeout));
+		setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout,
+			   sizeof(timeout));
+		if (pthread_create(&thread, &attr, client_thread,
+				   (void *)(intptr_t)fd))
+			close(fd);
+	}
+	return NULL;
+}
+
+/**
+ * listen_on() - open a listening TCP socket
+ * @port: port number
+ * @everyone: bind to all addresses, not only to the loopback address
+ * @backlog: maximum number of pending connections
+ *
+ * Return: the socket, or -1 with errno set.
+ */
+int listen_on(int port, bool everyone, int backlog)
+{
+	const struct sockaddr_in a = {
+		.sin_family = AF_INET,
+		.sin_port = htons(port),
+		.sin_addr.s_addr =
+			htonl(everyone ? INADDR_ANY : INADDR_LOOPBACK),
+	};
+	const int fd = socket(AF_INET, SOCK_STREAM, 0);
+	const int on = 1;
+
+	if (fd < 0)
+		return -1;
+	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+	if (bind(fd, (const struct sockaddr *)&a, sizeof(a)) ||
+	    listen(fd, backlog)) {
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+/* The files of the web page are in the directory of the executable. */
+static bool find_page_dir(void)
+{
+	char me[PATH_MAX] = "";
+#ifdef __APPLE__
+	uint32_t n = sizeof(me);
+
+	if (_NSGetExecutablePath(me, &n))
+		return false;
+#else
+	if (readlink("/proc/self/exe", me, sizeof(me) - 1) < 0)
+		return false;
+#endif
+	if (!realpath(me, page_dir))
+		return false;
+	*strrchr(page_dir, '/') = 0;
+	return true;
+}
+
+/**
+ * web_start() - start the web server in a separate thread
+ * @port: TCP port, default 8073
+ * @everyone: accept connections from the network, without a password
+ *
+ * Return: false on error.
+ */
+bool web_start(int port, bool everyone)
+{
+	pthread_t thread;
+	int fd;
+
+	web_port = port;
+	web_everyone = everyone;
+	if (!find_page_dir()) {
+		fputs("cannot locate the web page files\n", stderr);
+		return false;
+	}
+	/* A closed connection must not terminate the program. */
+	signal(SIGPIPE, SIG_IGN);
+	fd = listen_on(port, everyone, 32);
+	if (fd < 0) {
+		perror("web page");
+		return false;
+	}
+	if (pthread_create(&thread, NULL, listen_thread,
+			   (void *)(intptr_t)fd)) {
+		fputs("web page: cannot create thread\n", stderr);
+		close(fd);
+		return false;
+	}
+	return true;
+}

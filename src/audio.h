@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Audio output: sound device or WAV file.
+ */
+#ifndef _AUDIO_H
+#define _AUDIO_H
+
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+/**
+ * struct audio - audio settings and statistics
+ * @volume: linear gain, 1: unity
+ * @muted: output silence, processing continues
+ * @holes: number of buffer underruns
+ */
+struct audio {
+	float volume;
+	bool muted;
+	atomic_uint holes;
+};
+
+extern struct audio audio;
+
+bool audio_start(void);
+void audio_play(float sample);
+void audio_follow_clock(void);
+void wav_header(FILE *f, uint32_t samples);
+int16_t audio_to_int(float v);
+
+#endif /* _AUDIO_H */

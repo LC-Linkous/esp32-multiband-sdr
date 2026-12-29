@@ -1,0 +1,6116 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ESP32-C6 SDR</title>
+<script src="/bands.js"></script>
+<style>
+/* Color palette, dark to match the spectrum and waterfall. */
+:root {
+	color-scheme: dark;
+	--bg: #16181b;
+	--box: #212429;
+	--head: #2a2e34;
+	--button: #31363d;
+	--well: #0b0d10;
+	--line: #343a41;
+	--edge: #474e57;
+	--text: #e3e7eb;
+	--dim: #9aa4ae;
+	--on: #3fa9f5;
+	--ink: #00121f;
+	--good: #4fd17a;
+	--warn: #ffb84d;
+	--type: #ffd257;
+	--bad: #ff8f80;
+	--mono: ui-monospace, Menlo, monospace;
+	--round: 3px;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+/* Page grid: header, side panel and main view, status line */
+body {
+	margin: 0;
+	height: 100dvh;
+	display: grid;
+	grid-template: auto minmax(0, 1fr) auto / 348px minmax(0, 1fr);
+	background: var(--bg);
+	color: var(--text);
+	font: 13px/1.45 system-ui, sans-serif;
+}
+
+header {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 6px 14px;
+	padding: 4px 12px;
+	background: var(--box);
+	border-bottom: 1px solid var(--line);
+}
+
+/* Header toggles: .noside hides the tuner, .nofall spectrum and waterfall */
+@media (min-width: 821px) {
+	.noside {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.noside #side,
+.nofall #right,
+.nofall #ruler,
+.nofall #note,
+.nofall #psplit,
+.nofall .pane,
+.nofall #split {
+	display: none;
+}
+
+.nofall #packets {
+	flex: 1;
+	height: auto !important;
+	border-top: 0;
+}
+
+#side {
+	overflow-y: auto;
+	border-right: 1px solid var(--line);
+	padding: 0;
+	scrollbar-width: thin;
+}
+
+main {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	background: var(--well);
+}
+
+#left {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	position: relative;
+}
+
+#right {
+	flex: none;
+	width: 52px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	padding: 10px 0;
+	background: var(--box);
+	border-left: 1px solid var(--line);
+}
+
+#right input {
+	writing-mode: vertical-lr;
+	direction: rtl;
+	flex: 1 1 0;
+	width: 18px;
+	min-width: 0;
+	min-height: 40px;
+}
+
+#right output {
+	margin-bottom: 10px;
+	font-size: 11px;
+	color: var(--dim);
+}
+
+footer {
+	grid-column: 1 / -1;
+	padding: 4px 12px;
+	background: var(--box);
+	border-top: 1px solid var(--line);
+	color: var(--dim);
+	font-variant-numeric: tabular-nums;
+}
+
+#status.bad {
+	color: var(--bad);
+}
+
+/* Header: frequency display, view buttons, volume, SNR meter */
+#tune {
+	flex: 1 1 340px;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+#entry {
+	flex: none;
+	width: 270px;
+}
+
+#entry[hidden] {
+	display: none;
+}
+
+#dial,
+#typed {
+	font: 600 28px/1.15 var(--mono);
+	background: var(--well);
+	border: 1px solid var(--line);
+	border-radius: var(--round);
+	padding: 0 10px;
+}
+
+#dial {
+	flex: none;
+	display: flex;
+	align-items: baseline;
+	cursor: text;
+	user-select: none;
+	color: #cfeaff;
+}
+
+#dial span {
+	border-radius: 3px;
+}
+
+#dial span.z {
+	color: #39424b;
+}
+
+#dial span.d.at {
+	background: #24425c;
+}
+
+#dial.scan,
+#typed {
+	color: var(--type);
+}
+
+#typed {
+	width: 100%;
+}
+
+#here {
+	flex: 1;
+	min-width: 0;
+	color: var(--dim);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#look {
+	display: flex;
+	gap: 6px;
+}
+
+#sound {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 0 1 200px;
+}
+
+#meter {
+	width: 220px;
+	height: 32px;
+	flex: none;
+	background: var(--well);
+	border-radius: var(--round);
+}
+
+/* Main view: ruler, spectrum, waterfall, packet list, band overview */
+canvas {
+	display: block;
+	width: 100%;
+}
+
+#ruler {
+	height: 118px;
+	flex: none;
+	cursor: grab;
+	touch-action: none;
+	border-bottom: 1px solid var(--line);
+}
+
+#ruler:active {
+	cursor: grabbing;
+}
+
+.pane {
+	position: relative;
+	flex: 1 1 0;
+	min-height: 60px;
+}
+
+.pane canvas {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+	cursor: crosshair;
+	touch-action: none;
+}
+
+.wide #spec,
+.wide #fall {
+	cursor: grab;
+}
+
+.wide #spec:active,
+.wide #fall:active {
+	cursor: grabbing;
+}
+
+#split,
+#psplit {
+	flex: none;
+	height: 6px;
+	background: var(--line);
+	cursor: row-resize;
+	touch-action: none;
+}
+
+#split:hover,
+#psplit:hover {
+	background: var(--on);
+}
+
+#map {
+	height: 58px;
+	flex: none;
+	cursor: pointer;
+	border-top: 1px solid var(--line);
+}
+
+#note {
+	position: absolute;
+	left: 50%;
+	top: 124px;
+	transform: translateX(-50%);
+	z-index: 2;
+	max-width: 92%;
+	padding: 4px 14px;
+	border-radius: 14px;
+	background: #212429e6;
+	color: var(--type);
+	text-align: center;
+	pointer-events: none;
+}
+
+#note:empty,
+.busy #note {
+	display: none;
+}
+
+#note.none {
+	color: var(--bad);
+}
+
+#packets {
+	flex: none;
+	height: 32%;
+	min-height: 130px;
+	display: flex;
+	flex-direction: column;
+	background: var(--box);
+	border-top: 1px solid var(--line);
+	padding: 0 12px;
+}
+
+/* Takes the remaining width, so that its text does not shift the controls */
+#pinfo {
+	flex: 1 1 90px;
+	min-width: 0;
+	overflow: hidden;
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+#plist {
+	flex: 1;
+	min-height: 60px;
+	overflow: auto;
+	scrollbar-width: thin;
+	/* scrollTop is adjusted in packetsAdd() */
+	overflow-anchor: none;
+	outline: none;
+}
+
+#plist table {
+	border-collapse: collapse;
+	width: 100%;
+	font: 12px/1.35 var(--mono);
+}
+
+#plist th {
+	position: sticky;
+	top: 0;
+	background: var(--box);
+	font-family: system-ui, sans-serif;
+}
+
+#plist th,
+#plist td {
+	padding: 1px 12px 1px 4px;
+	border: 0;
+	white-space: nowrap;
+}
+
+/* The Info column takes the remaining width */
+#plist td:last-child {
+	width: 99%;
+	max-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#prows tr {
+	cursor: default;
+}
+
+/* Row color by frame type, see packetClass() */
+#prows .net {
+	background: #1b2a3d;
+}
+
+#prows .control {
+	background: #26262e;
+	color: #a9b0bd;
+}
+
+#prows .data {
+	background: #17302a;
+}
+
+#prows .bad {
+	background: #3d1c1c;
+}
+
+#prows tr:hover {
+	filter: brightness(1.25);
+}
+
+#prows tr.on {
+	background: #2f6fb5;
+	color: #fff;
+}
+
+#pone {
+	flex: none;
+	height: 45%;
+	display: flex;
+	gap: 16px;
+	border-top: 1px solid var(--line);
+	font: 12px/1.45 var(--mono);
+	user-select: text;
+}
+
+#pone[hidden] {
+	display: none;
+}
+
+#pone > div {
+	flex: 1;
+	overflow: auto;
+	padding: 6px 0;
+	scrollbar-width: thin;
+}
+
+#pone b {
+	display: block;
+	margin-top: 4px;
+}
+
+#pone span {
+	display: inline-block;
+	min-width: 130px;
+	color: var(--dim);
+}
+
+#pbytes {
+	white-space: pre;
+}
+
+#pfilter {
+	width: 170px;
+}
+
+#pnone {
+	padding: 14px 0;
+	text-align: center;
+}
+
+/* Side panel: collapsible sections */
+.dock {
+	background: var(--box);
+	border-bottom: 1px solid var(--line);
+	overflow: clip;
+}
+
+.dock > summary {
+	padding: 3px 8px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	background: var(--head);
+	cursor: pointer;
+}
+
+.dock > summary:hover {
+	color: var(--on);
+}
+
+.dock > div {
+	padding: 7px 8px 8px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+}
+
+/* Subsection of a panel section */
+.group {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+
+#scanner {
+	display: grid;
+	gap: 6px;
+}
+
+h3 {
+	margin: 0;
+	color: var(--dim);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+
+#packets > .row {
+	padding: 5px 0;
+}
+
+.ticks {
+	gap: 6px 14px;
+}
+
+.set {
+	display: grid;
+	grid-template-columns: 68px minmax(0, 1fr) 58px;
+	gap: 5px 8px;
+	align-items: center;
+}
+
+.grow {
+	flex: 1;
+}
+
+.dim,
+label {
+	color: var(--dim);
+}
+
+/* Buttons and fields */
+button,
+input,
+select {
+	font: inherit;
+	color: var(--text);
+	background: var(--button);
+	border: 1px solid var(--edge);
+	border-radius: 2px;
+	padding: 2px 8px;
+	min-height: 25px;
+}
+
+button {
+	cursor: pointer;
+}
+
+button:hover {
+	border-color: var(--dim);
+}
+
+select:disabled {
+	opacity: .45;
+}
+
+button.on {
+	background: var(--on);
+	border-color: var(--on);
+	color: var(--ink);
+}
+
+button.on small {
+	color: var(--ink) !important;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+	outline: 2px solid var(--on);
+	outline-offset: 1px;
+}
+
+input:not([type=range]):not([type=checkbox]),
+select {
+	background: var(--well);
+}
+
+input[type=range] {
+	flex: 1;
+	width: 100%;
+	min-width: 60px;
+	height: 16px;
+	padding: 0;
+	border: 0;
+	background: none;
+	accent-color: var(--on);
+}
+
+input[type=checkbox] {
+	accent-color: var(--on);
+	vertical-align: -2px;
+	margin: 0 5px 0 0;
+}
+
+output {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.short {
+	width: 5em;
+}
+
+#search {
+	flex: 1 1 100%;
+}
+
+/* Segmented control: adjacent buttons without a gap */
+.seg {
+	display: inline-flex;
+}
+
+.seg button {
+	border-radius: 0;
+	margin-left: -1px;
+}
+
+.seg button:first-child {
+	border-radius: 2px 0 0 2px;
+	margin: 0;
+}
+
+.seg button:last-child {
+	border-radius: 0 2px 2px 0;
+}
+
+.seg > select {
+	flex: 1;
+	min-width: 0;
+	border-radius: 0;
+	margin-left: -1px;
+}
+
+.seg button.on {
+	z-index: 1;
+}
+
+#modes button,
+.seg.fill button {
+	flex: 1 1 auto;
+	padding: 2px 4px;
+}
+
+#modes button {
+	flex-basis: 0;
+}
+
+/* Fields that span the slider and value columns */
+.set > .wide2,
+.set > select,
+.pair > .row {
+	grid-column: 2 / -1;
+}
+
+/* Toggles in a grid. A label with a checkbox is styled as a button */
+.togs {
+	display: grid;
+	gap: 4px;
+}
+
+.three {
+	grid-template-columns: repeat(3, 1fr);
+}
+
+.five {
+	grid-template-columns: repeat(4, auto) max-content;
+}
+
+.togs > *,
+.tog {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 25px;
+	padding: 2px;
+	border: 1px solid var(--edge);
+	border-radius: 2px;
+	background: var(--button);
+	color: var(--text);
+	font-size: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.tog {
+	padding: 2px 8px;
+}
+
+.togs input,
+.tog input {
+	position: absolute;
+	opacity: 0;
+	min-height: 0;
+	pointer-events: none;
+}
+
+.togs > :hover,
+.tog:hover {
+	border-color: var(--dim);
+}
+
+.togs > .on,
+.togs > :has(:checked),
+.tog:has(:checked) {
+	background: #1d4a6e;
+	border-color: var(--on);
+	color: #fff;
+	font-weight: 400;
+}
+
+.togs > :has(:focus-visible),
+.tog:has(:focus-visible) {
+	outline: 2px solid var(--on);
+	outline-offset: 1px;
+}
+
+/* Flat sliders */
+#side input[type=range] {
+	appearance: none;
+	min-height: 0;
+	cursor: pointer;
+}
+
+#side input[type=range]::-webkit-slider-runnable-track {
+	height: 4px;
+	background: var(--edge);
+}
+
+#side input[type=range]::-moz-range-track {
+	height: 4px;
+	background: var(--edge);
+}
+
+#side input[type=range]::-webkit-slider-thumb {
+	appearance: none;
+	width: 8px;
+	height: 16px;
+	margin-top: -6px;
+	border-radius: 1px;
+	background: var(--on);
+}
+
+#side input[type=range]::-moz-range-thumb {
+	width: 8px;
+	height: 16px;
+	border: 0;
+	border-radius: 1px;
+	background: var(--on);
+}
+
+#pmrs {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 4px;
+}
+
+#pmrs button {
+	padding: 2px 0;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.15;
+}
+
+#pmrs small {
+	display: block;
+	font-size: 10px;
+	font-weight: 400;
+	color: var(--dim);
+}
+
+#jumps {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 3px;
+	margin: 6px 0;
+}
+
+#jumps button {
+	padding: 1px 2px;
+	min-height: 22px;
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+/* Results of the spurious signal test */
+#verdict:empty {
+	display: none;
+}
+
+#verdict div {
+	margin: 6px 0 0;
+	padding: 6px 10px;
+	border-left: 3px solid var(--line);
+	background: #0b0d1080;
+}
+
+#verdict b {
+	display: block;
+}
+
+#verdict .good {
+	border-color: var(--good);
+}
+
+#verdict .fake {
+	border-color: #ff5a4d;
+}
+
+#verdict .own {
+	border-color: var(--warn);
+}
+
+td.good {
+	color: var(--good);
+}
+
+td.fake {
+	color: var(--bad);
+}
+
+td.own {
+	color: var(--warn);
+}
+
+/* Tables */
+table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+td,
+th {
+	text-align: left;
+	padding: 4px;
+	border-bottom: 1px solid var(--line);
+	font-variant-numeric: tabular-nums;
+}
+
+th {
+	color: var(--dim);
+	font-weight: 400;
+}
+
+td {
+	white-space: nowrap;
+}
+
+td button {
+	min-height: 0;
+	padding: 1px 6px;
+}
+
+#nets td,
+#planes td {
+	max-width: 150px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#list td {
+	padding: 4px 3px;
+}
+
+#list button {
+	padding: 1px 4px;
+}
+
+/* The signal table can be wider than the side panel */
+#found {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+
+kbd {
+	font: 11px var(--mono);
+	padding: 1px 6px;
+	border: 1px solid var(--edge);
+	border-radius: 4px;
+	background: var(--well);
+}
+
+#keys {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 5px 12px;
+	margin: 0;
+}
+
+#keys dd {
+	margin: 0;
+	color: var(--dim);
+}
+
+/* Tuning ranges and band plan: nested sections */
+#ranges .row {
+	margin: 2px 0;
+	flex-wrap: nowrap;
+}
+
+#ranges .row b {
+	min-width: 76px;
+	font-variant-numeric: tabular-nums;
+}
+
+#ranges .row.off b {
+	color: var(--dim);
+	font-weight: 400;
+}
+
+#ranges details,
+#chart details {
+	border: 1px solid var(--line);
+	border-radius: 2px;
+	margin: 3px 0;
+	background: var(--bg);
+}
+
+#ranges summary,
+#chart summary {
+	cursor: pointer;
+	padding: 5px 9px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	align-items: baseline;
+}
+
+#ranges details .row {
+	padding: 0 8px;
+}
+
+summary b {
+	font-weight: 600;
+}
+
+summary i {
+	font-style: normal;
+	color: var(--dim);
+	font-variant-numeric: tabular-nums;
+}
+
+summary .r {
+	margin-left: auto;
+}
+
+details.off summary b {
+	color: var(--dim);
+	font-weight: 400;
+}
+
+#chart details.here {
+	border-color: var(--on);
+}
+
+.cat {
+	color: var(--dim);
+	font-weight: 600;
+	margin: 12px 0 2px;
+}
+
+.in {
+	padding: 0 9px 9px;
+	display: grid;
+	gap: 8px;
+}
+
+.in p {
+	margin: 0;
+	color: var(--dim);
+}
+
+.chs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	max-height: 260px;
+	overflow: auto;
+}
+
+.chs button {
+	padding: 2px 7px;
+	text-align: left;
+}
+
+.chs button small {
+	display: block;
+	color: var(--dim);
+	font-variant-numeric: tabular-nums;
+}
+
+.chs button.none {
+	opacity: .45;
+}
+
+@media (max-width: 1080px) {
+	header {
+		flex-wrap: wrap;
+	}
+
+	#tune {
+		flex-basis: 100%;
+	}
+}
+
+/* Narrow screens: main view on top, side panel below */
+@media (max-width: 820px) {
+	body {
+		display: flex;
+		flex-direction: column;
+		height: auto;
+	}
+
+	header {
+		order: 0;
+	}
+
+	main {
+		order: 1;
+		flex: none;
+		height: 66vh;
+	}
+
+	footer {
+		order: 2;
+	}
+
+	#side {
+		order: 3;
+		border: 0;
+		overflow: visible;
+	}
+
+	#tune {
+		width: 100%;
+	}
+
+	#dial,
+	#typed {
+		font-size: clamp(24px, 7vw, 34px);
+	}
+
+	#look {
+		width: 100%;
+		flex-wrap: wrap;
+	}
+
+	#look > * {
+		flex: 1;
+	}
+
+	#sound,
+	#meter {
+		flex: 1 1 140px;
+		width: auto;
+		min-width: 0;
+	}
+
+	button {
+		padding: 7px 10px;
+	}
+}
+</style>
+</head>
+<body>
+<header>
+	<div id="tune">
+		<div id="dial" title="Click and type MHz, then Enter. Or point at a digit: type, scroll, up and down change it, left and right select another"></div>
+		<form id="entry" hidden>
+			<input id="typed" inputmode="decimal" autocomplete="off" aria-label="Frequency in MHz">
+		</form>
+		<div id="here"></div>
+	</div>
+	<div id="look">
+		<button id="wide" title="Swept spectrum, audio off (W)">Wide view</button>
+		<select id="wspan" aria-label="Span" title="Span">
+			<option value="0.1">100 kHz</option>
+			<option value="0.2">200 kHz</option>
+			<option value="0.5">500 kHz</option>
+			<option value="1">1 MHz</option>
+			<option value="2">2 MHz</option>
+			<option value="5">5 MHz</option>
+			<option value="10">10 MHz</option>
+			<option value="20">20 MHz</option>
+			<option value="50">50 MHz</option>
+			<option value="100" selected>100 MHz</option>
+			<option value="200">200 MHz</option>
+			<option value="500">500 MHz</option>
+			<option value="1000">1 GHz</option>
+			<option value="2000">2 GHz</option>
+		</select>
+		<button id="packs" title="Packet list (P)">Packets</button>
+		<button id="fallon" title="Spectrum and waterfall (V)">Waterfall</button>
+		<button id="sideon" title="Tuner panel (T)">Tuner</button>
+	</div>
+	<div id="sound">
+		<button id="mute" title="Mute (M)">Mute</button>
+		<input id="vol" type="range" min="0" max="200" aria-label="Volume" title="Volume">
+		<output id="volv"></output>
+	</div>
+	<canvas id="meter" title="Signal-to-noise ratio within the filter bandwidth"></canvas>
+</header>
+
+<div id="side">
+	<details class="dock" id="d-radio" open>
+		<summary>Receiver</summary>
+		<div>
+			<div id="modes" class="seg"></div>
+			<div class="set">
+				<label for="step">Step</label>
+				<div class="seg wide2">
+					<button data-step="-1" title="Step down (Left)">&minus;</button>
+					<select id="step" class="grow" aria-label="Step">
+						<option value=".001">1 Hz</option>
+						<option value=".01">10 Hz</option>
+						<option value=".1">100 Hz</option>
+						<option value="1">1 kHz</option>
+						<option value="5" selected>5 kHz</option>
+						<option value="12.5">12.5 kHz</option>
+						<option value="100">100 kHz</option>
+						<option value="1000">1 MHz</option>
+						<option value="5000">5 MHz</option>
+						<option value="50000">50 MHz</option>
+					</select>
+					<button data-step="1" title="Step up (Right)">+</button>
+				</div>
+				<label for="width">Bandwidth</label>
+				<input id="width" type="range" min="0" max="100" title="Demodulator filter bandwidth">
+				<output id="widthv"></output>
+				<label for="gain">RF gain</label>
+				<input id="gain" type="range" min="0" max="79" title="Receiver gain index, 0-79">
+				<output id="gainv"></output>
+				<label for="offset">LO offset</label>
+				<input id="offset" type="range" min="-45" max="45" step="5" title="Local oscillator offset from the tuned frequency">
+				<output id="offsetv"></output>
+			</div>
+			<div class="togs five">
+				<button id="auto" title="Automatic gain control. Release time 10 s">AGC</button>
+				<button id="sql" title="Squelch. Threshold is set 6 dB above the present level">Squelch</button>
+				<label title="Keep the LO also when tuning with the dial, within the captured bandwidth"><input type="checkbox" id="hold">LO hold</label>
+				<label title="DC offset removal, 30 Hz notch at the LO frequency"><input type="checkbox" id="dc">DC block</label>
+				<label title="Select the demodulator from the band plan when tuning"><input type="checkbox" id="auto_mode" checked>Auto demod</label>
+			</div>
+			<button id="fake" title="Shifts the LO and classifies the signals in view as valid or spurious (I)">Spurious signal test</button>
+			<div id="verdict" role="status"></div>
+		</div>
+	</details>
+
+	<details class="dock" id="d-tuning" open>
+		<summary>Tuning</summary>
+		<div>
+			<div class="seg fill">
+				<button id="prev" title="Previous channel (,)">&lsaquo; Ch</button>
+				<button id="next" title="Next channel (.)">Ch &rsaquo;</button>
+				<button id="chscan" title="Scan the channels of the current band. Stops on activity">Scan channels</button>
+				<button id="open" title="Show the current band in the band plan">Band plan</button>
+			</div>
+			<div id="ranges"></div>
+		</div>
+	</details>
+
+	<details class="dock" id="d-scan" open>
+		<summary>Scanner</summary>
+		<div>
+			<form id="scanner">
+				<div class="row">
+					<select id="what" class="grow" aria-label="Range"></select>
+					<button id="scan">Scan</button>
+					<button type="button" id="autoscan" title="Stop on a narrowband signal. Resume 3 s after loss of signal">Auto stop</button>
+				</div>
+				<div class="set pair">
+					<label for="from">Range</label>
+					<div class="row">
+						<input id="from" class="short" inputmode="numeric" aria-label="Start, MHz">
+						<span class="dim">-</span>
+						<input id="to" class="short" inputmode="numeric" aria-label="Stop, MHz">
+						<span class="dim">MHz</span>
+					</div>
+					<span class="dim">Passes</span>
+					<div class="row">
+						<span class="seg" id="looks">
+							<button type="button" value="1" title="1 measurement per 20 MHz segment">1</button>
+							<button type="button" value="6" title="6 measurements per 20 MHz segment, maximum retained">6</button>
+						</span>
+						<label class="tog" title="Show harmonics of the 40 MHz reference crystal"><input type="checkbox" id="own">Crystal harmonics</label>
+					</div>
+					<span class="dim">Threshold</span>
+					<div class="row">
+						<span class="seg" id="over" title="Detection threshold above the noise floor">
+							<button type="button" value="8">8</button>
+							<button type="button" value="12">12</button>
+							<button type="button" value="20">20</button>
+							<button type="button" value="30">30</button>
+						</span>
+						<span class="dim">dB</span>
+					</div>
+				</div>
+			</form>
+			<div id="found" class="group" hidden>
+				<b id="info"></b>
+				<div class="row">
+					<button id="checklist" title="Spurious signal test of the 20 strongest narrowband signals">Test for spurs</button>
+					<button id="ignore" title="Exclude all listed signals">Exclude all</button>
+					<button id="forget" title="Clear the exclusion list">Reset</button>
+				</div>
+				<table>
+					<thead>
+						<tr>
+							<th>MHz</th>
+							<th>Width</th>
+							<th>Level</th>
+							<th>Age</th>
+							<th>Test</th>
+							<th></th>
+						</tr>
+					</thead>
+					<tbody id="list"></tbody>
+				</table>
+			</div>
+		</div>
+	</details>
+
+	<details class="dock" id="d-display" open>
+		<summary>Display</summary>
+		<div>
+			<div class="set">
+				<label for="avg">Averaging</label>
+				<input id="avg" type="range" min="0" max="9" value="2">
+				<output id="avgv"></output>
+				<label for="pal">Palette</label>
+				<select id="pal" aria-label="Palette" title="Waterfall palette">
+					<option value="0">Classic</option>
+					<option value="1">Heat</option>
+					<option value="2">Gray</option>
+				</select>
+			</div>
+			<div class="togs three">
+				<label><input type="checkbox" id="fill" checked>Fill</label>
+				<label><input type="checkbox" id="peaks">Peak hold</label>
+				<label title="Channel markers"><input type="checkbox" id="marks" checked>Channels</label>
+			</div>
+		</div>
+	</details>
+
+	<details class="dock" id="d-pmr">
+		<summary>PMR446</summary>
+		<div id="pmr">
+			<div id="pmrs"></div>
+			<button id="pmrscan">Scan channels 1-16</button>
+		</div>
+	</details>
+
+	<details class="dock" id="d-nets">
+		<summary>Wi-Fi / Bluetooth</summary>
+		<div>
+			<div class="togs three">
+				<button data-job="2" title="Networks and channel occupancy, 2.4 GHz">Wi-Fi 2.4 GHz</button>
+				<button data-job="8" title="Bluetooth LE advertisements">Bluetooth LE</button>
+				<button data-job="16" data-mhz="2437" title="Frame capture on one channel">2.4 GHz frames</button>
+				<button data-job="4" title="Channel occupancy, 5 GHz. Experimental">Wi-Fi 5 GHz</button>
+				<button data-job="16" data-mhz="5190" title="Frame capture, channels 36-44 or 52-60. Experimental, short range">5 GHz frames</button>
+			</div>
+			<div id="best" class="dim">Passive scan</div>
+			<table>
+				<tbody id="nets"></tbody>
+			</table>
+		</div>
+	</details>
+
+	<details class="dock" id="d-air">
+		<summary>ADS-B (1090)</summary>
+		<div>
+			<div class="row">
+				<button data-job="1">Receive</button>
+				<span id="airinfo" class="dim">Experimental</span>
+			</div>
+			<table>
+				<tbody id="planes"></tbody>
+			</table>
+		</div>
+	</details>
+
+	<details class="dock" id="d-chart">
+		<summary>Band plan</summary>
+		<div>
+			<div class="row">
+				<input id="search" type="search" placeholder="pmr, 433.92, marine 16, sweden" aria-label="Search the band plan">
+				<select id="cat" class="grow" aria-label="Service">
+					<option value="">All services</option>
+				</select>
+				<label class="tog" title="Only bands within the tuning range"><input type="checkbox" id="reach" checked>Tunable only</label>
+			</div>
+			<div id="count" class="dim"></div>
+			<div id="chart"></div>
+		</div>
+	</details>
+
+	<details class="dock" id="d-keys">
+		<summary>Keyboard</summary>
+		<div>
+			<dl id="keys">
+				<dt><kbd>0</kbd>-<kbd>9</kbd></dt>
+				<dd>frequency entry in MHz, Enter to tune</dd>
+				<dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt>
+				<dd>step down, up. Pointer on dial: select digit</dd>
+				<dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt>
+				<dd>pointer on dial: increment, decrement digit</dd>
+				<dt><kbd>,</kbd> <kbd>.</kbd></dt>
+				<dd>previous, next channel</dd>
+				<dt><kbd>a</kbd> <kbd>f</kbd> <kbd>n</kbd> <kbd>u</kbd> <kbd>l</kbd> <kbd>c</kbd></dt>
+				<dd>AM, FM, NFM, USB, LSB, CW</dd>
+				<dt><kbd>m</kbd></dt>
+				<dd>mute</dd>
+				<dt><kbd>w</kbd></dt>
+				<dd>wide view</dd>
+				<dt><kbd>p</kbd></dt>
+				<dd>packets</dd>
+				<dt><kbd>v</kbd> <kbd>t</kbd></dt>
+				<dd>toggle waterfall, tuner</dd>
+				<dt><kbd>i</kbd></dt>
+				<dd>spurious signal test</dd>
+			</dl>
+		</div>
+	</details>
+</div>
+
+<main>
+	<div id="left">
+		<canvas id="ruler" title="Drag or click: tune. Wheel: zoom"></canvas>
+		<div id="note"></div>
+		<div class="pane" id="p-spec" style="flex-grow: 2">
+			<canvas id="spec"></canvas>
+		</div>
+		<div id="split" title="Resize"></div>
+		<div class="pane" id="p-fall" style="flex-grow: 3">
+			<canvas id="fall"></canvas>
+		</div>
+		<div id="psplit" title="Resize" hidden></div>
+		<section id="packets" hidden>
+			<div class="row">
+				<b>Packets</b>
+				<button id="pwide" title="Set LO offset to 0 for maximum usable bandwidth">Center</button>
+				<span class="dim">Preset</span>
+				<button data-go="433450" title="433.450 MHz, DMR calls, text messages, positions">DMR</button>
+				<button data-go="432500" title="432.500 MHz, amateur radio APRS">APRS</button>
+				<button data-go="439987.5" title="439.9875 MHz, POCSAG (DAPNET)">Pager</button>
+				<button data-go="869037" title="869.037 MHz, FSK, 38400 baud, sync D391D391">869 MHz</button>
+				<button data-job="16" data-mhz="2437" title="Frame capture on one channel">Wi-Fi 2.4 GHz</button>
+				<select id="wch" title="Wi-Fi channel, 2.4 GHz frame capture" disabled></select>
+				<button data-job="16" data-mhz="5190" title="Frame capture, channels 36-44 or 52-60, short range">Wi-Fi 5 GHz</button>
+				<button data-job="10" title="ASTM F3411 Remote ID over Wi-Fi 2.4 GHz and Bluetooth LE">Remote ID</button>
+				<input id="pfilter" type="search" placeholder="Filter" title="Terms are combined with AND. Prefix - excludes a term">
+				<label class="tog" title="Show repeated packets. Off: repetitions are counted in column ×"><input id="prep" type="checkbox">Repeats</label>
+				<button id="pend" class="on" title="Scroll to the latest packet">Follow</button>
+				<button id="pcopy">Copy</button>
+				<button id="pclear">Clear</button>
+				<span id="pinfo" class="dim"></span>
+				<button id="pclose" aria-label="Close" title="Close (P)">&times;</button>
+			</div>
+			<div id="plist" tabindex="0">
+				<table>
+					<thead>
+						<tr>
+							<th>No.</th>
+							<th>Time</th>
+							<th>MHz</th>
+							<th>Source</th>
+							<th>Destination</th>
+							<th>Protocol</th>
+							<th>Bytes</th>
+							<th title="SNR in dB. Wi-Fi 2.4 GHz: RSSI in dBm">SNR</th>
+							<th title="Repetitions">×</th>
+							<th>Info</th>
+						</tr>
+					</thead>
+					<tbody id="prows"></tbody>
+				</table>
+				<div id="pnone" class="dim">No packets. Tuned channel: DMR, APRS, POCSAG. Captured bandwidth: FSK with 1010… preamble.</div>
+			</div>
+			<div id="pone" hidden>
+				<div id="ptree"></div>
+				<div id="pbytes"></div>
+			</div>
+		</section>
+		<canvas id="map" title="Band overview. Click: show in the band plan"></canvas>
+	</div>
+	<div id="right">
+		<label for="zoom">Zoom</label>
+		<input id="zoom" type="range" min="1" max="20" step=".5" value="1">
+		<output id="zoomv"></output>
+		<label for="max">Max</label>
+		<input id="max" type="range" min="10" max="90" value="45" title="Upper limit of the color scale, dB above noise">
+		<output id="maxv"></output>
+		<label for="min">Min</label>
+		<input id="min" type="range" min="-20" max="30" value="-6" title="Lower limit of the color scale, dB above noise">
+		<output id="minv"></output>
+	</div>
+</main>
+<footer id="status" role="status">Connecting</footer>
+
+<script>
+
+/*
+ * Web UI of the receiver. Served by web.c, which implements:
+ *
+ *   GET  /state         settings, status, spectrum of the received 100 kHz
+ *   GET  /sweep         sweep levels in 0.5 dB, bins of 20/256 MHz or, for a
+ *                       narrow span, of the width given in the reply
+ *   GET  /aircraft      ADS-B
+ *   GET  /nets          networks and channel occupancy
+ *   GET  /packets?from= packet log
+ *   POST /set?...       khz, mode, gain, ...; rejected as a whole if one value
+ *                       is invalid
+ *
+ * loop() polls /state, 80 ms after the previous update or 25 ms during a sweep,
+ * and redraws. No libraries, no build step.
+ *
+ * Units: kHz for the tuned frequency and the 100 kHz spectrum, MHz for sweeps,
+ * the wide view and the band plan.
+ */
+
+/* Helper functions */
+
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * make() - create a DOM element
+ * @tag: tag name
+ * @props: properties to set
+ * @kids: child nodes. Strings are inserted as text, never parsed as HTML,
+ *        because many contain received, untrusted data
+ *
+ * Return: the element
+ */
+function make(tag, props = {}, ...kids) {
+	const e = Object.assign(document.createElement(tag), props);
+
+	e.append(...kids);
+	return e;
+}
+
+async function get(path) {
+	return (await fetch(path)).json();
+}
+
+/* Median, used as an estimate of the noise floor. */
+const median = v => [...v].sort((a, b) => a - b)[v.length >> 1];
+
+/**
+ * buttonRow() - give a row of buttons the interface of a select element
+ * @id: ID of the parent element. Each button has a value
+ * @value: initial selection
+ *
+ * Adds a value property to the element. A click dispatches "change".
+ */
+function buttonRow(id, value) {
+	const row = $(id), all = [...row.children];
+	let now;
+
+	Object.defineProperty(row, 'value', {
+		get: () => now,
+		set: v => {
+			now = String(v);
+			for (const b of all)
+				b.classList.toggle('on', b.value === now);
+		}
+	});
+	row.value = value;
+	for (const b of all)
+		b.onclick = () => {
+			row.value = b.value;
+			row.dispatchEvent(new Event('change'));
+		};
+}
+buttonRow('looks', '6');
+buttonRow('over', '12');
+
+/* Communication with the host program */
+
+/*
+ * s: last state received, null before the first reply.
+ * held: time in ms until which settings in replies are considered outdated.
+ * waiting: signal found by a sweep that is being centered, see listen().
+ */
+let s = null, held = 0, waiting = null;
+/* next_: settings not sent yet. sending: a request is in progress. */
+let next_ = null, sending = false;
+
+/**
+ * send() - change receiver settings
+ * @o: settings to change, names as in /set
+ *
+ * The new values are displayed immediately. A /state reply in transit can still
+ * contain the old ones, therefore loop() ignores the settings in replies for
+ * 400 ms after each request.
+ */
+async function send(o) {
+	if (!s)
+		return;
+	held = Date.now() + 400;
+	Object.assign(s, o);
+	show();
+	/* The host selects the filter width of a new mode. */
+	if (o.mode)
+		delete next_?.width;
+	next_ = {...next_, ...o};
+	/* One request at a time: concurrent requests can be reordered. */
+	if (sending)
+		return;
+	sending = true;
+	while (next_) {
+		const q = new URLSearchParams(next_);
+
+		next_ = null;
+		held = Date.now() + 400;
+		try {
+			await fetch('/set?' + q,
+				    {method: 'POST', headers: {'X-Sdr': '1'}});
+		} catch {
+			/* loop() reports the lost connection. */
+		}
+	}
+	sending = false;
+}
+
+/* Highest frequency, kHz. */
+const TOP = 7321e3;
+/**
+ * tune() - set the frequency and stop any sweep, channel scan or job
+ * @khz: frequency in kHz, clamped to 1..TOP
+ * @stay: keep the LO if @khz is within the received 100 kHz. If not set, the
+ *        checkbox "LO hold" applies.
+ */
+const tune = (khz, stay) => {
+	waiting = null;
+	if (!s)
+		return;
+	if (wideOn()) {
+		clearTimeout(later);
+		at0 = null;
+		mean = null;
+	}
+	chs = null;
+	told = 0;
+	send({
+		khz: +clamp(khz, 1, TOP).toFixed(3),
+		hold: stay || $('hold').checked ? 1 : 0,
+		scan: 0,
+		job: 0
+	});
+};
+
+/* Frequency display: digits are changed by typing, scrolling or arrow keys */
+
+/* Place value of each digit in kHz. null: decimal point. */
+const PLACES = [1e6, 1e5, 1e4, 1e3, null, 100, 10, 1, null, .1, .01, .001];
+/*
+ * digit: place value of the selected digit, kHz. Set by the pointer, advanced
+ *        by typing. null: none.
+ * half: partially typed frequency in kHz while it is out of range, for example
+ *       000 when 400 is changed to 050. null: none.
+ */
+let digit = null, half = null;
+
+const focus_ = p => {
+	digit = p;
+	cells.forEach((e, i) => {
+		e.classList.toggle('at', p !== null && PLACES[i] === p);
+	});
+};
+
+/**
+ * overtype() - replace the selected digit and select the next one
+ * @n: new value, 0 to 9
+ */
+function overtype(n) {
+	/* Integer Hz avoids rounding errors. */
+	const place = Math.round(digit * 1000),
+	      hz = Math.round((half ?? dial()) * 1000),
+	      old = Math.floor(hz / place) % 10,
+	      khz = (hz + (n - old) * place) / 1000,
+	      rest = PLACES.slice(PLACES.indexOf(digit) + 1);
+
+	half = null;
+	if (khz >= 1 && khz <= TOP) {
+		tune(khz);
+	} else {
+		half = khz;
+		if (khz > TOP)
+			say('Maximum frequency: 7321 MHz.');
+		show();
+	}
+	focus_(rest.find(p => p !== null) ?? digit);
+}
+
+/* Discard a partially typed frequency. */
+function forget() {
+	if (half === null)
+		return;
+	half = null;
+	show();
+}
+
+/* Create the element of one digit. @p: place value, kHz. */
+function digitCell(p) {
+	const e = make('span', {className: 'd'});
+	let sum = 0;
+
+	e.onpointerenter = () => {
+		forget();
+		focus_(p);
+	};
+	/* Trackpads send many small deltas: accumulate them. */
+	e.addEventListener('wheel', v => {
+		v.preventDefault();
+		sum += v.deltaY;
+		if (Math.abs(sum) >= 30) {
+			tune(dial() - Math.sign(sum) * (digit ?? p));
+			sum = 0;
+		}
+	}, {passive: false});
+	return e;
+}
+
+const cells = PLACES.map(p => p === null ? make('span', {textContent: '.'}) :
+					   digitCell(p));
+$('dial').append(...cells);
+$('dial').onpointerleave = () => {
+	focus_(null);
+	forget();
+};
+
+/**
+ * enter() - replace the frequency display with the input field
+ * @t: initial text. If undefined, the current frequency is inserted, selected
+ */
+function enter(t) {
+	if (!s)
+		return;
+	$('dial').hidden = true;
+	$('entry').hidden = false;
+	$('typed').value = t ?? String(+(dial() / 1e3).toFixed(6));
+	$('typed').focus();
+	if (t === undefined)
+		$('typed').select();
+}
+
+const leave = () => {
+	$('entry').hidden = true;
+	$('dial').hidden = false;
+};
+
+$('dial').onclick = () => enter();
+$('typed').onblur = leave;
+$('typed').onkeydown = e => {
+	if (e.key === 'Escape')
+		leave();
+};
+
+$('entry').onsubmit = e => {
+	e.preventDefault();
+	const v = parseFloat($('typed').value.replace(',', '.'));
+	leave();
+	if (v)
+		go(v * 1e3);
+};
+
+for (const m of ['AM', 'FM', 'NFM', 'USB', 'LSB', 'CW'])
+	$('modes').append(make('button', {
+		textContent: m,
+		onclick: () => send({mode: m})
+	}));
+
+/* Display of the state */
+
+/* Job: 802.11 frame capture, 2.4 or 5 GHz. JOB_FRAMES in netscan.h. */
+const FRAMES = 16;
+/* Jobs for Remote ID: 802.11 at 2.4 GHz and Bluetooth LE. */
+const DRONES = 2 | 8;
+
+/*
+ * Displayed frequency, kHz: center of the wide view, channel of a network scan,
+ * or the tuned frequency.
+ */
+function dial() {
+	if (wideOn())
+		return wide.mid * 1e3;
+	if (+s.job > 1 && +s.job !== FRAMES && s.at)
+		return s.at * 1e3;
+	return s.khz;
+}
+
+/* Text of the status line. */
+function statusText() {
+	const load = `CPU ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}`;
+
+	if (!s.board)
+		return 'No receiver. Connect the native USB port of the board.';
+	if (+s.job === 1)
+		return `ADS-B reception, audio off. ${load}`;
+	if (+s.job === FRAMES)
+		return 'Wi-Fi frame capture, audio off';
+	if (+s.job)
+		return 'Wi-Fi / Bluetooth scan, audio off';
+	if (wideOn())
+		return 'Wide view, audio off. Drag: pan. Wheel: zoom. Click: tune.';
+	if (+s.scan)
+		return 'Sweep, audio off. Click: tune.';
+	return (s.tcp ? 'Audio routed to rtl_tcp client. ' : '') +
+		`Level ${(s.db - FULL).toFixed(0)} dBFS, ${load}`;
+}
+
+/* Update the digits. Leading zeros are dimmed. */
+function showDial() {
+	const t = String(Math.round((half ?? dial()) * 1000)).padStart(10, '0');
+	let i = 0, lead = true;
+
+	PLACES.forEach((p, k) => {
+		if (p === null)
+			return;
+		if (t[i] !== '0' || p === 1e3)
+			lead = false;
+		cells[k].classList.toggle('z', lead);
+		cells[k].textContent = t[i++];
+	});
+}
+
+/*
+ * LO offset from the tuned frequency, kHz. With LO hold, the actual distance
+ * differs from the setting, which applies when the LO is tuned again.
+ */
+const offsetNow = () => +s.hold && !+s.scan && !+s.job && !s.silent ?
+	clamp(Math.round(s.center - s.khz), -45, 45) :
+	s.offset;
+
+/* Update the sliders. Bandwidth and LO offset are skipped while focused. */
+function showSliders() {
+	const auto = s.gain < 0, focus = document.activeElement;
+
+	/* Logarithmic scale from wmin to wmax, the limits of the mode in Hz. */
+	if (focus !== $('width'))
+		$('width').value = 100 * Math.log(s.width / s.wmin) /
+			Math.log(s.wmax / s.wmin);
+	$('widthv').textContent = s.width >= 1000 ?
+		+(s.width / 1e3).toFixed(1) + ' kHz' :
+		s.width + ' Hz';
+	if (!auto)
+		$('gain').value = s.gain;
+	$('gainv').textContent = s.gain;
+	if (auto) {
+		$('gain').value = s.gained;
+		$('gainv').textContent = s.gained + ' AGC';
+	}
+	const off = offsetNow();
+
+	if (focus !== $('offset'))
+		$('offset').value = off;
+	$('offsetv').textContent = (off > 0 ? '+' : '') + off + ' kHz';
+	$('vol').value = s.vol;
+	$('volv').textContent = +s.mute ? 'muted' : s.vol + '%';
+}
+
+/* Update the controls. Called for every /state reply and local change. */
+function show() {
+	const on = (id, v) => $(id).classList.toggle('on', !!v),
+	      page = document.body.classList;
+
+	page.toggle('wide', wideOn());
+	page.toggle('busy', !!+s.job);
+	$('dial').classList.toggle('scan', !!+s.scan || +s.job > 1);
+	showDial();
+	showSliders();
+	on('wide', wideOn());
+	on('auto', s.gain < 0);
+	on('mute', +s.mute);
+	on('sql', +s.sql);
+	on('scan', +s.scan && !wideOn());
+	on('autoscan', auto_);
+	$('dc').checked = !!+s.dc;
+	for (const b of $('modes').children)
+		b.classList.toggle('on', b.textContent === s.mode);
+	/*
+	 * Job 1 is ADS-B. The others are bits: network scans can be combined.
+	 * Remote ID is a fixed combination and has to match exactly. The two
+	 * buttons for frame capture differ in the band.
+	 */
+	for (const b of document.querySelectorAll('[data-job]')) {
+		const j = +b.dataset.job, m = +b.dataset.mhz;
+
+		b.classList.toggle('on', j === 1 || j === DRONES ? +s.job === j :
+					 !!(+s.job & j) &&
+					 (!m || m < 3000 === s.khz < 3e6));
+	}
+	$('wch').disabled = +s.job !== FRAMES || s.khz > 3e6;
+	if (document.activeElement !== $('wch'))
+		$('wch').value = wifiChannel(s.khz);
+	$('status').className = s.board ? '' : 'bad';
+	$('status').textContent = statusText();
+}
+
+/* Passband [from, to], kHz relative to the tuned frequency. */
+function passband() {
+	const w = s.width / 1e3;
+
+	if (s.mode === 'USB')
+		return [.3, .3 + w];
+	if (s.mode === 'LSB')
+		return [-.3 - w, -.3];
+	return [-w / 2, w / 2];
+}
+
+/* Set the filter width. @khz: width in kHz, rounded to 10 Hz. */
+function setWidth(khz) {
+	const hz = clamp(khz * 1e3, s.wmin, s.wmax);
+
+	send({width: Math.round(hz / 10) * 10});
+}
+
+/**
+ * fit() - set the resolution of a canvas to device pixels
+ * @c: canvas. Its content is cleared
+ *
+ * Return: [context, width, height], scaled to CSS pixels
+ */
+const fit = c => {
+	const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+	c.width = Math.round(w * r);
+	c.height = Math.round(h * r);
+	const g = c.getContext('2d');
+	g.setTransform(c.width / w || 1, 0, 0, c.height / h || 1, 0, 0);
+	g.font = '11px system-ui';
+	return [g, w, h];
+};
+
+/* Waterfall palettes: hex RGB nodes, interpolated linearly to 256 entries. */
+const PALS = [
+	'000020 000030 000050 000091 1e90ff ffffff ffff00 fe6d16 ff0000 c60000 750000',
+	'000000 140b34 420a68 932667 dd513a fca50a fcffa4',
+	'000000 ffffff'
+].map(palette);
+
+function palette(text) {
+	const p = text.split(' ').map(
+		x => [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)));
+
+	return Array.from({length: 256}, (_, i) => {
+		const v = i / 255 * (p.length - 1),
+		      k = Math.min(p.length - 2, Math.floor(v));
+
+		return p[k].map((a, j) =>
+			Math.round(a + (p[k + 1][j] - a) * (v - k)));
+	});
+}
+
+/* Palette color as [R, G, B]. @v: level, 0 to 1. */
+const color = v => PALS[$('pal').value][clamp(Math.round(v * 255), 0, 255)];
+/*
+ * floor: noise floor, dB.
+ * mean, peak_: average and maximum per bin, dB.
+ * at0: frequency limits f0, f1 and LO frequency c of the last waterfall line,
+ *      kHz. null: restart the waterfall.
+ * hover: horizontal pointer position in the spectrum or waterfall, CSS pixels.
+ *        null: outside.
+ */
+let floor = null, mean = null, peak_ = null, at0 = null, hover = null;
+/* Center of the zoomed view, kHz. key: LO and zoom it is valid for. */
+const zoomed = {mid: 0, key: ''};
+
+/*
+ * Displayed part of the received 100 kHz, [from, to] in kHz. When zoomed in, it
+ * is recentered only if the tuned frequency leaves it and no drag is active.
+ */
+function view() {
+	const half = 50 / $('zoom').value, key = s.center + ' ' + half;
+
+	if (half >= 50)
+		return [s.center - half, s.center + half];
+	if (key !== zoomed.key ||
+	    (!held_ && Math.abs(s.khz - zoomed.mid) > half)) {
+		zoomed.key = key;
+		zoomed.mid = clamp(s.khz, s.center - 50 + half,
+				   s.center + 50 - half);
+	}
+	return [zoomed.mid - half, zoomed.mid + half];
+}
+
+/* Lower and upper limit of the level scale, dB. */
+function limits() {
+	const n = floor ?? 10, lo = n + +$('min').value;
+
+	return [lo, Math.max(lo + 5, n + +$('max').value)];
+}
+
+/**
+ * sizeFall() - resize the waterfall canvas and preserve its content
+ * @f: canvas
+ * @w: width in device pixels
+ * @h: height in device pixels
+ */
+function sizeFall(f, w, h) {
+	const q = f.getContext('2d');
+	let old = null;
+
+	if (f.width === w && f.height === h)
+		return;
+	if (f.width && f.height) {
+		old = make('canvas', {width: f.width, height: f.height});
+		old.getContext('2d').drawImage(f, 0, 0);
+	}
+	f.width = w;
+	f.height = h;
+	q.fillStyle = '#000';
+	q.fillRect(0, 0, w, h);
+	if (old)
+		q.drawImage(old, 0, 0, w, old.height);
+}
+
+/**
+ * paint() - add a line at the top of the waterfall
+ * @line: function, maps the horizontal position, 0 to 1, to a level, 0 to 1
+ * @move: horizontal shift of the older lines, as a fraction of the width
+ * @lines: height of the line in CSS pixels
+ */
+function paint(line, move, lines = 2) {
+	const f = $('fall'), r = devicePixelRatio || 1,
+	      w = Math.round(f.clientWidth * r),
+	      h = Math.round(f.clientHeight * r), q = f.getContext('2d'),
+	      n = Math.round(lines * r), dx = Math.round(move * w);
+
+	if (!w || !h)
+		return;
+	sizeFall(f, w, h);
+	q.drawImage(f, dx, n);
+	if (dx) {
+		q.fillStyle = '#000';
+		q.fillRect(dx > 0 ? 0 : w + dx, n, Math.abs(dx), h);
+	}
+
+	const im = q.createImageData(w, n);
+
+	for (let x = 0; x < w; x++) {
+		const c = color(line((x + .5) / w));
+
+		for (let y = 0; y < n; y++)
+			im.data.set([c[0], c[1], c[2], 255], (y * w + x) * 4);
+	}
+	q.putImageData(im, 0, 0);
+}
+
+/*
+ * Level of a tone at ADC full scale (amplitude 512), dB.
+ *
+ * FULL: 100 kHz spectrum. The decimation in firmware/main/main.c has a gain of
+ * 128: 20 log10(512 * 128).
+ * FULL_SWEEP: sweep. The power is 2^47 after fft_load() and look() in main.c,
+ * and half_db() converts it to steps of 0.5 dB: (47 * 6.02 - 40) / 2.
+ */
+const FULL = 96.3, FULL_SWEEP = 121.5;
+
+/**
+ * grid() - draw the level grid and the background of the frequency axis
+ * @g: context
+ * @w: width in CSS pixels
+ * @h: height in CSS pixels
+ * @lo: level at the bottom, dB
+ * @hi: level at the top, dB
+ * @full: level of a full-scale tone, dB. Reference of the labels in dBFS
+ *
+ * Return: function that maps a level in dB to a y coordinate
+ */
+function grid(g, w, h, lo, hi, full) {
+	const y = v => h - 18 - clamp((v - lo) / (hi - lo), 0, 1) * (h - 24);
+
+	g.textAlign = 'left';
+	for (let d = Math.ceil((lo - full) / 10) * 10; d + full <= hi;
+	     d += 10) {
+		const v = d + full;
+
+		g.fillStyle = '#2a3036';
+		g.fillRect(0, y(v), w, 1);
+		g.fillStyle = '#7b858e';
+		if (y(v) > 10)
+			g.fillText(d + ' dBFS', 4, y(v) - 3);
+	}
+	g.fillStyle = '#14171b';
+	g.fillRect(0, h - 17, w, 17);
+	return y;
+}
+
+/* Update noise floor, average and peak hold. @a: new spectrum, dB. */
+function learn(a) {
+	const mid = median(a), k = 1 / (1 + +$('avg').value);
+
+	/* Smoothed, because the color scale is relative to the noise floor. */
+	if (!s.silent)
+		floor = floor === null ? mid : floor + (mid - floor) * .05;
+	if (!mean || at0?.c !== s.center) {
+		mean = a.slice();
+		peak_ = a.slice();
+	}
+	a.forEach((v, i) => {
+		mean[i] += (v - mean[i]) * k;
+		peak_[i] = Math.max(peak_[i], v);
+	});
+}
+
+/* Level at a frequency, dB. Linear interpolation between bins. */
+function levelOf(list, khz) {
+	const n = list.length,
+	      p = clamp((khz - s.center + 50) / 100 * n, 0, n - 1.001),
+	      i = Math.floor(p);
+
+	return list[i] + (list[i + 1] - list[i]) * (p - i);
+}
+
+/*
+ * Add the current spectrum to the waterfall. Older lines are shifted to stay
+ * aligned with the frequency axis.
+ */
+function drawLine(f0, f1, lo, hi) {
+	const same = at0 && at0.f1 - at0.f0 === f1 - f0,
+	      moved = at0 ? (at0.f0 - f0) / (f1 - f0) : 0,
+	      fits = same && Math.abs(moved) < 1;
+
+	paint(x => (levelOf(s.spec, f0 + x * (f1 - f0)) - lo) / (hi - lo),
+	      fits ? moved : 0);
+	/* No overlap or different zoom: draw a separator. */
+	if (at0 && !fits) {
+		const q = $('fall').getContext('2d');
+
+		q.fillStyle = '#3fa9f5';
+		q.fillRect(0, 2 * (devicePixelRatio || 1), $('fall').width, 1);
+	}
+	at0 = {f0, f1, c: s.center};
+}
+
+/* Frequency axis. Labels in MHz at multiples of the step, f0 and f1 in kHz. */
+function drawScale(g, w, h, f0, f1) {
+	const step =
+		[.5, 1, 2, 5, 10, 20].find(v => v / (f1 - f0) * w > 75) || 20;
+
+	g.textAlign = 'center';
+	for (let i = Math.ceil(f0 / step); i * step <= f1; i++) {
+		const p = (i * step - f0) / (f1 - f0) * w;
+
+		g.fillStyle = '#2a3036';
+		g.fillRect(p, 0, 1, h - 17);
+		g.fillStyle = '#b4bdc5';
+		if (p > 26 && p < w - 26)
+			g.fillText((i * step / 1e3).toFixed(step < 10 ? 4 : 3),
+				   p, h - 4);
+	}
+}
+
+/* Passband with its two edges. @x: function, maps kHz to pixels. */
+function drawFilter(g, h, x) {
+	const [l, r] = passband(), a = x(s.khz + l), b = x(s.khz + r);
+
+	g.fillStyle = '#ffffff1f';
+	g.fillRect(a, 0, Math.max(2, b - a), h - 17);
+	g.fillStyle = '#ffffff66';
+	g.fillRect(a, 0, 1, h - 17);
+	g.fillRect(b, 0, 1, h - 17);
+}
+
+/**
+ * drawTrace() - draw one curve of the spectrum
+ * @g: context
+ * @w: width in CSS pixels
+ * @h: height in CSS pixels
+ * @level: function, maps an x to a y coordinate
+ * @color: line color
+ * @fill: fill the area below the curve
+ */
+function drawTrace(g, w, h, level, color, fill) {
+	g.beginPath();
+	for (let p = 0; p <= w; p++)
+		g.lineTo(p, level(p));
+	g.strokeStyle = color;
+	g.lineWidth = 1;
+	g.stroke();
+	if (!fill)
+		return;
+	g.lineTo(w, h - 17);
+	g.lineTo(0, h - 17);
+
+	const t = g.createLinearGradient(0, 0, 0, h);
+
+	t.addColorStop(0, '#3fa9f5aa');
+	t.addColorStop(1, '#3fa9f522');
+	g.fillStyle = t;
+	g.fill();
+}
+
+/* Channel markers of the current band. Overlapping labels are omitted. */
+function drawChannels(g, w, h, x) {
+	const b = at_(s.khz / 1e3).find(q => q.b.ch.length)?.b;
+	let last = -99;
+
+	if (!b)
+		return;
+	for (const [mhz, t] of b.ch) {
+		const p = x(mhz * 1e3), tw = g.measureText(t).width + 8;
+
+		if (p < 40 || p > w || p - tw / 2 < last + 2)
+			continue;
+		last = p + tw / 2;
+		g.fillStyle = COLORS[b.cat] + '55';
+		g.fillRect(p, 18, 1, h - 35);
+		g.fillStyle = COLORS[b.cat];
+		g.fillRect(p - tw / 2, 4, tw, 14);
+		g.fillStyle = '#00121f';
+		g.fillText(t, p, 15);
+	}
+}
+
+/*
+ * Results of the spurious signal test, in up to four rows. The displayed
+ * frequency of a spurious signal depends on the LO, see placeNow().
+ */
+function drawVerdicts(g, w, h, x) {
+	const placed = [];
+
+	for (const v of found_) {
+		if (v.kind === 'unclear' || wayOf(s.khz) !== v.n ||
+		    Math.abs(s.center - v.c) > 200)
+			continue;
+
+		const [c, t] = tell(v), p = x(placeNow(v)),
+			  text = c === 'fake' && t !== 'spurious' ?
+				  'spurious: ' + t :
+				  t,
+			  tw = g.measureText(text).width + 8,
+			  mid = clamp(p, tw / 2, w - tw / 2);
+
+		if (p < 0 || p > w)
+			continue;
+
+		const taken = k => placed.some(
+			o => o.k === k &&
+				Math.abs(o.mid - mid) < (o.tw + tw) / 2 + 2);
+		const k = [0, 1, 2, 3].find(k => !taken(k)) ?? 3,
+		      y = 54 + k * 16;
+
+		placed.push({k, mid, tw});
+		g.fillStyle = VERDICT[c];
+		g.fillRect(p - .5, y, 1, h - 17 - y);
+		g.fillRect(mid - tw / 2, y, tw, 14);
+		g.fillStyle = '#00121f';
+		g.fillText(text, mid, y + 11);
+	}
+}
+
+/* Draw spectrum and waterfall of the received 100 kHz. */
+function draw() {
+	learn(s.spec);
+
+	const [f0, f1] = view(), [lo, hi] = limits(),
+		  [g, w, h] = fit($('spec'));
+
+	drawLine(f0, f1, lo, hi);
+
+	const x = f => (f - f0) / (f1 - f0) * w,
+	      khz = p => f0 + p / w * (f1 - f0),
+	      y = grid(g, w, h, lo, hi, FULL);
+
+	drawScale(g, w, h, f0, f1);
+	drawFilter(g, h, x);
+	if ($('peaks').checked)
+		drawTrace(g, w, h, p => y(levelOf(peak_, khz(p))), '#ffd25799');
+	drawTrace(g, w, h, p => y(levelOf(mean, khz(p))), '#d6eeff',
+		  $('fill').checked);
+	g.textAlign = 'center';
+	if ($('marks').checked)
+		drawChannels(g, w, h, x);
+	if (!checking)
+		drawVerdicts(g, w, h, x);
+	g.fillStyle = '#ff4d4d';
+	g.fillRect(x(s.khz) - .5, 0, 1, h - 17);
+	pointer(g, w, h, p => khz(p) / 1e3,
+		p => (levelOf(mean, khz(p)) - FULL).toFixed(0) + ' dBFS, SNR ' +
+			(levelOf(mean, khz(p)) - floor).toFixed(0) + ' dB');
+}
+
+/**
+ * pointer() - draw a line and a label at the pointer position
+ * @g: context
+ * @w: width in CSS pixels
+ * @h: height in CSS pixels
+ * @mhz: function, maps an x coordinate to MHz
+ * @level: function, maps an x coordinate to a level text. Optional
+ */
+function pointer(g, w, h, mhz, level) {
+	if (hover === null || held_)
+		return;
+
+	const t = mhz(hover).toFixed(+s.scan && !(wideOn() && zoom) ? 2 : 4) + ' MHz' +
+		(level ? ', ' + level(hover) : ''),
+	      tw = g.measureText(t).width + 12,
+	      p = clamp(hover + 8, 0, w - tw);
+
+	g.fillStyle = '#ffffff88';
+	g.fillRect(hover, 0, 1, h - 17);
+	g.fillStyle = '#000c';
+	g.fillRect(p, 24, tw, 18);
+	g.fillStyle = '#fff';
+	g.textAlign = 'left';
+	g.fillText(t, p + 6, 37);
+}
+
+/*
+ * SNR in dB: mean power per bin in the passband over the noise floor. Narrow
+ * lines, such as the DC spike, contribute little in a wide passband.
+ */
+function snrNow() {
+	const [l, r] = passband(), n = s.spec.length,
+		  part = f => (s.khz + f - s.center + 50) / 100,
+		  bin = f => clamp(Math.round(part(f) * n), 0, n - 1),
+		  a = bin(l), b = bin(r);
+	let p = 0;
+
+	for (let i = a; i <= b; i++)
+		p += 10 ** ((s.spec[i] - floor) / 10);
+	return Math.max(0, 10 * Math.log10(p / (b - a + 1)));
+}
+
+let snr = 0;
+
+/* SNR meter, 0 to 80 dB. Immediate attack, exponential decay. */
+function meter() {
+	const [g, w, h] = fit($('meter')),
+		     on = s.board && !+s.scan && !+s.job && !s.silent &&
+		floor !== null,
+		     x = d => 6 + clamp(d / 80, 0, 1) * (w - 60),
+		     v = on ? snrNow() : 0,
+		     t = g.createLinearGradient(x(0), 0, x(80), 0);
+
+	snr = v > snr ? v : snr + (v - snr) * .25;
+	g.fillStyle = '#22272c';
+	g.fillRect(x(0), 5, x(80) - x(0), 8);
+	t.addColorStop(0, '#3fa9f5');
+	t.addColorStop(.5, '#4fd17a');
+	t.addColorStop(.8, '#ffd257');
+	t.addColorStop(1, '#ff5a4d');
+	g.fillStyle = t;
+	g.fillRect(x(0), 5, x(snr) - x(0), 8);
+	g.fillStyle = '#98a1aa';
+	g.textAlign = 'center';
+	for (let d = 0; d <= 80; d += 10) {
+		g.fillRect(x(d), 14, 1, d % 20 ? 2 : 4);
+		if (d % 20 === 0 && d)
+			g.fillText(d, x(d) - (d === 80 ? 5 : 0), 28);
+	}
+	g.textAlign = 'left';
+	g.fillText('SNR', 6, 28);
+	g.fillStyle = '#dfe3e7';
+	g.textAlign = 'right';
+	g.font = '600 12px system-ui';
+	g.fillText(on ? snr.toFixed(0) + ' dB' : '-', w - 6, 20);
+}
+
+/* Pointer input in spectrum and waterfall */
+
+/* Pointer state while the button is pressed, see mousePane(). null: none. */
+let held_ = null;
+
+/* Height of the frequency axis below the spectrum, CSS pixels. */
+const AXIS = 17;
+
+/* Largest LO offset in kHz, same as usable_reach() in board.c. */
+const reach_ = () =>
+	47 - (/SB/.test(s.mode) ? s.width + 300 : s.width / 2) / 1e3;
+
+/* Closest frequency that can be tuned without moving the LO, kHz. */
+const within_ = khz => clamp(khz, s.center - reach_(), s.center + reach_());
+
+/* Return: true if x coordinate @px is on the line of the tuned frequency. */
+function onLine(e, px) {
+	if (!s || +s.scan || +s.job)
+		return false;
+
+	const [a, b] = view(),
+	      at = f => (f - a) / (b - a) * e.clientWidth, [l, r] = passband(),
+	      near = clamp((at(r) - at(l)) / 4, 3, 6);
+
+	return Math.abs(px - at(s.khz)) <= near;
+}
+
+/* Filter edge at x coordinate @px: -1 lower, 1 upper, 0 none. */
+function edge(e, px) {
+	if (!s || +s.scan || +s.job)
+		return 0;
+
+	const [a, b] = view(), [l, r] = passband(),
+		  x = f => (s.khz + f - a) / (b - a) * e.clientWidth,
+		  near = Math.min(6, (x(r) - x(l)) / 4);
+
+	/* In SSB modes, the edge next to the carrier is fixed. */
+	if (s.mode !== 'USB' && Math.abs(px - x(l)) < near)
+		return -1;
+	if (s.mode !== 'LSB' && Math.abs(px - x(r)) < near)
+		return 1;
+	return 0;
+}
+
+/* Set the filter width so that one edge is at @khz. */
+function dragEdge(khz) {
+	const f = khz - s.khz;
+
+	if (s.mode === 'USB')
+		setWidth(f - .3);
+	else if (s.mode === 'LSB')
+		setWidth(-f - .3);
+	else
+		setWidth(Math.abs(f) * 2);
+}
+
+/* Tune to @khz, or to a marked channel within @tolerance kHz of it. */
+function clickAt(khz, tolerance) {
+	const band = $('marks').checked &&
+		at_(s.khz / 1e3).find(q => q.b.ch.length)?.b,
+	      c = band &&
+		band.ch.find(c => Math.abs(c[0] * 1e3 - khz) < tolerance);
+
+	if (c)
+		pick(band, c, false, true);
+	else
+		tune(Math.round(khz * 10) / 10, true);
+}
+
+/**
+ * mousePane() - install pointer and wheel handlers, operated as in gqrx
+ * @e: canvas of the spectrum or the waterfall
+ *
+ * Click, drag and wheel tune with the LO held. Dragging the frequency axis
+ * tunes with the LO at a constant offset, unless "LO hold" is set. Dragging a
+ * filter edge changes the filter width. The wheel with Ctrl or Meta zooms.
+ * During a sweep, a click tunes to the frequency at the pointer.
+ */
+function mousePane(e) {
+	const khzAt = v => {
+		const [a, b] = view();
+
+		return a + v.offsetX / e.clientWidth * (b - a);
+	};
+	const axis = v => e.id === 'spec' && !+s.scan &&
+		v.offsetY > e.clientHeight - AXIS;
+	const cursor = v => {
+		if (!s || +s.scan || +s.job)
+			return '';
+		if (axis(v))
+			return 'grab';
+		if (onLine(e, v.offsetX))
+			return 'col-resize';
+		return edge(e, v.offsetX) ? 'ew-resize' : '';
+	};
+	const click = v => {
+		const [a, b] = view();
+
+		clickAt(khzAt(v), (b - a) * 8 / e.clientWidth);
+	};
+	/* Apply the drag in progress, by the type in held_.what. */
+	const drag = v => {
+		const d = held_, [a, b] = view();
+
+		if (d.what === 'edge')
+			dragEdge(khzAt(v));
+		else if (d.what === 'axis')
+			tune(Math.round(10 * (d.khz - (v.clientX - d.x) /
+						      e.clientWidth *
+						      (b - a))) /
+			     10);
+		else
+			tune(Math.round(within_(khzAt(v) + d.off) * 10) / 10,
+			     true);
+	};
+	let sum = 0;
+
+	e.onpointerdown = v => {
+		if (!s || v.button || +s.job)
+			return;
+		e.setPointerCapture(v.pointerId);
+		held_ = {
+			x: v.clientX,
+			khz: s.khz,
+			off: 0,
+			moved: false,
+			late: false,
+			what: 'line'
+		};
+		if (+s.scan)
+			return;
+		if (axis(v)) {
+			held_.what = 'axis';
+			/* Keep the current distance to the LO. */
+			send({offset: offsetNow()});
+		} else if (onLine(e, v.offsetX)) {
+			held_.off = s.khz - khzAt(v);
+		} else if (edge(e, v.offsetX)) {
+			held_.what = 'edge';
+		} else if (within_(khzAt(v)) === khzAt(v)) {
+			click(v);
+		} else {
+			/* Requires the LO to move: wait for pointerup. */
+			held_.late = true;
+		}
+	};
+	e.onpointermove = v => {
+		hover = v.offsetX;
+		if (!held_)
+			e.style.cursor = cursor(v);
+		if (!held_ || +s.scan || +s.job)
+			return;
+		if (Math.abs(v.clientX - held_.x) > 3)
+			held_.moved = true;
+		/* Limit the rate, in ms: moving the LO takes longer. */
+		if (!held_.moved ||
+		    Date.now() - sent < (held_.what === 'axis' ? 90 : 30))
+			return;
+		sent = Date.now();
+		drag(v);
+	};
+	e.onpointerup = v => {
+		const d = held_;
+
+		if (!d)
+			return;
+		if (+s.scan) {
+			auto_ = false;
+			if (levels)
+				listen(mhzAt(v.offsetX / e.clientWidth *
+					     levels.length));
+		} else if (d.moved) {
+			drag(v);
+		} else if (d.late) {
+			click(v);
+		}
+		held_ = null;
+	};
+	e.onpointercancel = () => {
+		held_ = null;
+	};
+	e.onpointerleave = () => {
+		hover = null;
+	};
+	e.addEventListener('wheel', v => {
+		v.preventDefault();
+		if (!s || +s.scan || +s.job)
+			return;
+		if (v.ctrlKey || v.metaKey) {
+			$('zoom').value -= Math.sign(v.deltaY) * .5;
+			saved();
+			return;
+		}
+		sum += v.deltaY;
+		if (Math.abs(sum) >= 30) {
+			tune(s.khz - Math.sign(sum) * $('step').value, true);
+			sum = 0;
+		}
+	}, {passive: false});
+}
+mousePane($('spec'));
+mousePane($('fall'));
+
+/* Splitter between spectrum and waterfall. */
+$('split').onpointerdown = v => $('split').setPointerCapture(v.pointerId);
+$('split').onpointermove = v => {
+	if (!$('split').hasPointerCapture(v.pointerId))
+		return;
+	const a = $('p-spec').getBoundingClientRect(),
+	      b = $('p-fall').getBoundingClientRect(),
+	      p = clamp((v.clientY - a.top) / (b.bottom - a.top), .1, .9);
+
+	$('p-spec').style.flexGrow = p * 5;
+	$('p-fall').style.flexGrow = (1 - p) * 5;
+};
+
+$('split').onpointerup = () => saved();
+/* UI settings, kept in the localStorage of the browser */
+
+/* Element IDs: values, checkboxes. DOCKS: sections, open or closed. */
+const KEEP = ['max', 'min', 'avg', 'pal', 'zoom'],
+      TICK = ['fill', 'peaks', 'marks', 'auto_mode', 'hold'],
+      DOCKS = [...document.querySelectorAll('.dock')];
+
+function labels() {
+	$('zoomv').textContent = $('zoom').value + 'x';
+	$('maxv').textContent = $('max').value + ' dB';
+	$('minv').textContent = $('min').value + ' dB';
+	$('avgv').textContent = $('avg').value === '0' ? 'off' : $('avg').value;
+}
+
+function saved() {
+	const o = {
+		split: $('p-spec').style.flexGrow,
+		high: $('packets').style.height,
+		noside: document.body.classList.contains('noside'),
+		nofall: document.body.classList.contains('nofall')
+	};
+
+	labels();
+	for (const k of KEEP)
+		o[k] = $(k).value;
+	for (const k of TICK)
+		o[k] = $(k).checked;
+	for (const d of DOCKS)
+		o[d.id] = d.open;
+	try {
+		localStorage.setItem('radio', JSON.stringify(o));
+	} catch {
+		/* Storage can be disabled: settings are not kept. */
+	}
+}
+
+function restore() {
+	const o = JSON.parse(localStorage.getItem('radio')) || {};
+
+	for (const k of KEEP)
+		$(k).value = o[k] ?? $(k).value;
+	for (const k of TICK)
+		$(k).checked = o[k] ?? $(k).checked;
+	for (const d of DOCKS)
+		d.open = o[d.id] ?? d.open;
+	if (o.split > 0 && o.split < 5) {
+		$('p-spec').style.flexGrow = o.split;
+		$('p-fall').style.flexGrow = 5 - o.split;
+	}
+	if (/^[\d.]+%$/.test(o.high))
+		$('packets').style.height = o.high;
+	if (o.nofall)
+		showPackets(true);
+	for (const c of ['noside', 'nofall'])
+		document.body.classList.toggle(c, !!o[c]);
+}
+
+function showPackets(on) {
+	$('packets').hidden = $('psplit').hidden = !on;
+	$('packs').classList.toggle('on', on);
+}
+
+/* Update the view buttons in the header. */
+function switches() {
+	const c = document.body.classList;
+
+	$('sideon').classList.toggle('on', !c.contains('noside'));
+	$('fallon').classList.toggle('on', !c.contains('nofall'));
+}
+
+$('sideon').onclick = () => {
+	document.body.classList.toggle('noside');
+	switches();
+	saved();
+};
+
+$('fallon').onclick = () => {
+	/* Without the waterfall, the packet list is always shown. */
+	if (document.body.classList.toggle('nofall') && $('packets').hidden)
+		$('packs').click();
+	at0 = null;
+	switches();
+	saved();
+	if (pfollow)
+		follow(true);
+};
+
+/* Splitter above the packet list. */
+$('psplit').onpointerdown = v => $('psplit').setPointerCapture(v.pointerId);
+$('psplit').onpointermove = v => {
+	if (!$('psplit').hasPointerCapture(v.pointerId))
+		return;
+	const l = $('left').getBoundingClientRect(),
+	      low = $('packets').getBoundingClientRect().bottom;
+
+	$('packets').style.height =
+		clamp((low - v.clientY) / l.height * 100, 15, 75) + '%';
+	if (pfollow)
+		follow(true);
+};
+$('psplit').onpointerup = () => saved();
+
+try {
+	restore();
+} catch {
+	/* Storage disabled or content invalid: use the defaults. */
+}
+switches();
+
+for (const k of [...KEEP, ...TICK])
+	$(k).addEventListener('input', saved);
+for (const d of DOCKS)
+	d.addEventListener('toggle', saved);
+$('peaks').addEventListener('input', () => {
+	mean = null;
+});
+labels();
+/* The band overview is redrawn only if the key in marked changes. */
+addEventListener('resize', () => {
+	marked = '';
+});
+
+/* Buttons, sliders, keys */
+
+/* Tune by @n steps. In the wide view, pan by @n quarters of the span. */
+function step(n) {
+	if (wideOn())
+		look(wide.mid + n * wide.span / 4, wide.span);
+	else
+		tune(dial() + n * $('step').value);
+}
+
+for (const b of document.querySelectorAll('[data-step]'))
+	b.onclick = () => step(+b.dataset.step);
+$('width').oninput = e =>
+	setWidth(s.wmin * (s.wmax / s.wmin) ** (e.target.value / 100) / 1e3);
+$('gain').oninput = e => send({gain: +e.target.value});
+$('offset').oninput = e => send({offset: +e.target.value, hold: 0});
+$('dc').onchange = e => send({dc: +e.target.checked});
+
+$('fake').onclick = () => identify();
+$('checklist').onclick = () => checkList();
+$('hold').onchange = () => saved();
+
+$('auto').onclick = () => send({gain: s.gain < 0 ? +$('gain').value : -1});
+$('vol').oninput = e => send({vol: +e.target.value, mute: 0});
+$('mute').onclick = () => send({mute: +s.mute ? 0 : 1});
+$('sql').onclick = () => send({sql: +s.sql ? 0 : 1});
+
+/*
+ * Release the focus after use of a control with the pointer, as the keyboard
+ * shortcuts are inactive while an input has it. A click without a change of the
+ * value sends no change event. A click on a select opens its menu.
+ */
+function release(e) {
+	const controls = '[type=range], [type=checkbox]' +
+		(e.type === 'change' ? ', select' : '');
+
+	if (e.target.matches(controls) && !e.target.matches(':focus-visible'))
+		e.target.blur();
+}
+
+document.addEventListener('change', release);
+document.addEventListener('click', release);
+
+/* Keyboard shortcuts, active if no input or select has the focus. */
+const KEYS = {
+	ArrowRight: () => step(1),
+	ArrowLeft: () => step(-1),
+	a: () => send({mode: 'AM'}),
+	f: () => send({mode: 'FM'}),
+	n: () => send({mode: 'NFM'}),
+	u: () => send({mode: 'USB'}),
+	l: () => send({mode: 'LSB'}),
+	c: () => send({mode: 'CW'}),
+	m: () => $('mute').click(),
+	w: () => $('wide').click(),
+	i: () => $('fake').click(),
+	p: () => $('packs').click(),
+	v: () => $('fallon').click(),
+	t: () => $('sideon').click(),
+	',': () => channel(-1),
+	'.': () => channel(1)
+};
+
+/*
+ * Handle a key for the selected digit, while the pointer is on the frequency
+ * display. Has priority over KEYS. Return: false if the key is not used.
+ */
+function digitKey(key) {
+	if (key === 'ArrowUp' || key === 'ArrowDown') {
+		half = null;
+		tune(dial() + (key === 'ArrowUp' ? digit : -digit));
+	} else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+		const all = PLACES.filter(p => p !== null),
+		      i = all.indexOf(digit) + (key === 'ArrowLeft' ? -1 : 1);
+
+		focus_(all[clamp(i, 0, all.length - 1)]);
+	} else if (/^[0-9]$/.test(key)) {
+		overtype(+key);
+	} else {
+		return false;
+	}
+	return true;
+}
+document.onkeydown = e => {
+	if (!s || e.metaKey || e.ctrlKey || e.altKey)
+		return;
+	if (digit && !$('dial').hidden && digitKey(e.key)) {
+		e.preventDefault();
+		return;
+	}
+	if (e.target.matches('input, select'))
+		return;
+	if (/^[0-9]$/.test(e.key))
+		enter(e.key);
+	else if (Object.hasOwn(KEYS, e.key))
+		KEYS[e.key]();
+	else
+		return;
+	e.preventDefault();
+};
+
+/* Display of 802.11, Bluetooth LE and ADS-B reception */
+
+/* Closest 802.11 channel at 2.4 GHz, 1 to 13. @khz: frequency in kHz. */
+function wifiChannel(khz) {
+	return Math.max(1, Math.min(13, Math.round((khz - 2407e3) / 5e3)));
+}
+
+/*
+ * Start 802.11 frame capture at the tuned frequency if it is in the band of
+ * @mhz, otherwise at @mhz.
+ */
+function startFrames(mhz) {
+	const [a, b] = mhz < 3000 ? [2400e3, 2484e3] : [5170e3, 5330e3];
+	let khz = s.khz >= a && s.khz <= b ? s.khz : mhz * 1e3;
+
+	if (khz < 3e6)
+		khz = 2407e3 + 5e3 * wifiChannel(khz);
+	if ($('packets').hidden)
+		$('packs').click();
+	send({khz, job: FRAMES});
+}
+
+for (let i = 1; i <= 13; i++)
+	$('wch').append(make('option', {value: i, textContent: `Channel ${i}`}));
+$('wch').onchange = () =>
+	send({khz: 2407e3 + 5e3 * $('wch').value, job: FRAMES});
+
+/*
+ * Start or stop a job. ADS-B, frame capture and Remote ID are exclusive. Other
+ * jobs are bits and can be combined.
+ */
+function toggleJob(j, mhz) {
+	if (!s)
+		return;
+
+	const old = +s.job, alone = [1, FRAMES, DRONES];
+	let n;
+
+	if (alone.includes(j))
+		n = old === j && (!mhz || mhz < 3000 === s.khz < 3e6) ? 0 : j;
+	else
+		n = (alone.includes(old) ? 0 : old) ^ j;
+	waiting = null;
+	auto_ = false;
+	chs = null;
+	if (n === FRAMES)
+		startFrames(mhz);
+	else if (n)
+		send({job: n});
+	else
+		tune(s.khz);
+}
+
+for (const b of document.querySelectorAll('[data-job]'))
+	b.onclick = () => toggleJob(+b.dataset.job, +b.dataset.mhz);
+
+/**
+ * rows() - replace the content of a table
+ * @id: ID of the table body
+ * @list: rows of cells. The first row is the header
+ *
+ * Cells are set as text, because names are received, untrusted data.
+ */
+function rows(id, list) {
+	$(id).replaceChildren(...list.map((line, i) => {
+		const tag = i ? 'td' : 'th';
+
+		return make('tr', {}, ...line.map(
+			x => make(tag, {textContent: x, title: x})));
+	}));
+}
+
+const average = (a, i, n) =>
+	a.slice(i, i + n).reduce((v, x) => v + x, 0) / n;
+/* Index of a 1 MHz cell: 100 from 2400 MHz, then 700 from 5150 MHz. */
+const cell = mhz => mhz < 2500 ? mhz - 2400 : mhz - 5150 + 100;
+let nets = null, nets_at = 0;
+
+/**
+ * rate() - compute the occupancy of a channel
+ * @mhz: center frequency, MHz
+ * @half: half of the bandwidth, MHz. Above 2, the channel is an 802.11 channel
+ *        and the networks found within 20 MHz are included in the score
+ *
+ * Return: busy: fraction of time with activity, 0 to 1. loud: peak level, dB
+ * above noise. same, near: networks on this channel and on overlapping ones.
+ * top: highest RSSI on this channel, dBm. score: 0 is unoccupied.
+ */
+function rate(mhz, half) {
+	const all = half > 2 ?
+		nets.list.filter(q => !q.ble && Math.abs(q.mhz - mhz) < 20) :
+		[],
+	      same = all.filter(q => q.mhz === mhz),
+	      a = cell(mhz - half), b = cell(mhz + half),
+	      busy = average(nets.busy, a, 2 * half);
+	/* Weighted by RSSI above -95 dBm and by proximity in frequency. */
+	const crowd = all.reduce((v, q) => {
+		const strong = Math.max(0, q.dbm + 95) / 60;
+
+		return v + strong * (1 - Math.abs(q.mhz - mhz) / 20);
+	}, 0);
+
+	return {
+		mhz,
+		busy,
+		loud: Math.max(...nets.loud.slice(a, b)),
+		same: same.length,
+		near: all.length - same.length,
+		top: same.reduce((v, q) => Math.max(v, q.dbm), -127),
+		score: busy + crowd * .08
+	};
+}
+
+/* Label below a bar: number of networks on the channel. */
+function crowdText(q, wide) {
+	if (!wide)
+		return q.same || '';
+	return q.same + (q.same === 1 ? ' network' : ' networks');
+}
+
+/**
+ * bars() - draw one bar per channel, height and color by score
+ * @g: context
+ * @x0: left edge
+ * @y0: top edge
+ * @w: width
+ * @h: height, all in CSS pixels
+ * @title: text above the bars
+ * @list: results of rate(), with a name added
+ * @best: entry of @list to mark with a green frame
+ */
+function bars(g, x0, y0, w, h, title, list, best) {
+	const bw = w / list.length, top = y0 + 34, bh = h - 34 - 30;
+
+	g.textAlign = 'left';
+	g.fillStyle = '#dfe3e7';
+	g.font = '600 12px system-ui';
+	g.fillText(title, x0, y0 + 12);
+	g.font = '11px system-ui';
+	g.textAlign = 'center';
+	list.forEach((q, i) => {
+		const x = x0 + i * bw, mid = x + bw / 2, win = q === best,
+		      v = Math.min(1, q.score), t = Math.max(2, v * bh);
+
+		g.fillStyle = '#1b1f24';
+		g.fillRect(x + 1, top, bw - 2, bh);
+		g.fillStyle = v < .1 ? '#4fd17a' :
+			v < .3	     ? '#ffd257' :
+				       '#ff5a4d';
+		g.fillRect(x + 1, top + bh - t, bw - 2, t);
+		if (win) {
+			g.strokeStyle = '#4fd17a';
+			g.lineWidth = 2;
+			g.strokeRect(x + 1, top, bw - 2, bh);
+		}
+		g.fillStyle = win ? '#4fd17a' : '#dfe3e7';
+		if (bw > 17 || i % Math.ceil(18 / bw) === 0)
+			g.fillText(q.name, mid, top + bh + 13);
+		if (bw <= 28)
+			return;
+		g.fillStyle = '#98a1aa';
+		g.fillText(Math.round(q.busy * 100) + '%', mid, top - 4);
+		if (q.same || q.near)
+			g.fillText(crowdText(q, bw > 60), mid, top + bh + 26);
+	});
+}
+
+/*
+ * Clear spectrum and waterfall.
+ * Return: [context, width, height] of each.
+ */
+function blank() {
+	return ['spec', 'fall'].map(id => {
+		const [g, w, h] = fit($(id));
+
+		g.fillStyle = '#0b0d10';
+		g.fillRect(0, 0, w, h);
+		return [g, w, h];
+	});
+}
+
+const WIFI5 = [
+	36,  40,  44,  48,  52,	 56,  60,  64,	100, 104, 108, 112, 116,
+	120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165
+];
+
+/* Fill the table: 802.11 networks, then Bluetooth LE devices. */
+function listNets(all) {
+	const wifi = all.filter(q => !q.ble), ble = all.filter(q => q.ble),
+	      ch = f => f < 2500 ? (f - 2407) / 5 : (f - 5000) / 5,
+	      out = [[`Wi-Fi networks: ${wifi.length}`, 'Ch', 'dBm', '']];
+
+	for (const q of wifi)
+		out.push([
+			q.name || '(hidden) ' + q.id, ch(q.mhz), q.dbm, q.info
+		]);
+	if (ble.length)
+		out.push([`Bluetooth LE devices: ${ble.length}`, '', 'dBm', '']);
+	for (const q of ble)
+		out.push([q.name || q.id, '', q.dbm, q.info]);
+	rows('nets', out);
+}
+
+/* Draw the channel occupancy during a network scan. */
+function networks() {
+	const [[g, w, h], [g2, w2, h2]] = blank(), five = +s.job & 4,
+			  /* The average needs a minimum of captures. */
+		ready = nets.looks[0] > 30,
+			  series = (n, f) => Array.from({length: n}, (_, i) =>
+								      f(i)),
+			  by = (a, b) => a.score - b.score;
+	const wifi = series(13, i => ({name: i + 1, ...rate(2412 + 5 * i, 8)})),
+	      zig = series(16, i => ({name: i + 11, ...rate(2405 + 5 * i, 1)})),
+	      bt = series(
+		      40, i => ({name: i * 2 + 2, ...rate(2402 + 2 * i, 1)})),
+	      /* Channels 1, 6 and 11 do not overlap. */
+	      best = [0, 5, 10].map(i => wifi[i]).sort(by),
+	      zbest = [...zig].sort(by)[0], p = h2 / (five ? 3 : 2);
+
+	bars(g, 12, 6, w - 24, h - 10,
+	     'Wi-Fi 2.4 GHz channel occupancy' +
+		     (ready ? '' : ' (measuring)'),
+	     wifi, ready && best[0]);
+	bars(g2, 12, 6, w2 - 24, p - 8, 'IEEE 802.15.4 (Zigbee, Thread) channel occupancy', zig,
+	     ready && zbest);
+	bars(g2, 12, p + 6, w2 - 24, p - 8,
+	     'Bluetooth occupancy, 24xx MHz', bt);
+	if (five)
+		bars(g2, 12, 2 * p + 6, w2 - 24, p - 8,
+		     'Wi-Fi 5 GHz channel occupancy (experimental, low sensitivity)',
+		     WIFI5.map(c => ({name: c, ...rate(5000 + 5 * c, 8)})));
+	$('best').className = '';
+	$('best').textContent = ready ?
+		`Least occupied: Wi-Fi ch ${best.map(b => b.name).join(' < ')}, Zigbee ch ${zbest.name}` :
+		'Measuring channel occupancy';
+	listNets(nets.list.sort((a, b) => b.dbm - a.dbm));
+}
+
+/* Draw 122 µs of received power: the last message or capture. */
+function drawPulses(g, w, h, a) {
+	const n = a.wave.length;
+
+	g.fillStyle = '#98a1aa';
+	g.fillText(a.good ?
+			   'Last message, 122 µs: preamble and data' :
+			   'Power at 1090 MHz, 122 µs. No message',
+		   12, 18);
+	g.strokeStyle = a.good ? '#4fd17a' : '#3fa9f5';
+	g.beginPath();
+	a.wave.forEach((v, i) => {
+		const y = h - 14 - Math.min(1, Math.sqrt(v / 200)) * (h - 44);
+
+		g.lineTo(i / n * w, y);
+		g.lineTo((i + 1) / n * w, y);
+	});
+	g.stroke();
+}
+
+/* Draw an aircraft at the origin: arrow in track direction and label. */
+function drawPlane(q, p) {
+	q.fillStyle = p.age < 10 ? '#ffd257' : '#7b858e';
+	q.fillText(`${p.call || p.icao} ${p.alt ?? ''}`, 0, 22);
+	q.rotate((p.track || 0) * Math.PI / 180);
+	q.beginPath();
+	q.moveTo(0, -9);
+	q.lineTo(6, 7);
+	q.lineTo(0, 3);
+	q.lineTo(-6, 7);
+	q.fill();
+}
+
+/**
+ * drawMap() - draw a map of the aircraft, north is up
+ * @q: context
+ * @w: width in CSS pixels
+ * @h: height in CSS pixels
+ * @at: aircraft with a position. The map is centered on their mean position
+ *
+ * Equirectangular projection: 111.3 km per degree, longitude scaled by the
+ * cosine of the latitude. Sufficient for the short range of the antenna.
+ */
+function drawMap(q, w, h, at) {
+	const lat = average(at.map(p => p.lat), 0, at.length),
+	      lon = average(at.map(p => p.lon), 0, at.length),
+	      squeeze = Math.cos(lat * Math.PI / 180),
+	      km = p => [(p.lon - lon) * 111.3 * squeeze,
+			 (p.lat - lat) * 111.3],
+	      far = Math.max(20, ...at.map(p => Math.hypot(...km(p)))) * 1.15,
+	      k = Math.min(w, h) / 2 / far,
+	      ring = [5, 10, 20, 50, 100, 200, 500].find(v => v * 3 > far) ??
+		1000;
+
+	q.strokeStyle = '#2a3036';
+	q.fillStyle = '#7b858e';
+	for (let v = ring; v < far; v += ring) {
+		q.beginPath();
+		q.arc(w / 2, h / 2, v * k, 0, 7);
+		q.stroke();
+		q.fillText(v + ' km', w / 2, h / 2 - v * k - 3);
+	}
+	for (const p of at) {
+		const [x, y] = km(p);
+
+		q.save();
+		q.translate(w / 2 + x * k, h / 2 - y * k);
+		drawPlane(q, p);
+		q.restore();
+	}
+}
+
+/* Display ADS-B reception. @a: reply of /aircraft. */
+function aircraft(a) {
+	const [[g, w, h], [q, w2, h2]] = blank(),
+			  list = a.planes.sort((x, y) => x.age - y.age),
+			  at = list.filter(p => p.lat !== undefined);
+
+	drawPulses(g, w, h, a);
+	$('airinfo').textContent = `${a.messages} messages, ${a.pieces} captures`;
+	rows('planes', !list.length ? [] : [
+		['Flight', 'Altitude, ft', 'Speed, kt', 'Age'],
+		...list.map(p => [p.call || p.icao,
+				  p.ground ? 'ground' : p.alt ?? '',
+				  p.kt ?? '',
+				  p.age + ' s'])
+	]);
+	q.textAlign = 'center';
+	if (at.length) {
+		drawMap(q, w2, h2, at);
+	} else {
+		q.fillStyle = '#98a1aa';
+		q.fillText(a.messages ?
+				   'No position data' :
+				   'No aircraft received',
+			   w2 / 2, h2 / 2);
+	}
+	/* Most recent messages, limited by the height. */
+	q.textAlign = 'left';
+	q.fillStyle = '#7b858e';
+	a.log.slice(0, Math.max(0, Math.floor(h2 / 15) - 4))
+		.forEach((m, i) => q.fillText(m[2], 10, 18 + i * 15));
+}
+
+/* Text shown during frame capture. The frames are in the packet list. */
+function framesNote() {
+	const [[g, w, h]] = blank(), first = s.khz > 5250e3 ? 52 : 36,
+	      chip = s.khz < 3e6;
+
+	g.textAlign = 'center';
+	g.fillStyle = '#dfe5ee';
+	g.font = '600 16px system-ui, sans-serif';
+	g.fillText(chip ? `Wi-Fi 2.4 GHz, channel ${wifiChannel(s.khz)}` :
+			  `Wi-Fi 5 GHz, channels ${first}-${first + 8}`,
+		   w / 2, h / 2 - 12);
+	g.fillStyle = '#8b95a5';
+	g.font = '13px system-ui, sans-serif';
+	g.fillText(chip ? `${s.pieces} frames received` :
+			  `${s.pieces} captures of 0.2 ms, 12 per second`,
+		   w / 2, h / 2 + 12);
+	g.fillText(chip ? 'Select a frame in the packet list to decode it.' :
+			  'Low sensitivity: place the transmitter close to the board.',
+		   w / 2, h / 2 + 32);
+}
+
+/* Fetch and display the result of the active job. */
+async function job() {
+	/* restart spectrum and waterfall when the job ends */
+	at0 = null;
+	mean = null;
+	lastn = -1;
+	hold = null;
+	if (+s.job === 1) {
+		aircraft(await get('/aircraft'));
+	} else if (+s.job === FRAMES) {
+		framesNote();
+	} else if (Date.now() - nets_at > 400) {
+		nets = await get('/nets');
+		nets_at = Date.now();
+		networks();
+	}
+}
+
+/*
+ * Spurious signal test
+ *
+ * The mixer is driven by several LO products at once: PLL x n/6 for all n of
+ * one divider setting (see firmware/main/tuning.h). A displayed frequency can
+ * therefore contain signals from several input frequencies.
+ *
+ * Method: shift the LO by d. The displayed frequency of a signal received
+ * through m/6 instead of n/6 changes by d (1 - m/n). For a valid signal, m = n,
+ * it is constant.
+ */
+
+/* LO ratios in sixths, indexed by divider: off, on. Negative: inverted. */
+const HEARS = [[-2, 6, -10, 14, -18], [1, -3, 5, -7, 9, -11, 13, -15, 17]];
+
+/* Colors of the classes returned by tell(). */
+const VERDICT = {fake: '#ff5a4d', good: '#4fd17a', own: '#ffb84d'};
+
+/* Frequency of a bin, kHz. c: center of the 100 kHz span. */
+const kHzAt = (c, i) => c + (i - 256) * 100 / 512;
+
+/* Interpolated level of a capture at f, dB. null: out of span or DC spike. */
+function levelAt(shot, f) {
+	const p = (f - shot.c) * 5.12 + 256, i = Math.floor(p), v = shot.v;
+
+	if (p < 4 || p > 507 || Math.abs(f - shot.c) < .7)
+		return null;
+	return v[i] + (v[i + 1] - v[i]) * (p - i);
+}
+
+/* Strongest bin between two frequencies in kHz, -1: none in the span. */
+function strongest(shot, from, to) {
+	let top = -1;
+
+	for (let i = 4; i < 507; i++) {
+		const f = kHzAt(shot.c, i);
+
+		if (f < from || f > to)
+			continue;
+		if (top < 0 || shot.v[i] > shot.v[top])
+			top = i;
+	}
+	return top;
+}
+
+/* Peak position in fractional bins, by parabolic interpolation. */
+function between(v, i) {
+	const [a, b, c] = [v[i - 1], v[i], v[i + 1]];
+
+	return i + (.5 * (a - c) / (a - 2 * b + c) || 0);
+}
+
+/* Correlation coefficient of two curves, -1 to 1. */
+function alike(x, y) {
+	const mx = average(x, 0, x.length), my = average(y, 0, y.length);
+	let xy = 0, xx = 1e-9, yy = 1e-9;
+
+	x.forEach((u, i) => {
+		xy += (u - mx) * (y[i] - my);
+		xx += (u - mx) ** 2;
+		yy += (y[i] - my) ** 2;
+	});
+	return xy / Math.sqrt(xx * yy);
+}
+
+/**
+ * movedTo() - correlate a signal with its shifted copy in another capture
+ * @q: reference capture
+ * @w: capture with a different LO frequency
+ * @f: frequency of the signal in @q, kHz
+ * @move: expected shift in @w, kHz
+ * @half: half width of the compared section, kHz
+ * @db: level above the noise in @q, dB
+ *
+ * Return: correlation coefficient, 0 if the level in @w is less than a third of
+ * @db above the noise, null if the shifted section is out of the span
+ */
+function movedTo(q, w, f, move, half, db) {
+	const base = median(q.v), low = median(w.v), x = [], y = [],
+	      peak = levelAt(w, f + move);
+
+	for (let d = -half; d <= half; d += .2) {
+		const u = levelAt(q, f + d), v = levelAt(w, f + d + move);
+
+		if (u !== null && v !== null) {
+			x.push(Math.max(0, u - base));
+			y.push(Math.max(0, v - low));
+		}
+	}
+	if (peak === null || x.length < half * 6)
+		return null;
+	return peak - low < db / 3 ? 0 : alike(x, y);
+}
+
+/**
+ * origins() - possible input frequencies of a signal
+ * @c: center of the 100 kHz span, kHz
+ * @n: nominal LO ratio, in sixths of the PLL frequency
+ * @m: LO ratio through which the signal was received, in sixths
+ * @f: displayed frequency, kHz
+ *
+ * The capture unit keeps every 5th sample, 16 MS/s, so frequencies 16 MHz apart
+ * alias. The attenuation of the analog low-pass increases with the distance
+ * from the LO.
+ *
+ * Return: frequencies in kHz, closest to the LO first
+ */
+function origins(c, n, m, f) {
+	const lo = c - (n > 0 ? 4000 : -4000), pll = lo * 6 / Math.abs(n),
+	      raw = -Math.sign(n) * (f - lo), at = [];
+
+	for (const j of [0, -1, 1, 2, -2]) {
+		const o = raw + j * 16000;
+
+		if (Math.abs(o) < 29000)
+			at.push({
+				o,
+				f: pll * Math.abs(m) / 6 - Math.sign(m) * o
+			});
+	}
+	return at.sort((a, b) => Math.abs(a.o) - Math.abs(b.o)).map(x => x.f);
+}
+
+/**
+ * judge() - determine the LO ratio through which a signal was received
+ * @shots: captures {c: center in kHz, v: 512 levels in dB}, one per LO
+ *	frequency. The first one is the reference
+ * @n: nominal LO ratio, in sixths of the PLL frequency
+ * @from: lower limit of the search for the strongest bin, kHz
+ * @to: upper limit, kHz
+ *
+ * Return: object with kind:
+ * 'weak': less than 7 dB above the noise,
+ * 'dc': within 0.5 kHz of the center,
+ * 'unclear': no unambiguous match,
+ * 'stays': received through @n,
+ * 'leak': received through another ratio m,
+ * 'inside': follows the LO, generated behind the mixer.
+ * All except 'weak' have f, frequency in kHz, and db, level above the noise.
+ * The last three also have m, at, see origins(), and mirror. For 'leak', mirror
+ * is set if the signal is an I/Q image, received through -m.
+ */
+function judge(shots, n, from, to) {
+	const q = shots[0], base = median(q.v), top = strongest(q, from, to);
+
+	if (top < 0 || q.v[top] - base < 7)
+		return {kind: 'weak'};
+
+	const f = kHzAt(q.c, between(q.v, top)), db = q.v[top] - base;
+
+	if (Math.abs(f - q.c) < .5)
+		return {kind: 'dc', f, db};
+
+	/* -m: I/Q image. 0: generated behind the mixer */
+	const list = HEARS[n & 1], half = clamp((to - from) / 2, 4, 10),
+	      ways = new Set([n, ...list, ...list.map(m => -m), 0]),
+	      tried = [];
+
+	for (const m of ways) {
+		const got = shots.slice(1)
+				    .map(w => movedTo(q, w, f,
+						      (w.c - q.c) * (1 - m / n),
+						      half, db))
+				    .filter(v => v !== null);
+
+		if (got.length > 1)
+			tried.push([average(got, 0, got.length), m]);
+	}
+	tried.sort((a, b) => b[0] - a[0]);
+
+	/* require a minimum correlation and a margin to the second best */
+	const [best, second] = [tried[0]?.[0] ?? 0, tried[1]?.[0] ?? 0];
+
+	if (best < .55 || best - second < .12)
+		return {kind: 'unclear', f, db};
+
+	const m = tried[0][1];
+
+	return {
+		kind: m === n	? 'stays' :
+			m === 0 ? 'inside' :
+				  'leak',
+		m,
+		f,
+		db,
+		at: origins(q.c, n, m, f),
+		mirror: !list.includes(m)
+	};
+}
+
+/* Peaks within this many bins (2.9 kHz) are merged. */
+const JUMPY = 15;
+/* Bins of the 12 strongest peaks >= 8 dB above the noise, without DC spike. */
+function peaksOf(v) {
+	const b = median(v), dc = i => Math.abs(i - 256),
+	      out = [];
+
+	for (let i = 5; i < 506; i++) {
+		if (v[i] - b < 8 || dc(i) < 6)
+			continue;
+
+		const end = Math.min(507, i + JUMPY);
+		let top = true;
+
+		for (let j = Math.max(4, i - JUMPY); j <= end && top; j++)
+			top = dc(j) < 5 || v[j] < v[i] ||
+				(v[j] === v[i] && j >= i);
+		if (top)
+			out.push(i);
+	}
+	return out.sort((x, y) => v[y] - v[x]).slice(0, 12);
+}
+
+/*
+ * checking: a test is running.
+ * found_: results of examine() for the spectrum display.
+ * checked: {mhz, width, v} for the signal list of the scanner. v: result, null:
+ *	no signal found.
+ * on_: frequency tuned by the test, kHz, 0: not tuned yet.
+ */
+let checking = false, found_ = [], checked = [], on_ = 0;
+const rest = ms => new Promise(f => setTimeout(f, ms));
+
+/* Nominal LO ratio at a frequency, in sixths of the PLL frequency. */
+const wayOf = khz =>
+	(s.ranges.find(([a, b]) => khz / 1e3 >= a && khz / 1e3 < b) ??
+	 s.ranges.at(-1))[3];
+
+/* Is f a harmonic of the 40 MHz crystal? Tolerance 30 ppm. f in kHz. */
+const xtal = f =>
+	crystal(f / 1e3) && Math.abs(f - Math.round(f / 4e4) * 4e4) < f * 3e-5;
+
+/* Displayed frequency at the present LO, kHz. Only valid signals are fixed. */
+const placeNow = v =>
+	v.kind === 'stays' ? v.f : v.f + (s.center - v.c) * (1 - v.m / v.n);
+
+/**
+ * peek() - tune, wait for the PLL and the spectrum, average several spectra
+ * @o: settings to change
+ * @frames: number of spectra
+ *
+ * Throws 0 if the receiver was retuned by another client or the user. The test
+ * is aborted in this case.
+ *
+ * Return: {c: center in kHz, v: 512 levels in dB}
+ */
+async function peek(o, frames = 5) {
+	const v = new Float64Array(512);
+	let c = 0;
+
+	if (on_ && (Math.abs(s.khz - on_) > .01 || +s.scan || +s.job))
+		throw 0;
+	if (o.khz)
+		o.khz = on_ = +o.khz.toFixed(3);
+	/* hold = 0: retune the LO with the frequency */
+	send({...o, hold: 0});
+	await rest(420);
+	for (let i = 0; i < frames; i++) {
+		const q = await get('/state');
+
+		if (i && q.center !== c)
+			throw 0;
+		c = q.center;
+		q.spec.forEach((x, j) => {
+			v[j] += x / frames;
+		});
+		await rest(105);
+	}
+	return {c, v};
+}
+
+/**
+ * loudest() - find the frequency with the highest level
+ * @places: frequencies, kHz
+ * @listen: async function, returns the level at a frequency, dB
+ *
+ * Return: {f: frequency in kHz, db: level, lead: margin to the second, dB}
+ */
+async function loudest(places, listen) {
+	const l = [];
+
+	for (const f of places)
+		l.push({f, db: await listen(f)});
+	l.sort((a, b) => b.db - a.db);
+	return {
+		f: l[0]?.f,
+		db: l[0]?.db ?? 0,
+		lead: (l[0]?.db ?? 0) - (l[1]?.db ?? 0)
+	};
+}
+
+/**
+ * trace() - locate the source of a spurious signal by measuring the candidates
+ * @v: result of judge(). Sets from, the source frequency in kHz, and fold if
+ *	the signal is an alias
+ * @listen: async function, returns the level at a frequency, dB
+ */
+async function trace(v, listen) {
+	const inRange = (f, proven) => s.ranges.some(
+		([a, b, ok]) =>
+			(ok || !proven) && f / 1e3 >= a && f / 1e3 <= b);
+
+	if (v.kind === 'leak') {
+		const top = await loudest(
+			v.at.filter(f => inRange(f, true)).slice(0, 4), listen);
+
+		if (top.db >= 10 && top.lead >= 5)
+			v.from = top.f;
+	} else if (v.kind === 'stays' && !xtal(v.f)) {
+		/* aliases do not shift, but are weaker than the source */
+		const top = await loudest(
+			[v.f - 16000, v.f + 16000].filter(
+				f => wayOf(f) === v.n && inRange(f)),
+			listen);
+
+		if (top.db > v.db + 6) {
+			v.from = top.f;
+			v.fold = true;
+		}
+	}
+}
+
+/**
+ * examine() - classify the signals in the 100 kHz span and locate their sources
+ * @khz: tuned frequency
+ * @was: present LO offset, kHz
+ * @only: test the strongest signal only
+ *
+ * Return: list of results of judge(), extended by n, the nominal LO ratio, c,
+ * the center of the reference capture in kHz, and the fields set by trace()
+ */
+async function examine(khz, was, only) {
+	/* at high n, m/n is closer to 1: larger LO shifts are required */
+	const n = wayOf(khz), far = Math.abs(n) > 6 ? 5 : 0,
+	      up = was + 10 + far <= 40 ? 1 : -1;
+	const shots = [await peek({khz, offset: was, scan: 0, job: 0})],
+	      c = shots[0].c,
+	      tops = peaksOf(shots[0].v).slice(0, only ? 1 : 12);
+
+	if (!tops.length)
+		return [];
+	for (const d of [5 + far, -5 - far, 10 + far])
+		shots.push(await peek({offset: was + d * up}));
+
+	const all = () => tops.map(i => ({
+					   ...judge(shots, n, kHzAt(c, i) - .3,
+						    kHzAt(c, i) + .3),
+					   n,
+					   c
+				   }))
+				  .filter(v => v.f);
+	let out = all();
+
+	/*
+	 * The signal may have left the span or coincided with another one.
+	 * Repeat with an LO shift in the opposite direction.
+	 */
+	if (out.some(v => v.kind === 'unclear')) {
+		shots.push(await peek({offset: was - (10 + far) * up}));
+		out = all();
+	}
+
+	/* captures of 100 kHz, reused for all candidates within their span */
+	const visits = [];
+	const level = async f => {
+		const dist = q => Math.abs(f - q.c);
+		let q = visits.find(q => dist(q) < 47 && dist(q) > 2);
+
+		if (!q)
+			visits.push(q = await peek({khz: f, offset: 25}, 3));
+
+		const near = q.v.filter(
+			(x, i) => Math.abs(kHzAt(q.c, i) - f) < 1);
+
+		return Math.max(0, ...near.map(x => x - median(q.v)));
+	};
+
+	for (const v of out)
+		await trace(v, level);
+	return out;
+}
+
+const mhz4 = f => (f / 1e3).toFixed(4);
+const sixths = m => `${Math.abs(m)}/6`;
+/* Result of tell() for a signal received through another LO ratio. */
+function tellLeak(v, x) {
+	const way = `Received via LO × ${sixths(v.m)} instead of ${sixths(v.n)}` +
+		(v.mirror ? ', I/Q image.' : '.');
+
+	if (!v.from)
+		return [
+			'fake', 'spurious',
+			`Possible source frequencies: ${v.at.slice(0, 4).map(mhz4).join(', ')} MHz. ${way}`
+		];
+	return [
+		'fake', mhz4(v.from),
+		`Source: ${mhz4(v.from)} MHz${xtal(v.from) ? ', ' + x(v.from) : ''}. ${way}`
+	];
+}
+
+/**
+ * tell() - convert a test result to text
+ * @v: result of judge(), after trace()
+ *
+ * Return: [class, label, explanation]. The class is a key of VERDICT, or empty
+ * if indeterminate
+ */
+function tell(v) {
+	const x = f => `crystal harmonic, ${Math.round(f / 4e4)} × 40 MHz`;
+
+	if (v.kind === 'inside')
+		return [
+			'fake', 'internal',
+			'Internal spur: frequency follows the LO.'
+		];
+	if (v.fold)
+		return [
+			'fake', mhz4(v.from),
+			`Alias of ${mhz4(v.from)} MHz (sample rate 16 MS/s).` +
+				(xtal(v.from) ? ` Source: ${x(v.from)}.` : '')
+		];
+	if (v.kind === 'leak')
+		return tellLeak(v, x);
+	if (v.kind !== 'stays')
+		return [
+			'', 'unclear',
+			'Indeterminate: intermittent signal or interference.'
+		];
+	if (xtal(v.f))
+		return [
+			'own', 'crystal', `Internal signal: ${x(v.f)}.`
+		];
+	return [
+		'good', 'valid',
+		'Frequency independent of the LO. No stronger alias at ±16 MHz.' +
+			([1, 5, 6].includes(v.n) ?
+				 '' :
+				 ' Strong out-of-band signals can invalidate this result.')
+	];
+}
+
+/**
+ * verdicts() - display test results below the button
+ * @title: heading
+ * @list: results of examine()
+ */
+function verdicts(title, list = []) {
+	const sign = {fake: '✗', good: '✓'};
+
+	$('verdict').replaceChildren(make('b', {}, title), ...list.map(v => {
+		const [c, , why] = tell(v),
+			    head = `${sign[c] ?? '·'} ${mhz4(v.f)}  ${v.db.toFixed(0)} dB`,
+			    e = make('div', {className: c}, make('b', {}, head),
+				     why);
+
+		if (v.from)
+			e.append(' ', make('button', {
+					 textContent: 'Tune',
+					 onclick: () => tune(v.from)
+				 }));
+		return e;
+	}));
+}
+
+/**
+ * checking_() - run a test, muted and in CW mode, then restore the settings
+ * @work: async function, called with the tuned frequency and the LO offset, kHz
+ * @back: called on success, optional
+ * @stopped: called with a message on failure
+ */
+async function checking_(work, back, stopped) {
+	const old = {mode: s.mode, width: s.width, mute: s.mute}, khz = s.khz,
+	      start = offsetNow(),
+	      running = v => {
+		      checking = v;
+		      on_ = 0;
+		      $('fake').classList.toggle('on', v);
+		      $('checklist').classList.toggle('on', v);
+	      };
+
+	running(true);
+	try {
+		send({mode: 'CW', mute: 1});
+		await rest(150);
+		await work(khz, start);
+		send({...old, khz, offset: start});
+		back?.();
+	} catch (e) {
+		if (e)
+			console.error(e);
+		stopped(e ? 'Test aborted: no response from the receiver.' :
+			    'Test aborted: receiver retuned.');
+
+		/* restore only what was not changed by the user meanwhile */
+		const o = {mute: old.mute, offset: start},
+		      ours = !on_ ||
+			(Math.abs(s.khz - on_) < .01 && !+s.scan && !+s.job);
+
+		if (s.mode === 'CW')
+			Object.assign(o, {mode: old.mode, width: old.width});
+		if (ours)
+			o.khz = khz;
+		send(o);
+	}
+	running(false);
+}
+
+/* Summary: number of signals per class. */
+function countText(sure, unsure) {
+	const n = c => sure.filter(v => tell(v)[0] === c).length;
+
+	if (!sure.length && !unsure)
+		return 'No signals ≥ 8 dB above noise.';
+	return `Spurious: ${n('fake')}, valid: ${n('good')}, crystal: ${n('own')}` +
+		(unsure ? `, indeterminate: ${unsure}` : '');
+}
+
+/* Button "Spurious signal test": test all signals in the 100 kHz span. */
+async function identify() {
+	if (checking || !s)
+		return;
+	$('d-radio').open = true;
+	if (s.tcp)
+		return verdicts(
+			'Not available while an rtl_tcp client is connected.');
+	if (+s.scan || +s.job || s.silent || !s.board)
+		return verdicts(
+			'Requires a tuned frequency. For sweeps, use "Test for spurs" in the scanner.');
+	found_ = [];
+	verdicts('Test in progress. Do not retune.');
+	await checking_(async (khz, was) => {
+		const l = await examine(khz, clamp(was, -35, 35)),
+		      mine = v => Math.abs(v.f - khz) < 3,
+		      sure = l.filter(v => v.kind !== 'unclear');
+
+		found_ = l;
+		/* the tuned signal first, then by level */
+		sure.sort((a, b) => mine(b) - mine(a) || b.db - a.db);
+		verdicts(countText(sure, l.length - sure.length), sure);
+	}, null, t => verdicts(t));
+}
+
+/* Button "Test for spurs": test the 20 strongest narrowband signals found. */
+async function checkList() {
+	if (checking || !s || s.tcp)
+		return;
+
+	const l = seen.filter(q => wanted(q) && q.width <= .5)
+			  .sort((a, b) => b.db - a.db)
+			  .slice(0, 20),
+	      again = !!+s.scan;
+	const work = async () => {
+		for (const [i, q] of l.entries()) {
+			$('info').textContent =
+				`Testing ${i + 1} of ${l.length}`;
+
+			const [v] = await examine(q.mhz * 1e3, 10, true);
+
+			checked.push({mhz: q.mhz, width: 0, v: v ?? null});
+			list();
+		}
+	};
+
+	auto_ = false;
+	checked = [];
+	await checking_(work, () => {
+		if (again)
+			setTimeout(startScan, 600);
+	}, t => {
+		$('info').textContent = t;
+	});
+}
+
+/*
+ * Packet analyzer. The host program decodes the packets, the page displays the
+ * log.
+ */
+
+/*
+ * One table row per packet, the newest at the bottom. The fields of the
+ * selected packet are shown below the table.
+ *
+ * PKEEP: maximum number of packets kept.
+ * pall: packets, oldest first. Added fields: no, running number; tr, table row
+ *	if displayed; again, repetition of an earlier packet; times, number of
+ *	receptions.
+ * pn: number of packets fetched, sent as "from" in the next request.
+ * pone: selected packet or null.
+ * pfollow: keep the newest packet in view.
+ * ptold: time of the last request, ms.
+ * pskip: packets up to this number were cleared.
+ * plast: last displayed packet per text, to detect repetitions.
+ */
+const PKEEP = 5000;
+let pall = [], pn = 0, pone = null, pfollow = true, ptold = 0, pskip = 0,
+    plast = new Map();
+const hexOf = q => q.hex.replace(/../g, '$& ').trim();
+
+/* Does a packet match the filter? All terms are required, "-" excludes. */
+function pshown(q) {
+	if (q.again && !$('prep').checked)
+		return false;
+	q.words ??= [q.kind, q.text, q.info, q.crc > 0 ? 'right' : 'damaged',
+		     (q.khz / 1e3).toFixed(4)].join(' ').toLowerCase();
+	return $('pfilter').value.toLowerCase().split(/\s+/).every(
+		w => w[0] === '-' && w[1] ? !q.words.includes(w.slice(1)) :
+					    q.words.includes(w));
+}
+
+const pnow = () => pall.filter(pshown);
+
+/* Payload as ASCII, empty if 20% or more is not printable. */
+function textOf(q) {
+	const t = q.hex.replace(/../g, x => {
+		const c = parseInt(x, 16);
+
+		return c > 31 && c < 127 ? String.fromCharCode(c) : '.';
+	});
+
+	return (t.match(/[^.]/g)?.length ?? 0) > t.length * .8 ? t : '';
+}
+
+/* Local time with ms. Locale sv-SE yields 24 hours with leading zeros. */
+function clock(t) {
+	const d = new Date(t * 1e3);
+
+	return d.toLocaleTimeString('sv-SE') + '.' +
+		String(d.getMilliseconds()).padStart(3, '0');
+}
+
+const placeText = q => `${q.lat.toFixed(5)}, ${q.lon.toFixed(5)}`;
+
+/* Position as a link. No request is sent to the map server until clicked. */
+function placeOf(q) {
+	return make('a', {
+		href: 'https://www.openstreetmap.org/' +
+			`?mlat=${q.lat}&mlon=${q.lon}#map=14/${q.lat}/${q.lon}`,
+		target: '_blank',
+		rel: 'noreferrer',
+		title: 'Show on OpenStreetMap'
+	}, placeText(q));
+}
+
+/* Split a packet into table columns. wifi.c appends the addresses to text. */
+function packetParts(q) {
+	const parts =
+		/^(.*?)(?: from ([0-9a-f:]{17}))?(?: to ([0-9a-f:]{17}|broadcast))?$/s,
+	      m = parts.exec(q.kind === 'Wi-Fi' || q.kind === 'Bluetooth' ?
+				     q.text :
+				     ''),
+	      n = /(\d+) bytes/.exec(q.info),
+	      /* DMR: the IDs are in info */
+	      d = q.kind === 'DMR' &&
+		      /(?:call|data|position,) (\d+) to ((?:group )?\d+)/
+			      .exec(q.info);
+
+	return {
+		what: m[1] || q.text || (q.lat === undefined ? '' : placeText(q)) ||
+			textOf(q) || hexOf(q),
+		from: m[2] ?? (d ? d[1] : ''),
+		to: m[3] ?? (d ? d[2] : ''),
+		bytes: n ? n[1] : Math.ceil(q.bits / 8) || ''
+	};
+}
+
+/* Is it an 802.11 frame with MAC header? "Data, ": PHY header only. */
+const isFrame = q => q.kind === 'Wi-Fi' && !q.text.startsWith('Data, ');
+
+function packetClass(q) {
+	if (!(q.crc > 0))
+		return q.pre || q.kind === 'Wi-Fi' ? '' : 'bad';
+	if (q.kind !== 'Wi-Fi')
+		return '';
+	if (!isFrame(q))
+		return 'data';
+	return ['net', 'control', 'data', ''][parseInt(q.hex.slice(0, 2), 16) >> 2 & 3];
+}
+
+/* SNR in dB if available, else the RSSI in dBm reported by the chip. */
+function packetLevel(q) {
+	return q.snr ? q.snr + ' dB' : /-\d+ dBm/.exec(q.info)?.[0] ?? '';
+}
+
+function packetRow(q) {
+	const p = packetParts(q),
+	      check = q.crc > 0 ? '' : q.pre ? ', no checksum' :
+		      q.kind === 'Wi-Fi' ? ', truncated' : ', checksum error';
+
+	q.tr = make('tr', {className: packetClass(q)});
+	for (const t of [q.no, clock(q.at),
+			 (q.khz / 1e3).toFixed(q.khz % 1e3 ? 4 : 0),
+			 p.from, p.to, q.kind, p.bytes, packetLevel(q),
+			 q.times > 1 ? q.times : '',
+			 p.what === q.info ? p.what : `${p.what}  (${q.info}${check})`])
+		q.tr.insertCell().textContent = t;
+	q.tr.classList.toggle('on', q === pone);
+	q.tr.onclick = () => choose(q);
+	return q.tr;
+}
+
+/* Fields of an 802.11 frame: list of [name, value], or [title]. */
+function explainFrame(q) {
+	const d = q.hex.match(/../g).map(x => parseInt(x, 16)),
+	      type = d[0] >> 2 & 3, sub = d[0] >> 4,
+	      mac = i => d.slice(i, i + 6)
+				 .map(x => x.toString(16).padStart(2, '0'))
+				 .join(':'),
+	      u16 = i => d[i] | d[i + 1] << 8,
+	      flags = ['to DS', 'from DS', 'more fragments',
+		       'retry', 'power management', 'more data',
+		       'protected', 'order'].filter((_, i) => d[1] >> i & 1),
+	      out = [['IEEE 802.11 header'],
+		     ['Type', `${['management', 'control', 'data', 'other'][type]
+			      }, subtype ${sub}`],
+		     ['Flags', flags.join(', ') || 'none'],
+		     type === 1 && sub === 10 ?
+			     ['AID', u16(2) & 0x3fff] :
+			     ['Duration', `${u16(2) & 0x7fff} µs`],
+		     ['Receiver', mac(4)]];
+
+	if (d.length >= 16)
+		out.push(['Transmitter', mac(10)]);
+	if (type !== 1 && d.length >= 24) {
+		/* the meaning of address 3 depends on to DS and from DS */
+		out.push([type ? ['BSSID', 'Source', 'Destination',
+				  'Destination'][(d[1] & 1) * 2 + (d[1] >> 1 & 1)] :
+				 'BSSID', mac(16)],
+			 ['Sequence', `${u16(22) >> 4}, fragment ${u16(22) & 15}`]);
+	}
+	if (!type && (sub === 8 || sub === 5) && d.length > 36) {
+		out.push([sub === 8 ? 'Beacon' : 'Probe response'],
+			 ['Beacon interval', `${(u16(32) * 1.024).toFixed(1)} ms`],
+			 ['Privacy', d[34] & 16 ? 'yes' : 'no']);
+		explainElements(d, 36, out);
+	}
+	if (!type && sub === 4 && d.length > 24) {
+		out.push(['Probe request']);
+		explainElements(d, 24, out);
+	}
+	return out;
+}
+
+const ELEMENTS = {
+	0: 'SSID', 1: 'Supported rates', 3: 'Channel', 5: 'TIM',
+	7: 'Country', 11: 'BSS load', 42: 'ERP', 45: 'HT capabilities',
+	48: 'RSN', 50: 'Extended rates', 54: 'Mobility domain',
+	61: 'HT operation', 70: 'RM capabilities', 127: 'Ext. capabilities',
+	191: 'VHT capabilities', 192: 'VHT operation', 221: 'Vendor specific',
+	255: 'Extension'
+};
+
+/* Information elements of beacons and probes: ID, length, value. */
+function explainElements(d, i, out) {
+	for (; i + 2 <= d.length; i += 2 + d[i + 1]) {
+		const id = d[i], n = d[i + 1], v = d.slice(i + 2, i + 2 + n),
+		      hex = v.map(x => x.toString(16).padStart(2, '0')).join(' '),
+		      name = ELEMENTS[id] ?? `Element ${id}`;
+
+		if (v.length < n) {
+			out.push([name, '(truncated)']);
+			return;
+		}
+		if (id === 0)
+			out.push([name, new TextDecoder().decode(new Uint8Array(v)) ||
+					(d[0] >> 4 === 4 ? '(wildcard)' : '(hidden)')]);
+		else if (id === 1 || id === 50)
+			out.push([name, v.map(x => (x & 127) / 2).join(', ') +
+					' Mbit/s']);
+		else if (id === 3 || id === 61)
+			out.push([name, v[0]]);
+		else if (id === 7)
+			out.push([name, String.fromCharCode(...v.slice(0, 2))]);
+		else if (id === 11 && n >= 3)
+			out.push([name, `${v[0] | v[1] << 8} stations, utilization ${
+					 Math.round(v[2] / 2.55)} %`]);
+		else
+			out.push([name, hex]);
+	}
+}
+
+/* All fields of a packet: list of [name, value], or [title]. */
+function explain(q) {
+	const out = [['Packet ' + q.no], ['Time', clock(q.at)],
+		     ['Frequency', `${(q.khz / 1e3).toFixed(4)} MHz`]];
+
+	if (q.baud)
+		out.push(['Data rate', q.baud < 1e6 ? `${q.baud} baud` :
+						  `${q.baud / 1e6} Mbit/s`]);
+	if (packetLevel(q))
+		out.push([q.snr ? 'SNR' : 'RSSI', packetLevel(q)]);
+	if (q.dev)
+		out.push(['Deviation', `±${(q.dev / 1e3).toFixed(1)} kHz`]);
+	if (q.pre)
+		out.push(['Preamble', `${q.pre} bits, payload ${q.bits} bits`]);
+	out.push(['Checksum', q.crc > 0 ? 'valid' : q.pre ? 'not defined' :
+			      q.kind === 'Wi-Fi' ? 'incomplete frame' : 'invalid'],
+		 ['Info', q.info]);
+	if (q.text)
+		out.push(['Text', q.text]);
+	if (q.lat !== undefined)
+		out.push(['Position', placeOf(q)]);
+	if (isFrame(q) && q.hex.length >= 20)
+		out.push(...explainFrame(q));
+	return out;
+}
+
+function bytesOf(q) {
+	const d = q.hex.match(/../g) ?? [], out = [];
+
+	for (let i = 0; i < d.length; i += 16) {
+		const l = d.slice(i, i + 16);
+
+		out.push(i.toString(16).padStart(4, '0') + '  ' +
+			 l.join(' ').padEnd(49) + l.map(x => {
+			const c = parseInt(x, 16);
+
+			return c > 31 && c < 127 ? String.fromCharCode(c) : '.';
+		}).join(''));
+	}
+	return out.join('\n');
+}
+
+/* Enable or disable following the newest packet. */
+function follow(on) {
+	pfollow = on;
+	$('pend').classList.toggle('on', on);
+	if (on)
+		$('plist').scrollTop = $('plist').scrollHeight;
+}
+
+/* Select a packet and show its fields. The selected one: deselect it. */
+function choose(q) {
+	pone?.tr?.classList.remove('on');
+	pone = q === pone ? null : q;
+	$('pone').hidden = !pone;
+	if (!pone)
+		return;
+	follow(false);
+	q.tr.classList.add('on');
+	$('ptree').replaceChildren(...explain(q).map(
+		([name, v]) => v === undefined ? make('b', {}, name) :
+						 make('div', {}, make('span', {}, name),
+						      v instanceof Node ? v : String(v))));
+	$('pbytes').textContent = bytesOf(q);
+	q.tr.scrollIntoView({block: 'nearest'});
+}
+
+/* Rebuild the table after a change of the filter. */
+function packetRows() {
+	for (const q of pall)
+		q.tr = null;
+	$('prows').replaceChildren(...pnow().map(packetRow));
+	if (pone && !pone.tr)
+		choose(pone);
+	if (pfollow)
+		follow(true);
+	else
+		pone?.tr.scrollIntoView({block: 'nearest'});
+}
+
+/* Append new packets, oldest first. */
+function packetsAdd(list) {
+	const l = $('plist'), before = l.scrollHeight, rows = [];
+
+	for (const q of list) {
+		const known = q.kind === 'Wi-Fi' || q.kind === 'Bluetooth',
+		      first = known ? plast.get(q.text) : undefined;
+
+		q.times = 1;
+		/* repetitions get a new row after 10 s, beacons after 60 s */
+		if (first &&
+		    q.at - first.at < (/^Beacon/.test(q.text) ? 60 : 10)) {
+			q.again = true;
+			first.times++;
+			if (first.tr)
+				first.tr.cells[8].textContent = first.times;
+		} else if (known) {
+			plast.set(q.text, q);
+		}
+		pall.push(q);
+		if (pshown(q))
+			rows.push(packetRow(q));
+	}
+	$('prows').append(...rows);
+	if (pfollow)
+		l.scrollTop = l.scrollHeight;
+	if (pall.length <= PKEEP)
+		return;
+
+	/* drop the oldest, compensate the scroll position */
+	const high = l.scrollHeight;
+
+	for (const q of pall.splice(0, pall.length - PKEEP)) {
+		q.tr?.remove();
+		q.tr = null;
+		if (plast.get(q.text) === q)
+			plast.delete(q.text);
+		if (q === pone)
+			choose(q);
+	}
+	if (!pfollow)
+		l.scrollTop -= high - l.scrollHeight;
+}
+
+function packetInfo() {
+	const rows = $('prows').rows.length,
+	      n = `${rows} / ${pall.length}`;
+
+	if (+s.job === FRAMES)
+		return n;
+	if (+s.scan || +s.job)
+		return n + ', paused during sweep';
+	if (Math.abs(s.center - s.khz) > 12)
+		return n + ', bandwidth limited: LO offset > 12 kHz';
+	return n;
+}
+
+/* Fetch new packets every 400 ms while the panel is open. */
+async function packetTick() {
+	if ($('packets').hidden || Date.now() - ptold < 400)
+		return;
+	ptold = Date.now();
+
+	const r = await fetch('/packets?from=' + pn);
+
+	if (!r.ok) {
+		$('pnone').textContent =
+			'Version mismatch between web page and host program. Restart the program.';
+		return;
+	}
+
+	const got = await r.json(),
+	      list = got.list.map((q, i) => ({...q, no: got.n - i}))
+			     .filter(q => q.no > pskip).reverse();
+
+	/* the host program was restarted */
+	if (got.n < pn) {
+		pn = pskip = 0;
+		packetsClear();
+		return;
+	}
+	pn = got.n;
+	packetsAdd(list);
+	$('pinfo').title = $('pinfo').textContent = packetInfo();
+	$('pnone').hidden = !!$('prows').rows.length;
+}
+
+function packetsClear() {
+	if (pone)
+		choose(pone);
+	pall = [];
+	plast.clear();
+	$('prows').replaceChildren();
+	ptold = 0;
+}
+
+$('pclear').onclick = () => {
+	pskip = pn;
+	packetsClear();
+	follow(true);
+};
+$('pend').onclick = () => follow(!pfollow);
+$('prep').onchange = packetRows;
+$('pfilter').oninput = packetRows;
+
+/* Scrolling up disables following, scrolling to the end enables it. */
+$('plist').onscroll = () => {
+	const l = $('plist'),
+	      end = l.scrollTop + l.clientHeight > l.scrollHeight - 8;
+
+	if (end !== pfollow && !(end && pone))
+		follow(end);
+};
+
+$('plist').onkeydown = e => {
+	const step = {ArrowUp: -1, ArrowDown: 1}[e.key];
+
+	if (e.key === 'Escape' && pone) {
+		choose(pone);
+	} else if (step) {
+		const l = pnow(),
+		      i = pone ? l.indexOf(pone) + step : l.length - 1;
+
+		if (l[i])
+			choose(l[i]);
+	} else {
+		return;
+	}
+	e.preventDefault();
+	/* prevent tuning by the global key handler */
+	e.stopPropagation();
+};
+
+$('packs').onclick = () => {
+	const h = !$('packets').hidden;
+
+	showPackets(!h);
+	if (h && document.body.classList.contains('nofall'))
+		$('fallon').click();
+	if (!h && pfollow)
+		follow(true);
+	ptold = 0;
+	at0 = null;
+	marked = '';
+};
+
+$('pclose').onclick = () => $('packs').click();
+$('pcopy').onclick = async () => {
+	const l = pnow(), lines = l.map(q => [
+		new Date(q.at * 1e3).toISOString(), (q.khz / 1e3).toFixed(4),
+		q.kind, q.baud, q.info, q.text ?? '',
+		q.lat === undefined ? '' : `${q.lat} ${q.lon}`, hexOf(q)
+	].join('\t'));
+
+	try {
+		await navigator.clipboard.writeText(lines.join('\n'));
+		$('pinfo').textContent = `${l.length} packets copied`;
+	} catch {
+		$('pinfo').textContent = 'Clipboard access denied';
+	}
+	ptold = Date.now() + 1500;
+};
+
+$('pwide').onclick = () => {
+	if (s)
+		send({khz: s.khz, scan: 0, job: 0, hold: 0, offset: 0});
+};
+
+for (const b of document.querySelectorAll('#packets [data-go]'))
+	b.onclick = () => {
+		tune(+b.dataset.go);
+		send({hold: 0, offset: 0, mode: 'NFM'});
+	};
+
+/* Scanner. The board measures levels, signals are detected here. */
+
+/* Bin width of a sweep, MHz. */
+const BIN = 20 / 256;
+
+/*
+ * Parts of the sweep: [from, to], MHz. The levels of all parts are
+ * concatenated, without the gaps between them.
+ */
+let parts = [];
+
+/* Frequency of a bin in the concatenated levels, MHz. */
+function mhzAt(i) {
+	for (const [a, b] of parts) {
+		const n = (b - a) / BIN;
+
+		if (i < n)
+			return a + i * BIN;
+		i -= n;
+	}
+	return parts.at(-1)[1];
+}
+
+/* The first bin of part k. */
+const start = k => parts.slice(0, k).reduce(
+	(n, [a, b]) => n + Math.round((b - a) / BIN), 0);
+
+/* Bin of a frequency. In a gap: the start of the next part. */
+function binAt(f) {
+	let i = 0;
+
+	for (const [a, b] of parts) {
+		if (f < b)
+			return i + Math.max(0, f - a) / BIN;
+		i += (b - a) / BIN;
+	}
+	return i;
+}
+
+/*
+ * auto_: stop on a signal, resume after loss of signal.
+ * lastn, lasthop: sweep number and section of the last reply.
+ * hold: peak levels with decay. levels: last sweep. Both 0.5 dB.
+ * seen: signals of the last 60 s. before: signals of the previous sweep.
+ * ignored: excluded signals.
+ */
+let auto_ = false, lastn = -1, lasthop = -1, hold = null, seen = [],
+    ignored = [], levels = null, before = [];
+/* Entry of the list that matches a signal at f with width w, MHz. */
+const near = (list, f, w) =>
+	list.find(q => Math.abs(q.mhz - f) <= Math.max(.12, (q.width + w) / 2));
+/* Is f, in MHz, within 0.12 MHz of a harmonic of the 40 MHz crystal? */
+const crystal = f => Math.abs(f - Math.round(f / 40) * 40) < .12;
+/**
+ * noise() - estimate the noise floor of a part, one value per 100 MHz
+ * @level: levels, 0.5 dB
+ *
+ * Uses the lower quartile of 200 MHz instead of the median, because occupied
+ * cellular bands are up to 75 MHz wide.
+ *
+ * Return: function that returns the noise floor at a bin, 0.5 dB
+ */
+function noise(level) {
+	const B = 2560, out = [];
+
+	for (let i = 0; i < level.length; i += B / 2) {
+		const p = level.slice(Math.max(0, i - B / 4), i + B * 3 / 4)
+				  .sort((a, b) => a - b);
+
+		out.push(p[p.length >> 2]);
+	}
+	return v => out[Math.floor(v / (B / 2))];
+}
+
+/**
+ * find() - detect the signals in one part of a sweep
+ * @level: levels, 0.5 dB
+ * @from: frequency of the first bin, MHz
+ * @over: detection threshold above the noise floor, dB
+ *
+ * Return: list of {mhz, width, db}, width in MHz, db above the noise floor
+ */
+function find(level, from, over) {
+	const out = [], floorAt = noise(level);
+	let q = null;
+
+	level.forEach((x, i) => {
+		const v = (x - floorAt(i)) / 2;
+
+		if (v < over)
+			return;
+		/* merge across gaps < 1 MHz: wideband signals have gaps */
+		if (!q || i - q.b > 12)
+			out.push(q = {a: i, b: i, top: i, db: v});
+		q.b = i;
+		if (v > q.db) {
+			q.db = v;
+			q.top = i;
+		}
+	});
+	return out.map(({a, b, top, db}) => {
+		const width = (b - a + 1) * BIN,
+		      bin = width > .5 ? (a + b) / 2 : top;
+
+		return {mhz: from + bin * BIN, width, db};
+	});
+}
+
+/* Reset the display after a change of the sweep limits. */
+function newSweep(r, key) {
+	hold = r.level.slice();
+	hold.key = key;
+	parts = r.parts;
+	at0 = null;
+	$('fall').width = 0;
+	before = [];
+	lastn = r.n;
+}
+
+/* All signals of a complete sweep within the tuning range. */
+function signals() {
+	const over = +$('over').value;
+
+	return parts.flatMap(([a, b], k) => {
+		const range = s.ranges.find(([x, y]) => a >= x && a < y);
+
+		return find(levels.slice(start(k), start(k + 1)), a, over)
+			.filter(q => range && q.mhz < range[1]);
+	});
+}
+
+/* Sweep complete: detect signals, add a line to the waterfall. */
+function sweepDone() {
+	/* 0: some sections are not measured yet */
+	if (levels.includes(0))
+		return;
+	levels.forEach((v, i) => {
+		hold[i] = Math.max(v, hold[i] - .3);
+	});
+
+	const now = signals(), t = Date.now();
+
+	for (const q of now)
+		q.at = t;
+	/* new detections replace old ones at the same frequency */
+	seen = seen.filter(o => !near(now, o.mhz, o.width) && t - o.at < 60000)
+		       .concat(now)
+		       .sort((a, b) => a.mhz - b.mhz);
+	drawFall();
+	list();
+	if (auto_) {
+		/* require detection in two consecutive sweeps */
+		const hit = now.filter(q => q.width < .5 && wanted(q) &&
+					       near(before, q.mhz, 0))
+				    .sort((a, b) => b.db - a.db)[0];
+
+		if (hit)
+			listen(hit.mhz);
+	}
+	before = now;
+}
+
+/* Fetch and display the levels if a new section was measured. */
+async function sweep() {
+	if (s.hop === lasthop && s.sweeps === lastn)
+		return;
+
+	const r = await get('/sweep'), key = r.parts.join();
+
+	/* page loaded while a narrow span is measured: open the wide view */
+	if (r.zoom) {
+		wide = {mid: 0, span: r.zoom[1] < 2 ? .5 : 2};
+		wideStart(r.zoom[0] / 1e3);
+		return;
+	}
+
+	lasthop = s.hop;
+	if (!hold || hold.length !== r.level.length || hold.key !== key)
+		newSweep(r, key);
+	levels = r.level;
+	drawWide();
+	if (r.n !== lastn) {
+		lastn = r.n;
+		sweepDone();
+	}
+}
+
+/* Is a signal listed? Not if excluded; crystal harmonics are optional. */
+const wanted = q => !near(ignored, q.mhz, 0) &&
+	($('own').checked || !(q.width < .5 && crystal(q.mhz)));
+/* Test result of a listed signal: [class, label, explanation]. */
+function checkOf(q) {
+	const k = checked.find(k => Math.abs(k.mhz - q.mhz) < .12);
+
+	if (!k)
+		return ['', '', ''];
+	if (!k.v)
+		return ['', 'absent', 'No signal at the time of the test'];
+
+	const [c, text, why] = tell(k.v);
+
+	if (c !== 'fake')
+		return [c, text, why];
+	return [c, k.v.from ? 'spur of ' + text : text, why];
+}
+
+/* Exclude a signal. Resume the sweep if auto stop is at this signal. */
+function ignore(q) {
+	ignored.push(q);
+	list();
+	if (auto_ && waiting && Math.abs(waiting.mhz - q.mhz) < .2)
+		startScan();
+}
+
+/* One row of the signal list. */
+function signalRow(q) {
+	const age = Date.now() - q.at, tr = document.createElement('tr'),
+	      [c, text, why] = checkOf(q);
+
+	for (const t of [q.mhz.toFixed(2),
+			 q.width > .5 ? q.width.toFixed(1) + ' MHz' : 'narrow',
+			 q.db.toFixed(0) + ' dB',
+			 Math.round(age / 1000) + ' s'])
+		tr.insertCell().textContent = t;
+	Object.assign(tr.insertCell(),
+		      {className: c, textContent: text, title: why});
+	tr.insertCell().append(make('button', {
+				       textContent: 'Tune',
+				       onclick: () => {
+					       auto_ = false;
+					       listen(q.mhz);
+				       }
+			       }),
+			       ' ', make('button', {
+				       textContent: 'Exclude',
+				       onclick: () => ignore(q)
+			       }));
+	return tr;
+}
+
+/* Signal list: the 40 strongest, sorted by frequency. */
+function list() {
+	const l = seen.filter(wanted), hidden = seen.length - l.length,
+	      strong = [...l].sort((a, b) => b.db - a.db)
+			       .slice(0, 40)
+			       .sort((a, b) => a.mhz - b.mhz);
+
+	$('found').hidden = false;
+	$('info').textContent =
+		`Signals: ${l.length}` + (hidden ? `, excluded: ${hidden}` : '');
+	/* no update while the pointer is over the buttons */
+	if (!$('list').matches(':hover'))
+		$('list').replaceChildren(...strong.map(signalRow));
+}
+
+/*
+ * Noise reference of the level scale of a sweep.
+ * key: gain and range measured. l: [time in ms, median of a sweep] of the last
+ * 10 s. v: reference, 0.5 dB, 0: none.
+ */
+const ref = {key: '', l: [], v: 0};
+
+/*
+ * Update the noise reference. A burst across the full span raises the median of
+ * a single sweep by 30 dB. The lower quartile of the medians of 10 s is not
+ * affected.
+ */
+function refLevel(all) {
+	const t = Date.now(), key = [
+		s.gain, wideOn() ? wide.mid + ' ' + wide.span : parts.join()
+	].join();
+
+	if (key !== ref.key)
+		Object.assign(ref, {key, l: [], v: 0});
+	if (ref.v && t - ref.l.at(-1)[0] < 100)
+		return ref.v;
+
+	/* 0: not measured */
+	const m = median(Array.from(all).filter(v => v));
+
+	if (!m)
+		return ref.v || 88;
+	ref.l = ref.l.filter(q => t - q[0] < 10000);
+	ref.l.push([t, m]);
+
+	const low = ref.l.map(q => q[1])
+			    .sort((a, b) => a - b)[ref.l.length >> 2];
+
+	/* exponential smoothing, time constant 1 s */
+	const dt = t - (ref.l.at(-2)?.[0] ?? t);
+
+	ref.v = ref.v ? low + (ref.v - low) * Math.exp(-dt / 1000) : low;
+	return ref.v;
+}
+
+/* Lower and upper limit of the level scale of a sweep, 0.5 dB. */
+function scale(all = levels) {
+	const n = refLevel(all),
+	      lo = n + 2 * $('min').value - 4;
+
+	return [lo, Math.max(lo + 10, n + 2 * $('max').value + 20)];
+}
+
+/* Maximum of all bins within pixel x of w. */
+function peak(a, x, w) {
+	const n = a.length,
+	      end = Math.min(n - 1, Math.floor((x + 1) / w * n));
+	let m = 0;
+
+	for (let i = Math.floor(x / w * n); i <= end; i++)
+		m = Math.max(m, a[i]);
+	return m;
+}
+
+/* Add one line to the waterfall per sweep. */
+function drawFall() {
+	const [lo, hi] = scale();
+
+	paint(x => (peak(levels, x * 1000, 1000) - lo) / (hi - lo), 0, 8);
+}
+
+/* Frequency axis of all parts. A red line marks a gap between two parts. */
+function drawParts(g, w, h) {
+	const n = levels.length,
+	      step = [5, 10, 20, 50, 100, 200].find(v => n * BIN / v <= 12) ??
+		200;
+
+	parts.forEach(([a, b], k) => {
+		const x0 = start(k) / n * w, x1 = x0 + (b - a) / BIN / n * w;
+
+		g.fillStyle = '#9aa5ae';
+		for (let m = Math.ceil(a / step) * step; m <= b; m += step) {
+			const x = x0 + (m - a) / BIN / n * w;
+
+			if (x < x0 + 14 || x > x1 - 14)
+				continue;
+			g.fillRect(x, h - 14, 1, 3);
+			g.fillText(m, x, h - 1);
+		}
+		if (k && a > parts[k - 1][1]) {
+			g.fillStyle = '#ff8f80';
+			g.fillRect(x0 - 1, 0, 2, h);
+		}
+	});
+}
+
+/**
+ * drawEdges() - draw thin lines at the boundaries of the 20 MHz sections
+ * @g: canvas context
+ * @w: width, CSS pixels
+ * @h: height, CSS pixels
+ * @list: parts of the sweep, [from, to] in MHz
+ * @x: function that returns the pixel of a frequency, given the part index
+ */
+function drawEdges(g, w, h, list, x) {
+	/* one device pixel */
+	const px = 1 / (devicePixelRatio || 1);
+
+	g.fillStyle = '#ffb84d24';
+	list.forEach(([a, b], k) => {
+		for (let f = a; f <= b; f += 20) {
+			const p = Math.round(x(f, k) / px) * px;
+
+			if (p > 0 && p < w)
+				g.fillRect(p, 0, px, h - AXIS);
+		}
+	});
+}
+
+/* Draw the spectrum of a sweep. */
+function drawWide() {
+	const [g, w, h] = fit($('spec')), [lo, hi] = scale(),
+		     y = grid(g, w, h, lo / 2, hi / 2, FULL_SWEEP),
+		     n = levels.length,
+		     x = f => binAt(f) / n * w;
+
+	g.textAlign = 'center';
+	drawParts(g, w, h);
+	drawEdges(g, w, h, parts, (f, k) =>
+		(start(k) + (f - parts[k][0]) / BIN) / n * w);
+	for (const [a, col] of [[hold, '#5b6670'], [levels, '#d6eeff']]) {
+		g.strokeStyle = col;
+		g.beginPath();
+		for (let p = 0; p < w; p++)
+			g.lineTo(p, y(peak(a, p, w) / 2));
+		g.stroke();
+	}
+	/* a square for each tested signal */
+	for (const {mhz, v} of checked) {
+		if (!v || wide || !parts.some(([a, b]) => mhz >= a && mhz <= b))
+			continue;
+		g.fillStyle = VERDICT[tell(v)[0]] ?? '#98a1aa';
+		g.fillRect(x(mhz) - 3, 4, 7, 7);
+	}
+	pointer(g, w, h, p => mhzAt(p / w * n));
+}
+
+/*
+ * Wide view: spectrum of a selectable span, operated with the mouse. Measured
+ * levels are kept, so known sections are displayed without delay.
+ */
+
+/* Displayed section, MHz: {mid, span}. null: not opened. */
+let wide = null;
+const wideOn = () => !!wide && !!s && !!+s.scan;
+
+/* Last and peak level per bin, 0 to 7400 MHz, 0.5 dB. 0: not measured. */
+const seenAt = new Uint8Array(Math.ceil(7400 / BIN)),
+      high = new Float32Array(seenAt.length);
+
+/*
+ * lines: waterfall, newest first, up to 400 segments, see below.
+ * asked, askedAt: key and time of the last request to the board.
+ * later: timer of a delayed request.
+ * wlast, whop: sweep number and section of the last reply.
+ * grab_: drag in progress, or null.
+ */
+let lines = [], asked = '', askedAt = 0, later = 0, wlast = -1, whop = -1,
+    grab_ = null;
+
+const MIN_SPAN = .1, MAX_SPAN = 3000;
+
+/*
+ * Segment of levels: {f: lower edge of the first bin, MHz, bin: bin width, MHz,
+ * d: levels, 0.5 dB}. These two contain all levels measured by sweeps. The bin
+ * centers are multiples of BIN.
+ */
+const COARSE = {f: -BIN / 2, bin: BIN, d: seenAt},
+      COARSE_HIGH = {f: -BIN / 2, bin: BIN, d: high};
+
+/*
+ * Narrow spans are measured with smaller bins, see firmware/main/zoom.h.
+ * [maximum span, measured width], MHz. The first entry is the "fine" setting.
+ */
+const ZOOMS = [[.6, .625], [3, 3.125]];
+
+/*
+ * zoom: last segment of a narrow span, with the peak levels in top, or null.
+ * asked_: requested narrow span, {mid, width} in MHz, null: sweep.
+ */
+let zoom = null, asked_ = null;
+
+/* Parts of the sweep in the wide view, [from, to] in MHz. */
+let wparts = [];
+
+/* Segment from which the view is drawn. */
+const pieceNow = () => zoom ?? COARSE;
+
+/**
+ * look() - set center and span of the wide view
+ * @mid: center, MHz
+ * @span: width, MHz
+ */
+function look(mid, span) {
+	if (!s)
+		return;
+	span = clamp(span, MIN_SPAN, MAX_SPAN);
+	wide = {mid: clamp(mid, s.ranges[0][0], s.ranges.at(-1)[1]), span};
+
+	/* select the closest menu entry */
+	const off = o => Math.abs(Math.log(o.value / span));
+
+	$('wspan').value = [...$('wspan').options].reduce(
+		(a, b) => off(b) < off(a) ? b : a).value;
+	wideAsk();
+	if (wideOn()) {
+		drawView();
+		show();
+		ruler();
+	}
+}
+
+/* Request the measurement of the view, at most every 200 ms. */
+function wideAsk() {
+	const wait = askedAt + 200 - Date.now();
+
+	clearTimeout(later);
+	if (wait > 0) {
+		later = setTimeout(wideAsk, wait);
+		return;
+	}
+	if (!wide)
+		return;
+
+	/*
+	 * Limits are whole MHz, sections are 20 MHz wide. A view of up to
+	 * 20 MHz is limited to one section, because two alternating sections
+	 * flicker. Up to 0.5 MHz at one edge is not updated then.
+	 */
+	const a = wide.mid - wide.span / 2, b = wide.mid + wide.span / 2,
+	      one = wide.span <= 20 && Math.ceil(b) - Math.floor(a) > 20,
+	      from = Math.max(0, one ? Math.round(wide.mid) - 10 :
+				       Math.floor(a)),
+	      to = Math.min(7400, one ? from + 20 : Math.ceil(b)),
+	      width = ZOOMS.find(z => wide.span <= z[0])?.[1] ?? 0;
+
+	/* the span being measured still covers the view */
+	if (width && width === asked_?.width && +s.scan &&
+	    Math.abs(wide.mid - asked_.mid) + wide.span / 2 <= width / 2)
+		return;
+
+	const khz = width ? Math.round(wide.mid * 1e3) : 0,
+	      key = [from, to, khz, width].join(' ');
+
+	/* unchanged, or outside the tuning range */
+	if ((key === asked && +s.scan) || !overlap(from, to))
+		return;
+	asked = key;
+	askedAt = Date.now();
+	waiting = null;
+	auto_ = false;
+	chs = null;
+	hold = null;
+	lastn = -1;
+	asked_ = width ? {mid: khz / 1e3, width} : null;
+	if (!width)
+		zoom = null;
+	send({
+		scan: 1,
+		job: 0,
+		from,
+		to,
+		looks: width ? 3 : 1,
+		zoom: khz,
+		fine: +(width === ZOOMS[0][1])
+	});
+}
+
+/* Is any part of this section within the tuning range? MHz. */
+const overlap = (from, to) =>
+	s.ranges.some(([a, b]) => Math.max(a, from) < Math.min(b, to));
+/* Open the wide view at mid, in MHz, with an empty waterfall. */
+function wideStart(mid) {
+	lines = [];
+	zoom = null;
+	asked_ = null;
+	wlast = -1;
+	asked = '';
+	at0 = null;
+	mean = null;
+	look(mid, wide?.span ?? +$('wspan').value);
+}
+
+/* Copy the levels of a sweep reply to seenAt and high. */
+function keepLevels(q) {
+	let i = 0;
+
+	wparts = q.parts;
+	for (const [a, b] of q.parts) {
+		const end = s.ranges.find(([x, y]) => a >= x && a < y)[1],
+		      n = Math.round((b - a) / BIN), o = Math.round(a / BIN);
+
+		for (let k = 0; k < n; k++) {
+			const v = q.level[i + k];
+
+			/* the last section can exceed the end of the range */
+			if (!v || a + k * BIN >= end)
+				continue;
+			seenAt[o + k] = v;
+			high[o + k] = Math.max(v, high[o + k]);
+		}
+		i += n;
+	}
+}
+
+/* Store the reply of a narrow span measurement. */
+function keepZoom(q) {
+	const [khz, bin] = q.zoom, n = q.level.length,
+	      z = {
+		      f: (khz - (n / 2 + .5) * bin) / 1e3,
+		      bin: bin / 1e3,
+		      d: q.level
+	      };
+
+	/* not measured yet, or reply to a previous request */
+	if (!asked_ || q.level.every(v => !v) ||
+	    Math.abs(n * z.bin - asked_.width) > z.bin ||
+	    Math.abs(khz / 1e3 - asked_.mid) > .02)
+		return;
+	z.top = zoom && zoom.f === z.f && zoom.bin === z.bin ?
+		z.d.map((v, i) => Math.max(v, zoom.top[i] - .3)) :
+		z.d.slice();
+	zoom = z;
+	lines.unshift(z);
+	lines.length = Math.min(lines.length, 400);
+}
+
+async function wideTick() {
+	if (s.hop === whop && s.sweeps === wlast)
+		return;
+
+	const q = await get('/sweep');
+
+	whop = s.hop;
+	if (!wideOn())
+		return;
+	if (q.zoom) {
+		if (q.n !== wlast)
+			keepZoom(q);
+		wlast = q.n;
+		drawView();
+		return;
+	}
+	/* sweep reply from before the request of a narrow span */
+	if (asked_)
+		return;
+	keepLevels(q);
+	/* sweep complete: add a line */
+	if (q.n !== wlast) {
+		const first = Math.max(
+			      0, Math.floor((wide.mid - wide.span / 2) / BIN)),
+		      last = Math.ceil((wide.mid + wide.span / 2) / BIN);
+
+		wlast = q.n;
+		lines.unshift({
+			f: (first - .5) * BIN,
+			bin: BIN,
+			d: seenAt.slice(first, last + 1)
+		});
+		lines.length = Math.min(lines.length, 400);
+		for (let k = first; k <= last; k++)
+			high[k] = Math.max(seenAt[k] || 0, high[k] - .3);
+	}
+	drawView();
+}
+
+/**
+ * topAt() - maximum level within a pixel of the wide view
+ * @z: segment of levels
+ * @x: pixel
+ * @w: width of the view, pixels
+ * @v: displayed section, {mid, span} in MHz
+ *
+ * Return: level, 0.5 dB, 0: not measured
+ */
+function topAt(z, x, w, v = wide) {
+	const l = z.d, f0 = v.mid - v.span / 2 - z.f,
+	      bin = p => Math.floor((f0 + p / w * v.span) / z.bin),
+	      a = bin(x),
+	      b = Math.min(l.length - 1, Math.max(a, bin(x + 1) - 1));
+	let m = 0;
+
+	for (let k = Math.max(0, a); k <= b; k++)
+		if (l[k] > m)
+			m = l[k];
+	return m;
+}
+
+/* Frequency axis of the wide view. */
+function drawViewScale(g, w, h, f0, span) {
+	const STEPS = [
+		      .01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200,
+		      500
+	      ],
+	      step = STEPS.find(v => v / span * w > 70) ?? 1000;
+
+	g.textAlign = 'center';
+	for (let k = Math.ceil(f0 / step); k * step <= f0 + span; k++) {
+		const p = (k * step - f0) / span * w;
+
+		g.fillStyle = '#2a3036';
+		g.fillRect(p, 0, 1, h - 17);
+		g.fillStyle = '#b4bdc5';
+		if (p > 20 && p < w - 20 && k >= 0)
+			g.fillText(+(k * step).toFixed(2), p, h - 4);
+	}
+}
+
+/**
+ * drawViewLine() - draw a trace, interrupted where no level was measured
+ * @g: canvas context
+ * @w: width, CSS pixels
+ * @h: height, CSS pixels
+ * @z: segment of levels
+ * @y: function that returns the vertical position of a level in dB
+ * @color: line color
+ * @fill: fill the area below the trace
+ */
+function drawViewLine(g, w, h, z, y, color, fill) {
+	const runs = [];
+	let run = null;
+
+	for (let x = 0; x < w; x++) {
+		const v = topAt(z, x, w);
+
+		if (!v) {
+			run = null;
+			continue;
+		}
+		if (!run)
+			runs.push(run = []);
+		run.push([x, y(v / 2)]);
+	}
+	g.lineWidth = 1;
+	g.strokeStyle = color;
+	g.fillStyle = '#3fa9f544';
+	for (const r of runs) {
+		const p = new Path2D();
+
+		for (const [x, v] of r)
+			p.lineTo(x, v);
+		g.stroke(p);
+		if (!fill)
+			continue;
+		p.lineTo(r.at(-1)[0] + 1, h - 17);
+		p.lineTo(r[0][0], h - 17);
+		g.fill(p);
+	}
+}
+
+/*
+ * Waterfall of the wide view. It is redrawn from the levels at full resolution
+ * for every span. Rendered with one pixel per line, then scaled vertically.
+ */
+function drawViewFall(lo, hi, list = lines, view = wide) {
+	const ROW = 3, [q, w, h] = fit($('fall')),
+	      n = Math.min(list.length, Math.ceil(h / ROW)), W = Math.round(w),
+	      pal = PALS[$('pal').value];
+
+	q.fillStyle = '#000';
+	q.fillRect(0, 0, w, h);
+	if (!n)
+		return;
+
+	const c = make('canvas', {width: W, height: n}), t = c.getContext('2d'),
+	      im = t.createImageData(W, n);
+
+	for (let y = 0; y < n; y++)
+		for (let x = 0; x < W; x++) {
+			const v = topAt(list[y], x, W, view),
+			      k = Math.round((v - lo) / (hi - lo) * 255),
+			      [r, g, b] = v ? pal[clamp(k, 0, 255)] : [0, 0, 0],
+			      o = (y * W + x) * 4;
+
+			im.data[o] = r;
+			im.data[o + 1] = g;
+			im.data[o + 2] = b;
+			im.data[o + 3] = 255;
+		}
+	t.putImageData(im, 0, 0);
+	q.imageSmoothingEnabled = false;
+	q.drawImage(c, 0, 0, w, n * ROW);
+}
+
+/*
+ * carry: waterfall transferred from the wide view to the normal view, or null:
+ * {lines, lo, hi: level scale, khz: requested LO frequency, from: time in ms}.
+ * viewScale: level scale of the wide view, [lo, hi], 0.5 dB.
+ */
+let carry = null, viewScale = [0, 1];
+
+/* Is retuning in progress? The previous display is kept until it is done. */
+const carryWaits = () => {
+	const t = Date.now() - carry.from;
+
+	return t < 350 || (t < 1500 && Math.abs(s.center - carry.khz) > 5);
+};
+
+/* Draw the transferred lines at their frequencies in the normal view. */
+function carryDraw() {
+	const [f0, f1] = view();
+
+	drawViewFall(carry.lo, carry.hi, carry.lines,
+		     {mid: (f0 + f1) / 2e3, span: (f1 - f0) / 1e3});
+	/* paint() uses device pixels */
+	$('fall').getContext('2d').setTransform(1, 0, 0, 1, 0, 0);
+	at0 = {f0, f1, c: s.center};
+	carry = null;
+}
+
+/**
+ * tuneInView() - tune from a narrow wide view and keep its waterfall
+ * @khz: frequency to tune to
+ *
+ * Below a span of 150 kHz, the LO is placed at the center of the view, so that
+ * the displayed section is unchanged. A minimum distance to @khz keeps the DC
+ * spike out of the channel filter.
+ */
+function tuneInView(khz) {
+	const side = /SB/.test(s.mode) ? s.width + 300 : s.width / 2,
+	      far = reach_(), near = Math.min(side / 1e3 + 3, far),
+	      way = wide.mid * 1e3 - khz;
+	let offset = s.offset;
+
+	if (wide.span < .15)
+		offset = Math.sign(way || 1) * clamp(Math.abs(way), near, far);
+	offset = clamp(Math.round(offset), -45, 45);
+	carry = {
+		lines: lines.filter(l => l.bin < .01),
+		lo: viewScale[0],
+		hi: viewScale[1],
+		khz: khz + offset,
+		from: Date.now()
+	};
+	floor = null;
+	/* the sweep is still active: the offset applies to tune() below */
+	send({offset});
+	tune(khz);
+}
+
+/* Draw spectrum and waterfall of the wide view. */
+function drawView() {
+	const {mid, span} = wide, f0 = mid - span / 2, z = pieceNow(),
+		    own = z.d.slice(
+			    Math.max(0, Math.floor((f0 - z.f) / z.bin)),
+			    Math.max(0, Math.ceil((f0 + span - z.f) / z.bin))),
+		    [lo, hi] = scale(own), [g, w, h] = fit($('spec')),
+		    y = grid(g, w, h, lo / 2, hi / 2, FULL_SWEEP),
+		    x = f => (f - f0) / span * w, dialAt = x(s.khz / 1e3);
+
+	drawViewScale(g, w, h, f0, span);
+	if (!zoom)
+		drawEdges(g, w, h, wparts, x);
+	if ($('peaks').checked)
+		drawViewLine(g, w, h,
+			     zoom ? {...zoom, d: zoom.top} : COARSE_HIGH, y,
+			     '#ffd25799');
+	drawViewLine(g, w, h, z, y, '#d6eeff', $('fill').checked);
+	/* tuned frequency */
+	if (dialAt > 0 && dialAt < w) {
+		g.fillStyle = '#ff4d4d';
+		g.fillRect(dialAt, 0, 1, h - 17);
+	}
+	if (!own.some(v => v)) {
+		g.fillStyle = '#98a1aa';
+		g.textAlign = 'center';
+		g.fillText(overlap(f0, f0 + span) ?
+				   'Measuring' :
+				   'Outside the tuning range',
+			   w / 2, h / 2);
+	}
+	pointer(g, w, h, p => f0 + p / w * span);
+	viewScale = [lo, hi];
+	drawViewFall(lo, hi);
+}
+
+$('wide').onclick = () => {
+	if (!s)
+		return;
+	if (wideOn())
+		tune(s.khz);
+	else
+		wideStart(s.khz / 1e3);
+};
+
+$('wspan').onchange = e => {
+	if (wideOn()) {
+		look(wide.mid, +e.target.value);
+	} else {
+		wide = {mid: 0, span: +e.target.value};
+		if (s)
+			wideStart(s.khz / 1e3);
+	}
+};
+
+/* Click in the wide view: tune to the strongest bin within 5 pixels. */
+function clickWide(x, w) {
+	const mhz = wide.mid + (x / w - .5) * wide.span, r = wide.span * 5 / w,
+	      z = pieceNow(), at = f => Math.floor((f - z.f) / z.bin),
+	      last = at(mhz + r);
+	let best = mhz, v = 0;
+
+	for (let k = Math.max(0, at(mhz - r)); k <= last; k++)
+		if (z.d[k] > v) {
+			v = z.d[k];
+			best = z.f + (k + .5) * z.bin;
+		}
+	if (!reach(best)) {
+		say('Outside the tuning range.');
+		return;
+	}
+	clearTimeout(later);
+	/* bin width 78 kHz: listening() centers on the signal */
+	if (z === COARSE)
+		listen(best);
+	else
+		tuneInView(Math.round(best * 1e4) / 10);
+}
+
+/* Wheel: horizontal pans, vertical zooms around the pointer. */
+function wheelWide(e) {
+	const b = e.target.getBoundingClientRect();
+
+	if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+		look(wide.mid + e.deltaX / b.width * wide.span, wide.span);
+		return;
+	}
+
+	const p = (e.clientX - b.left) / b.width - .5,
+	      f = wide.mid + p * wide.span,
+	      n = clamp(wide.span * zoomBy(e), MIN_SPAN, MAX_SPAN);
+
+	/* the frequency at the pointer is unchanged */
+	look(f - p * n, n);
+}
+
+/* Zoom factor of a wheel event. Limited: some mice send large steps. */
+const zoomBy = e => Math.exp(clamp(e.deltaY, -60, 60) * .006);
+
+/**
+ * onWide() - register a pointer event handler for the wide view
+ * @type: event type
+ * @f: handler
+ *
+ * The event is handled in the capture phase and not propagated to the handlers
+ * of the canvases.
+ */
+function onWide(type, f) {
+	const PANES = ['ruler', 'spec', 'fall'];
+
+	$('left').addEventListener(type, e => {
+		const mine = wideOn() && PANES.includes(e.target.id);
+
+		if (!mine && (!grab_ || type === 'wheel'))
+			return;
+		e.stopPropagation();
+		f(e);
+	}, {capture: true, passive: false});
+}
+onWide('pointerdown', e => {
+	if (e.button)
+		return;
+	e.target.setPointerCapture(e.pointerId);
+	grab_ = {
+		x: e.clientX,
+		mid: wide.mid,
+		moved: false,
+		w: e.target.clientWidth
+	};
+});
+onWide('pointermove', e => {
+	hover = e.offsetX;
+	if (!grab_)
+		return;
+
+	const dx = e.clientX - grab_.x;
+
+	if (Math.abs(dx) > 3)
+		grab_.moved = true;
+	if (grab_.moved && wideOn())
+		look(grab_.mid - dx / grab_.w * wide.span, wide.span);
+});
+onWide('pointerup', e => {
+	const d = grab_, b = e.target.getBoundingClientRect();
+
+	grab_ = null;
+	if (d && !d.moved && wideOn())
+		clickWide(e.clientX - b.left, b.width);
+});
+onWide('pointercancel', () => {
+	grab_ = null;
+});
+onWide('wheel', e => {
+	e.preventDefault();
+	if (!grab_)
+		wheelWide(e);
+});
+/* a click on the map moves the view instead of opening the band plan */
+$('left').addEventListener('click', e => {
+	if (!wideOn() || e.target.id !== 'map')
+		return;
+	e.stopPropagation();
+	look(mapAt(e.offsetX), wide.span);
+}, true);
+
+/* Reception of signals found by a sweep */
+
+/* Tune to mhz, accurate to a bin of 78 kHz. listening() then centers. */
+function listen(mhz) {
+	tune(mhz * 1e3);
+	floor = null;
+	waiting = {from: Date.now(), last: Date.now(), mhz, centered: false};
+}
+
+/* Strongest bin, without 26 bins (5 kHz) at each edge. */
+function topBin(a) {
+	let k = 26;
+
+	for (let i = 26; i < a.length - 26; i++)
+		if (a[i] > a[k])
+			k = i;
+	return k;
+}
+
+/* After listen(): center on the signal. Auto stop: resume 3 s after its end. */
+function listening() {
+	/* tuned manually */
+	if (auto_ && !waiting && !+s.scan)
+		auto_ = false;
+	if (!waiting || +s.scan || !s.board || Date.now() - waiting.from < 700)
+		return;
+
+	const a = s.spec, k = topBin(a), now = Date.now(),
+	      there = a[k] > median(a) + 10;
+
+	if (there && !waiting.centered) {
+		/* tune() clears waiting */
+		const w = waiting;
+
+		tune(s.center + (k - a.length / 2) / a.length * 100);
+		waiting = {...w, centered: true, from: now, last: now};
+	} else if (there) {
+		waiting.last = now;
+	}
+	if (auto_ && now - waiting.last > 3000)
+		startScan();
+	else if (!auto_ && (waiting.centered || now - waiting.from > 3000))
+		waiting = null;
+}
+
+/* Start a sweep with the limits in the input fields. */
+function startScan() {
+	const lo = s.ranges[0][0], hi = s.ranges.at(-1)[1],
+	      val = (id, d) => clamp(parseFloat($(id).value) || d, lo, hi);
+	let from = Math.floor(val('from', lo)), to = Math.ceil(val('to', hi));
+
+	wide = null;
+	if (from > to)
+		[from, to] = [to, from];
+	if (to === from && to < hi)
+		to++;
+	else if (to === from)
+		from--;
+	if (!overlap(from, to)) {
+		say(`${from}-${to} MHz is outside the tuning range. ${within()}`);
+		return;
+	}
+	waiting = null;
+	hold = null;
+	send({scan: 1, job: 0, from, to, looks: $('looks').value});
+}
+
+$('what').onchange = e => {
+	const [a, b] = e.target.value.split(' ');
+	$('from').value = a;
+	$('to').value = b;
+	if (s && +s.scan && !wideOn())
+		startScan();
+};
+
+$('scanner').onsubmit = e => {
+	e.preventDefault();
+	if (!s)
+		return;
+	auto_ = false;
+	if (+s.scan && !wideOn())
+		tune(s.khz);
+	else
+		startScan();
+};
+
+$('autoscan').onclick = () => {
+	if (!s)
+		return;
+	auto_ = !auto_;
+	if (auto_) {
+		if (!+s.scan || wideOn())
+			startScan();
+	} else if (!+s.scan) {
+		waiting = null;
+	}
+	show();
+};
+
+$('ignore').onclick = () => {
+	ignored.push(...seen.filter(wanted));
+	if (auto_ && s && !+s.scan)
+		startScan();
+	list();
+};
+
+$('forget').onclick = () => {
+	ignored = [];
+	list();
+};
+
+$('own').onchange = () => list();
+$('looks').onchange = () => {
+	if (s && +s.scan && !wideOn())
+		startScan();
+};
+
+/* Band plan. The data is in bands.js. */
+
+const COLORS = {
+	'Handheld transceivers and hobby': '#ffb84d',
+	'Amateur radio': '#6fd39a',
+	'Police, business, public services': '#ff8f80',
+	'Sensors, remotes, data': '#c9a2ff',
+	'Sea and air': '#5cc8ff',
+	'Satellites and space': '#8f9dff',
+	'Phones and internet': '#8a97a3',
+	'Radio and TV': '#e58fc4',
+	'Time, navigation, radar': '#d8d06a',
+	'Test signals': '#6b7780'
+};
+
+const CATS = Object.keys(COLORS);
+BANDS.forEach((b, i) => {
+	b.id = i;
+	b.ch.sort((p, q) => p[0] - q[0]);
+});
+
+/* Is a frequency tunable? True before the first reply. MHz. */
+const reach = mhz => !s || s.ranges.some(([a, b]) => mhz >= a && mhz <= b);
+
+/* Merge adjacent ranges with the same verification status. */
+function joined(ranges) {
+	const out = [];
+
+	for (const [a, b, ok, n] of ranges) {
+		const p = out.at(-1);
+
+		if (p && p[1] === a && p[2] === ok)
+			p[1] = b;
+		else
+			out.push([a, b, ok, n]);
+	}
+	return out;
+}
+
+/* All tunable ranges, verified or not. */
+const reached = () => joined(s.ranges.map(r => [r[0], r[1], 1]));
+const within = () => 'Tuning range: ' +
+	reached().map(r => r[0] + '-' + r[1]).join(', ') + ' MHz.';
+
+/* told: time of the last message, ms. It is displayed for at least 4 s. */
+let told = 0;
+
+function say(text) {
+	$('here').textContent = text;
+	marked = '';
+	told = Date.now();
+}
+
+/* Largest tunable section of a band, [from, to] in MHz, undefined: none. */
+function part(b) {
+	if (!s)
+		return [b.from, b.to];
+	return s.ranges
+		.map(([a, z]) => [Math.max(b.from, a), Math.min(b.to, z)])
+		.filter(([a, z]) => a < z)
+		.sort((p, q) => q[1] - q[0] - p[1] + p[0])[0];
+}
+
+/* cur: selected band. chs: channel scan in progress. Both null if none. */
+let cur = null, chs = null;
+
+/* Closest channel in a list, null if the list is empty. */
+const closest = (l, mhz) => l.reduce(
+	(a, c) => !a || Math.abs(c[0] - mhz) < Math.abs(a[0] - mhz) ? c : a,
+	null);
+
+/* Channel within a third of a step, at most 5 kHz, else null. */
+function channelAt(b, mhz) {
+	const c = closest(b.ch, mhz);
+
+	if (!c || Math.abs(c[0] - mhz) * 1e3 > Math.min(5, b.step / 3))
+		return null;
+	return c;
+}
+
+/**
+ * at_() - find the bands at a frequency
+ * @mhz: frequency, MHz
+ *
+ * Return: list of {b: band, c: channel or null}. Order: selected band, bands
+ * with a channel at @mhz, then by increasing width
+ */
+function at_(mhz) {
+	return BANDS.filter(b => mhz >= b.from - 1e-6 && mhz <= b.to + 1e-6)
+		.map(b => ({b, c: channelAt(b, mhz)}))
+		.sort((p, q) => (q.b === cur) - (p.b === cur) ||
+			      !!q.c - !!p.c ||
+			      (p.b.to - p.b.from) - (q.b.to - q.b.from));
+}
+
+/* Select a tuning step. It is added to the menu if missing. */
+function setStep(khz) {
+	const all = [...$('step').options],
+	      name = khz >= 1000 ? khz / 1000 + ' MHz' : khz + ' kHz';
+	let o = all.find(p => +p.value === khz);
+
+	if (!o) {
+		o = new Option(name, khz);
+		$('step').add(o, all.find(p => +p.value > khz) || null);
+	}
+	$('step').value = o.value;
+}
+
+/**
+ * pick() - tune to a channel
+ * @b: band
+ * @c: channel, [MHz, name, mode]
+ * @keep: keep a channel scan running
+ * @stay: see tune()
+ */
+function pick(b, c, keep, stay) {
+	const run = chs;
+
+	if (!s)
+		return;
+	/* tune() ends a channel scan */
+	tune(c[0] * 1e3, stay);
+	if (keep)
+		chs = run;
+	auto_ = false;
+	cur = b;
+	send({mode: c[2] || b.mode});
+	setStep(b.step);
+}
+
+/* Tune and select the mode from the band plan, if enabled. */
+function go(khz) {
+	if (khz > TOP) {
+		say('Maximum frequency: 7321 MHz.');
+		return;
+	}
+	tune(khz);
+	if (!$('auto_mode').checked || !s)
+		return;
+
+	const all = at_(s.khz / 1e3), h = all.find(h => h.c) || all[0];
+
+	if (h) {
+		cur = h.b;
+		send({mode: h.c?.[2] || h.b.mode});
+	}
+}
+
+/* Tune to the next channel, n = 1, or the previous one, -1. Wraps around. */
+function channel(n) {
+	if (!s)
+		return;
+
+	const mhz = dial() / 1e3,
+	      inCur = cur && cur.ch.length && mhz >= cur.from && mhz <= cur.to,
+	      b = inCur ? cur : at_(mhz).find(h => h.b.ch.length)?.b;
+
+	if (!b)
+		return;
+
+	const c = n > 0 ? b.ch.find(c => c[0] > mhz + 1e-5) ?? b.ch[0] :
+			  b.ch.findLast(c => c[0] < mhz - 1e-5) ?? b.ch.at(-1);
+
+	pick(b, c);
+}
+
+$('prev').onclick = () => channel(-1);
+$('next').onclick = () => channel(1);
+
+/* Preset frequencies: name, MHz, mode. */
+const JUMPS = [
+	['Mil air', 380, 'AM'],        ['Radiosonde', 403, 'FM'],
+	['70 cm', 433.5, 'NFM'],       ['ISM 433', 433.92, 'AM'],
+	['Satellites', 436.795, 'FM'], ['KDR 444', 444.6, 'FM'],
+	['PMR446', 446.00625, 'NFM'],  ['Maritime', 457.525, 'NFM'],
+	['FRS/GMRS', 462.5625, 'NFM'], ['LTE 1800', 1842.5, 'FM'],
+	['DECT', 1890.432, 'FM'],      ['Xtal 2240', 2240, 'CW'],
+	['13 cm', 2320.2, 'USB'],      ['Wi-Fi ch 6', 2437, 'AM'],
+	['Bluetooth', 2402, 'AM'],     ['Radar', 2800, 'AM'],
+	['SRD 868', 868.3, 'AM'],      ['GSM 900', 942.5, 'FM'],
+	['ADS-B', 1090, 'AM'],         ['5G n78', 3500, 'FM'],
+	['Wi-Fi 5 GHz', 5180, 'AM'],   ['FPV 5.8', 5806, 'FM']
+];
+/* Tuning slider of a range. */
+function rangeRow([a, b]) {
+	const name = `${a}-${b}`,
+	      i = make('input', {type: 'range', min: a, max: b, step: .1}),
+	      row = make('div', {className: 'row'}, make('b', {}, name), i);
+
+	i.setAttribute('aria-label', name);
+	i.oninput = () => {
+		if (Date.now() - sent > 120) {
+			sent = Date.now();
+			tune(i.value * 1e3);
+		}
+	};
+	i.onchange = () => go(i.value * 1e3);
+	row.r = [a, b, i];
+	return row;
+}
+
+/* Tune to a preset. */
+function jump(mhz, mode) {
+	tune(mhz * 1e3);
+	cur = at_(mhz).find(h => h.c)?.b ?? null;
+	send({mode});
+}
+
+/* Sliders of verified ranges, presets, then unverified and full range. */
+function rangesInit() {
+	const all = joined(s.ranges), sure = all.filter(r => r[2]),
+	      rest = [...all.filter(r => !r[2]), [0, TOP / 1e3]];
+
+	$('ranges').append(
+		...sure.map(rangeRow),
+		make('div', {id: 'jumps'},
+		     ...JUMPS.filter(j => reach(j[1]))
+			     .map(([name, mhz, mode]) => make('button', {
+					  textContent: name,
+					  title: mhz + ' MHz ' + mode,
+					  onclick: () => jump(mhz, mode)
+				  }))),
+		make('details', {}, make('summary', {}, 'Experimental ranges'),
+		     ...rest.map(rangeRow)));
+}
+
+/* PMR446 has a separate row of channel buttons. */
+const PMR = BANDS.find(b => b.name === 'PMR446');
+
+$('pmrs').append(...PMR.ch.map(c => make('button', {
+				       c,
+				       onclick: () => pick(PMR, c)
+			       }, c[1], make('small', {}, c[0]))));
+$('pmrscan').onclick = () => {
+	const run = chs?.b === PMR;
+
+	chs = null;
+	if (!run) {
+		pick(PMR, PMR.ch[0]);
+		$('chscan').click();
+	}
+};
+
+/*
+ * Channel scan. The idle level of each channel is measured first. The scan
+ * stops at a channel more than 8 dB above its idle level.
+ */
+
+/* Tunable channels of a band. */
+const usable = b => b.ch.filter(c => reach(c[0]));
+
+$('chscan').onclick = () => {
+	if (chs) {
+		chs = null;
+		return;
+	}
+	if (!s || !s.board)
+		return;
+
+	const mhz = dial() / 1e3,
+	      inCur = cur && mhz >= cur.from && mhz <= cur.to &&
+		usable(cur).length > 1,
+	      b = inCur ? cur : at_(mhz).find(h => usable(h.b).length > 1)?.b;
+
+	if (!b)
+		return;
+
+	const l = usable(b);
+
+	/*
+	 * b: band. l: its tunable channels. i: index of the present channel.
+	 * base: idle level per channel, dB, null: not measured.
+	 * t: time of tuning, ms. hold: time of the last activity, ms, 0: none.
+	 */
+	chs = {b, l, i: 0, base: l.map(() => null), t: Date.now(), hold: 0};
+	pick(b, l[0], true);
+};
+
+/* Power within the channel, dB. */
+function chanLevel() {
+	const w = clamp(chs.b.step / 2, 1.5, 8), f = s.khz - s.center,
+	      n = s.spec.length;
+	let p = 0;
+
+	s.spec.forEach((v, i) => {
+		if (Math.abs(i / n * 100 - 50 - f) <= w)
+			p += 10 ** (v / 10);
+	});
+	return 10 * Math.log10(p + 1e-9);
+}
+
+/* Go to channel i of the scan. */
+function chanGo(i) {
+	chs.i = i;
+	chs.t = Date.now();
+	pick(chs.b, chs.l[i], true);
+}
+
+/*
+ * A strong signal is also detected in adjacent channels. Return the index of
+ * the channel closest to the strongest bin, if that exceeds the level v of the
+ * present channel.
+ */
+function chanTrue(v) {
+	const k = topBin(s.spec), n = s.spec.length,
+	      mhz = (s.center + k / n * 100 - 50) / 1e3;
+
+	return s.spec[k] > v ? chs.l.indexOf(closest(chs.l, mhz)) : chs.i;
+}
+
+/* One step of the channel scan. Called for every state reply. */
+function chanTick() {
+	if (+s.scan) {
+		chs = null;
+		return;
+	}
+	/* wait for the PLL and one new spectrum */
+	if (!s.board || Date.now() - chs.t < 330)
+		return;
+
+	const v = chanLevel(), i = chs.i, base = chs.base[i];
+
+	if (base !== null && v > base + 8) {
+		const real = chs.hold ? i : chanTrue(v);
+
+		if (real !== i)
+			chanGo(real);
+		else
+			chs.hold = Date.now();
+		return;
+	}
+	/* stay for 2.5 s after activity: a reply may follow */
+	if (chs.hold && Date.now() - chs.hold < 2500)
+		return;
+	chs.hold = 0;
+	if (base === null || v < base)
+		chs.base[i] = v;
+	else
+		chs.base[i] = base + (v - base) * .1;
+	chanGo((i + 1) % chs.l.length);
+}
+
+/* Ruler: bands, channels and scale around the tuned frequency */
+
+/*
+ * span_: width of the ruler, MHz. drag: drag in progress, or null.
+ * sent: time of the last tuning by a drag, ms.
+ */
+let span_ = 2, drag = null, sent = 0;
+
+/* Bands in up to three rows. Bands that would overlap are omitted. */
+function rulerBands(g, w, x, bands) {
+	const rows = [[], [], []];
+
+	for (const b of bands) {
+		const x0 = Math.max(0, x(b.from)), x1 = Math.min(w, x(b.to)),
+		      r = rows.findIndex(
+			      r => r.every(([p, q]) => x1 <= p || x0 >= q)),
+		      y = 4 + r * 20;
+
+		if (r < 0)
+			continue;
+		rows[r].push([x0, x1]);
+		g.fillStyle = COLORS[b.cat] + (b === cur ? '88' : '44');
+		g.fillRect(x0, y, Math.max(2, x1 - x0 - 1), 18);
+		if (x1 - x0 <= 30)
+			continue;
+		g.save();
+		g.beginPath();
+		g.rect(x0, y, x1 - x0 - 4, 18);
+		g.clip();
+		g.fillStyle = '#e8ecef';
+		g.textAlign = 'left';
+		g.fillText(b.name, x0 + 4, y + 13);
+		g.restore();
+	}
+}
+
+/* Channels of one band. Names that would overlap are omitted. */
+function rulerChannels(g, w, x, b) {
+	let last = -99;
+
+	g.fillStyle = COLORS[b.cat];
+	for (const [f, name] of b.ch) {
+		const p = x(f), tw = g.measureText(name).width;
+
+		if (p < 0 || p > w)
+			continue;
+		g.fillRect(p, 66, 1, 10);
+		if (p - tw / 2 > last + 6 && tw < 130) {
+			g.fillText(name, p, 88);
+			last = p + tw / 2;
+		}
+	}
+}
+
+/* Darken the sections outside the tuning range. */
+function rulerGaps(g, w, x) {
+	let end = 0;
+
+	g.fillStyle = '#101316aa';
+	for (const [a, b] of [...reached(), [1e5, 1e5]]) {
+		const x0 = Math.max(0, x(end)), x1 = Math.min(w, x(a));
+
+		if (x1 > x0)
+			g.fillRect(x0, 0, x1 - x0, 92);
+		end = b;
+	}
+}
+
+function ruler() {
+	const STEPS = [
+		.001, .002, .005, .01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 20,
+		50, 100, 200, 500
+	];
+	const [g, w, h] = fit($('ruler')), span = wideOn() ? wide.span : span_,
+		     mid = (drag ? drag.khz : dial()) / 1e3, a = mid - span / 2,
+		     x = f => (f - a) / span * w,
+		     shown = b => b.to >= a && b.from <= a + span,
+		     step = STEPS.find(v => v / span * w > 75) ?? 1000,
+		     bands = BANDS.filter(shown).sort(
+			     (p, q) => (q === cur) - (p === cur) ||
+				     (p.to - p.from) - (q.to - q.from)),
+		     band = cur && shown(cur) ? cur :
+						bands.find(b => b.ch.length);
+
+	rulerBands(g, w, x, bands);
+	g.textAlign = 'center';
+	if (band)
+		rulerChannels(g, w, x, band);
+	g.fillStyle = '#9aa5ae';
+	for (let k = Math.ceil(a / step); k * step <= a + span; k++) {
+		g.fillRect(x(k * step), 96, 1, 6);
+		g.fillText(+(k * step).toFixed(3), x(k * step), 114);
+	}
+	if (s)
+		rulerGaps(g, w, x);
+	g.fillStyle = '#ff4d4d';
+	g.fillRect(w / 2 - 1, 0, 2, h - 14);
+}
+
+$('ruler').onpointerdown = e => {
+	if (!s)
+		return;
+	$('ruler').setPointerCapture(e.pointerId);
+	drag = {x: e.clientX, from: dial(), khz: dial(), moved: false};
+};
+
+/* Tuning step of a drag, depending on the span, kHz. */
+function dragStep() {
+	if (span_ >= 100)
+		return 100;
+	if (span_ >= 5)
+		return 5;
+	return span_ >= .5 ? 1 : .1;
+}
+
+$('ruler').onpointermove = e => {
+	if (!drag)
+		return;
+
+	const dx = e.clientX - drag.x, st = dragStep(),
+	      khz = drag.from - dx / $('ruler').clientWidth * span_ * 1e3;
+
+	if (Math.abs(dx) > 3)
+		drag.moved = true;
+	if (!drag.moved)
+		return;
+	drag.khz = Math.round(khz / st) * st;
+	if (Date.now() - sent > 120 && reach(drag.khz / 1e3)) {
+		sent = Date.now();
+		tune(drag.khz);
+	}
+	ruler();
+};
+
+/*
+ * Closest channel within a tolerance in MHz: {b, c} or null. Within the
+ * selected band, other bands are ignored.
+ */
+function channelNear(mhz, tolerance) {
+	const inCur = cur && mhz >= cur.from && mhz <= cur.to;
+	let hit = null, best = tolerance;
+
+	for (const b of inCur ? [cur] : BANDS) {
+		const c = closest(b.ch, mhz);
+
+		if (c && Math.abs(c[0] - mhz) < best) {
+			best = Math.abs(c[0] - mhz);
+			hit = {b, c};
+		}
+	}
+	return hit;
+}
+
+$('ruler').onpointerup = e => {
+	const d = drag, r = $('ruler').getBoundingClientRect();
+
+	drag = null;
+	if (!d)
+		return;
+	if (d.moved) {
+		go(d.khz);
+		return;
+	}
+
+	const p = (e.clientX - r.left) / r.width - .5,
+	      mhz = d.from / 1e3 + p * span_,
+	      hit = channelNear(mhz, span_ * 8 / r.width);
+
+	if (hit)
+		pick(hit.b, hit.c);
+	else
+		go(mhz * 1e3);
+};
+
+$('ruler').onpointercancel = () => {
+	drag = null;
+};
+
+$('ruler').addEventListener('wheel', e => {
+	e.preventDefault();
+	span_ = clamp(span_ * zoomBy(e), .05, 3000);
+	ruler();
+}, {passive: false});
+
+/* Map: all bands from 30 kHz to 7.4 GHz on a logarithmic scale */
+
+const L0 = Math.log(.03), L1 = Math.log(7400);
+
+/* Frequency at a pixel of the map, MHz. */
+const mapAt = x => Math.exp(L0 + x / $('map').clientWidth * (L1 - L0));
+
+function map() {
+	const [g, w, h] = fit($('map')), width = b => b.to - b.from,
+		     x = f => (Math.log(f) - L0) / (L1 - L0) * w;
+
+	/* draw narrow bands last, on top */
+	for (const b of [...BANDS].sort((p, q) => width(q) - width(p))) {
+		g.fillStyle = COLORS[b.cat] + (part(b) ? 'cc' : '55');
+		g.fillRect(x(b.from), 6 + CATS.indexOf(b.cat) * 3.6,
+			   Math.max(1.5, x(b.to) - x(b.from)), 3.2);
+	}
+	g.textAlign = 'center';
+	g.fillStyle = '#9aa5ae';
+	for (const [f, t] of [[.1, '100 kHz'], [1, '1 MHz'], [10, '10 MHz'],
+			      [100, '100 MHz'], [1000, '1 GHz']])
+		g.fillText(t, x(f), h - 4);
+	g.lineWidth = 1.5;
+	for (const [p, q, ok] of s ? joined(s.ranges) : []) {
+		g.strokeStyle = ok ? '#6fd39a' : '#6fd39a66';
+		g.strokeRect(x(p), 2, x(q) - x(p), h - 20);
+	}
+	g.fillStyle = '#ff4d4d';
+	g.fillRect(x(dial() / 1e3) - 1, 0, 2, h - 16);
+}
+
+$('map').onclick = e => {
+	const f = mapAt(e.offsetX);
+
+	$('search').value = f.toFixed(f < 10 ? 2 : 0);
+	if (!reach(f))
+		$('reach').checked = false;
+	$('d-chart').open = true;
+	build();
+	$('d-chart').scrollIntoView({block: 'start'});
+};
+
+/* Band plan: searchable list of bands and channels */
+
+/* built: displayed elements, one per band. */
+let built = [];
+const num = f => String(+f.toFixed(5));
+
+/* Bands of other regions are listed last. */
+const far = b => !/Europe|World|Sweden|Denmark|^$/.test(b.region);
+/* Is every word a prefix of a word in the channel name or frequency? */
+function channelHas(c, words) {
+	const parts = (c[1] + ' ' + num(c[0])).toLowerCase().split(/[ ,]+/);
+
+	return words.every(w => parts.some(t => t.startsWith(w)));
+}
+
+/**
+ * search() - find the channels of a band that match a search
+ * @b: band
+ * @q: search text, lower case
+ *
+ * A number matches bands within 0.5 MHz, or with a channel of that name. Words
+ * not contained in the texts of the band have to match a channel.
+ *
+ * Return: list of channels, or null if the band does not match
+ */
+function search(b, q) {
+	if (/^[\d.]+( ?mhz)?$/.test(q)) {
+		const f = parseFloat(q),
+		      fits = f >= b.from - .5 && f <= b.to + .5;
+
+		return fits || b.ch.some(c => c[1] === q) ? b.ch : null;
+	}
+
+	const text = [b.name, b.region, b.note, b.cat].join(' ').toLowerCase(),
+	      rest = q.split(/\s+/).filter(w => w && !text.includes(w));
+
+	if (!rest.length)
+		return b.ch;
+
+	const l = b.ch.filter(c => channelHas(c, rest));
+
+	return l.length ? l : null;
+}
+
+/* Fill the band plan according to search, category and "Tunable only". */
+function build() {
+	const q = $('search').value.trim().toLowerCase().replace(',', '.'),
+	      kind = $('cat').value, only = $('reach').checked, out = [];
+	let n = 0;
+
+	built = [];
+	for (const cat of kind ? [kind] : CATS) {
+		const l = [];
+
+		for (const b of BANDS) {
+			if (b.cat !== cat || (only && !part(b)))
+				continue;
+
+			const ch = search(b, q);
+
+			if (!ch)
+				continue;
+			/* expand if individual channels matched */
+			l.push(entry(b, ch, ch !== b.ch));
+			n += ch.length;
+		}
+		if (!l.length)
+			continue;
+		l.sort((p, q) => far(p.b) - far(q.b) || p.b.from - q.b.from);
+		out.push(make('div', {className: 'cat'}, cat), ...l);
+	}
+	$('chart').replaceChildren(...out);
+	if (out.length)
+		$('count').textContent = `Bands: ${built.length}, channels: ${n}`;
+	else
+		$('count').textContent = 'No match.' +
+			(only ? ' "Tunable only" is active.' :
+				'');
+	if (q && built.length <= 2)
+		for (const d of built)
+			d.open = true;
+}
+
+/* Set the input fields and sweep a section of a band, MHz. */
+function scanBand([from, to]) {
+	$('from').value = Math.floor(from);
+	$('to').value = Math.ceil(to);
+	auto_ = false;
+	$('d-scan').open = true;
+	startScan();
+	scrollTo({top: 0, behavior: 'smooth'});
+}
+
+/* Buttons of a tunable band. ok: tunable section, [from, to] in MHz. */
+function bandButtons(b, ok) {
+	const row = make('div', {className: 'row'}),
+	      add = (textContent, onclick) =>
+		      row.append(make('button', {textContent, onclick}));
+
+	add('Tune to band start', () => {
+		cur = b;
+		tune(ok[0] * 1e3);
+		send({mode: b.mode});
+		setStep(b.step);
+	});
+	add('Sweep band', () => scanBand(ok));
+	if (usable(b).length > 1)
+		add('Scan channels', () => {
+			pick(b, usable(b)[0]);
+			chs = null;
+			$('chscan').click();
+		});
+	return row;
+}
+
+/* Button of a channel in the band plan. */
+function channelButton(b, c) {
+	const f = num(c[0]), mode = c[2] && c[2] !== b.mode ? ' ' + c[2] : '',
+	      x = make('button', {c, onclick: () => pick(b, c)},
+		       c[1] === f ? '' : c[1], make('small', {}, f + mode));
+
+	x.classList.toggle('none', !reach(c[0]));
+	return x;
+}
+
+/**
+ * entry() - create the element of a band in the band plan
+ * @b: band
+ * @ch: channels to show
+ * @open: expand initially
+ *
+ * The content is created on expansion, because the band plan contains more than
+ * 2000 channels.
+ *
+ * Return: the details element, also appended to built
+ */
+function entry(b, ch, open) {
+	const ok = part(b),
+	      d = make('details', {b},
+		       make('summary', {}, make('b', {}, b.name),
+			    make('i', {}, `${num(b.from)} - ${num(b.to)} MHz`),
+			    make('i', {className: 'r'},
+				 [b.region, b.mode].filter(Boolean).join(', '))));
+
+	d.classList.toggle('off', !ok);
+	d.ontoggle = () => {
+		if (!d.open || d.done)
+			return;
+		d.done = true;
+
+		const box = make('div', {className: 'in'}),
+		      note = ok ? b.note :
+				  b.note + ' Outside the tuning range.';
+
+		if (note)
+			box.append(make('p', {}, note.trim()));
+		if (ok)
+			box.append(bandButtons(b, ok));
+		box.append(make('div', {className: 'chs'},
+				...ch.map(c => channelButton(b, c))));
+		d.append(box);
+		marked = '';
+	};
+	if (open)
+		d.open = true;
+	built.push(d);
+	return d;
+}
+
+/* Key of the displayed state, see chartTick(). Empty: force an update. */
+let marked = '';
+/* Note above the spectrum: outside the tuning range, or unverified range. */
+function noteText(mhz) {
+	const way = s.ranges.find(([a, b]) => mhz >= a && mhz < b) ??
+		s.ranges.find(([a, b]) => mhz >= a && mhz <= b);
+
+	if (+s.scan)
+		return '';
+	if (!way)
+		return 'Outside the tuning range. ' +
+			within();
+	if (way[2])
+		return '';
+	return `Experimental: LO × ${Math.abs(way[3])}/6. ` +
+		([-2, -7].includes(way[3]) ?
+			 'Verified with crystal harmonics only.' :
+			 'Calculated, not verified.') +
+		' Low rejection of strong out-of-band signals.';
+}
+
+/* Highlight the active channel, band and channel scan. */
+function showMarks(mhz, h) {
+	const pmr = chs?.b === PMR, same = c => Math.abs(c[0] - mhz) < 1e-5;
+
+	for (const b of $('pmrs').children)
+		b.classList.toggle('on', !+s.scan && same(b.c));
+	$('pmrscan').classList.toggle('on', pmr);
+	$('pmrscan').textContent = pmr ? 'Stop scan' : 'Scan channels 1-16';
+	$('chscan').classList.toggle('on', !!chs);
+	if (!chs)
+		$('chscan').textContent = 'Scan channels';
+	else
+		$('chscan').textContent = chs.hold ?
+			'Active: stop' :
+			'Stop scan';
+	for (const d of built) {
+		d.classList.toggle('here', !!h && d.b === h.b);
+		for (const x of d.querySelectorAll('.chs button'))
+			x.classList.toggle('on', same(x.c));
+	}
+}
+
+/* Update all that depends on the frequency. Called for every state reply. */
+function chartTick() {
+	if (!built.length && !$('count').textContent) {
+		for (const k of CATS)
+			$('cat').add(new Option(k));
+		build();
+	}
+	if (!$('ranges').children.length)
+		rangesInit();
+	if (chs)
+		chanTick();
+
+	const mhz = dial() / 1e3, all = at_(mhz), key = [
+		s.silent, dial(), cur?.id, !!chs, chs?.hold > 0, built.length,
+		s.scan, wideOn()
+	].join();
+
+	for (const x of $('ranges').querySelectorAll('.row')) {
+		const [a, b, i] = x.r, on = mhz >= a && mhz <= b;
+
+		x.classList.toggle('off', !on);
+		if (document.activeElement !== i)
+			i.value = on ? mhz : a;
+	}
+	if (!drag)
+		ruler();
+	/* unchanged, or a message is displayed */
+	if (key === marked || Date.now() - told < 4000)
+		return;
+	marked = key;
+	map();
+	$('note').textContent = noteText(mhz);
+	$('note').className = +s.scan || reach(mhz) ? '' : 'none';
+	$('here').textContent = '';
+	showMarks(mhz, all[0]);
+}
+
+$('open').onclick = () => {
+	const h = at_(dial() / 1e3)[0];
+
+	if (!h)
+		return;
+	$('d-chart').open = true;
+	$('search').value = '';
+	$('cat').value = '';
+	build();
+
+	const d = built.find(d => d.b === h.b);
+
+	if (d) {
+		d.open = true;
+		d.scrollIntoView({behavior: 'smooth', block: 'center'});
+	}
+};
+
+$('search').oninput = $('cat').onchange = $('reach').onchange = build;
+
+/* Main loop */
+
+/* Settings made by the page. Outdated replies must not overwrite them. */
+const SETTINGS = [
+	'khz', 'mode', 'gain', 'vol', 'sql', 'mute', 'scan', 'from', 'to',
+	'width', 'job', 'offset', 'hold', 'dc'
+];
+
+/* Fill the range menu of the scanner from the first state reply. */
+function scanMenu(ranges) {
+	const l = joined(ranges), lo = l[0][0];
+
+	for (const [t, a, b] of [
+		     [`${lo}-2934`, lo, 2934], [`${lo}-${l.at(-1)[1]} (full)`, lo, l.at(-1)[1]],
+		     ...l.map(([a, b, ok]) =>
+				      [`${a}-${b}${ok ? '' : ' (exp.)'}`, a, b])])
+		$('what').add(new Option(t, a + ' ' + b));
+	$('from').value = lo;
+	$('to').value = 2934;
+}
+
+/* Update the main display: job, wide view, sweep or 100 kHz spectrum. */
+async function picture() {
+	if (!s.board)
+		return;
+	if (+s.scan || +s.job)
+		carry = null;
+	if (+s.job) {
+		await job();
+	} else if (wideOn()) {
+		await wideTick();
+	} else if (s.scan) {
+		await sweep();
+	} else {
+		if (carry && carryWaits())
+			return;
+		if (carry)
+			carryDraw();
+		else if (at0 === null)
+			$('fall').width = 0;
+		draw();
+	}
+}
+
+/* Poll the state and update the page. Shorter interval during a sweep. */
+async function loop() {
+	try {
+		const n = await get('/state');
+
+		if (s && Date.now() < held)
+			for (const k of SETTINGS)
+				n[k] = s[k];
+		if (!s)
+			scanMenu(n.ranges);
+		s = n;
+		show();
+		await picture();
+		listening();
+		chartTick();
+		await packetTick();
+		meter();
+	} catch {
+		$('status').className = 'bad';
+		$('status').textContent =
+			'No connection to the host program. Start: ./run web';
+	}
+	setTimeout(loop, s && +s.scan ? 25 : 80);
+}
+loop();
+</script>
+</body>
+</html>

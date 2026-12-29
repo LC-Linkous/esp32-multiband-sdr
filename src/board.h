@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Interface to the board: tuning, sweeps and the sample stream over USB.
+ */
+#ifndef _BOARD_H
+#define _BOARD_H
+
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "firmware/main/tuning.h"
+#include "util.h"
+
+#define IF_KHZ 4000 /* offset of the wanted signal from the LO */
+#define FRAME 120 /* samples */
+#define HOP_LEVELS 256 /* per section of a sweep */
+#define ZOOM_LEVELS 640 /* per narrow segment, equals ZOOM_BINS */
+
+/**
+ * struct frame - block of the sample stream, USB format
+ * @magic: "SDR1"
+ * @count: index of the sample following the last one in this frame
+ * @load: CPU load, percent
+ * @gain: gain index in use
+ * @gaps: discontinuities in the capture
+ * @lost: frames dropped because the USB queue was full
+ * @iq: samples at 100 kS/s, I and Q
+ */
+struct frame {
+	uint32_t magic;
+	uint32_t count;
+	uint8_t load;
+	uint8_t gain;
+	uint8_t gaps;
+	uint8_t lost;
+	int16_t iq[FRAME][2];
+};
+
+/**
+ * struct board - state and settings of the board
+ * @fd: USB port, -1: no board
+ * @job: JOB_..., operation other than sample streaming
+ * @offset: distance of the received center from the tuned frequency, kHz. Keeps
+ *	the DC spike at the center away from the signal
+ * @hold: keep the LO while the tuned frequency is within the received bandwidth
+ * @dc_off: suppress the DC spike
+ * @center: center of the received bandwidth, kHz
+ * @silent: the tuned frequency is not covered by any range
+ * @settling: remaining frames in which a jump of the count is not a loss
+ * @pieces: 802.11 frames received by the chip, or raw captures searched
+ * @other: board_read() has processed data other than samples
+ */
+struct board {
+	int fd;
+	int job;
+	double offset;
+	bool hold;
+	bool dc_off;
+	double center;
+	bool silent;
+	int settling;
+	unsigned int pieces;
+	bool other;
+};
+
+/**
+ * struct sweep - settings and result of a sweep
+ * @on: sweep is active
+ * @from: lower limit, MHz
+ * @to: upper limit, MHz
+ * @looks: captures per section
+ * @zoom: center of a narrow segment to measure instead, kHz, 0: none
+ * @fine: capture the segment at 16 MS/s instead of 80 MS/s
+ * @center: actual center of the segment, kHz
+ * @count: completed sweeps
+ * @mhz: current position, MHz
+ * @level: 0.5 dB, sections of all ranges in sequence. With @zoom, the first
+ *	ZOOM_LEVELS values are the segment
+ */
+struct sweep {
+	bool on;
+	int from;
+	int to;
+	int looks;
+	double zoom;
+	bool fine;
+	double center;
+	unsigned int count;
+	int mhz;
+	uint8_t level[HOPS * HOP_LEVELS];
+};
+
+extern struct board board;
+extern struct sweep sweep;
+extern atomic_bool quit;
+
+bool in_range(double khz);
+bool board_find(const char *port, double khz, int gain);
+void board_close(void);
+void board_stop(void);
+struct frame *board_read(int ms);
+void board_tune(double khz, int gain);
+void board_retune(void);
+bool board_tuned(void);
+void board_restart_dc(void);
+void job_start(double khz, int gain);
+void job_next(void);
+bool sweep_part(int range, int from, int to, int *a, int *b);
+double zoom_bin_khz(bool fine);
+void sweep_start(int gain, double ppm);
+
+#endif /* _BOARD_H */

@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Build the firmware and write it to the board. Options are passed to idf.py:
+#
+#	./flash -p /dev/cu.usbmodem1234
+
+set -e
+
+cd "$(dirname "$0")/firmware"
+. "${IDF_PATH:-$HOME/esp/esp-idf}/export.sh" >/dev/null
+exec idf.py -b 460800 "$@" flash

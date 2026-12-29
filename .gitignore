@@ -1,0 +1,14 @@
+# Built by src/run and src/flash
+/src/sdr
+/src/firmware/build/
+/src/firmware/sdkconfig
+/src/firmware/sdkconfig.old
+
+# Optional library for DMR voice
+/src/mbelib
+
+# Raw recordings (-r) and WAV files (-w)
+*.rec
+*.wav
+
+.DS_Store

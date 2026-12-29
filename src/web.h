@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * HTTP server for the web page, and the state shared with the main loop.
+ */
+#ifndef _WEB_H
+#define _WEB_H
+
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "board.h"
+
+#define SPECTRUM 512 /* bins over 100 kHz */
+
+/**
+ * struct settings - settings controlled by the web page
+ * @khz: tuned frequency, kHz
+ * @mode: AM ... CW
+ * @gain: gain index, 0 to 79, -1: automatic
+ * @vol: volume, percent
+ * @sql: squelch enabled
+ * @scan: sweep enabled, instead of reception
+ * @from: start of the sweep, MHz
+ * @to: end of the sweep, MHz
+ * @looks: captures per section of the sweep
+ * @zoom: center of a narrow span, kHz, 0: none, see struct sweep
+ * @fine: finer resolution of a narrow span, see struct sweep
+ * @mute: audio muted
+ * @width: channel filter bandwidth, Hz
+ * @job: JOB_...
+ * @offset: LO offset, kHz, see struct board
+ * @hold: keep the LO while tuning, see struct board
+ * @dc: DC notch enabled
+ */
+struct settings {
+	double khz;
+	int mode;
+	int gain;
+	int vol;
+	int sql;
+	int scan;
+	int from;
+	int to;
+	int looks;
+	int zoom;
+	int fine;
+	int mute;
+	int width;
+	int job;
+	int offset;
+	int hold;
+	int dc;
+};
+
+/* Flags for changed settings. */
+enum {
+	SET_KHZ = 1 << 0,
+	SET_MODE = 1 << 1,
+	SET_GAIN = 1 << 2,
+	SET_VOL = 1 << 3,
+	SET_SQL = 1 << 4,
+	SET_SCAN = 1 << 5,
+	SET_MUTE = 1 << 6,
+	SET_WIDTH = 1 << 7,
+	SET_JOB = 1 << 8,
+	SET_OFFSET = 1 << 9,
+	SET_HOLD = 1 << 10,
+	SET_DC = 1 << 11,
+	SET_PPM = 1 << 12,
+};
+
+/**
+ * struct web - state shared between the main loop and the server threads
+ * @set: settings, pending or in use
+ * @changed: SET_... flags of the pending settings
+ * @ppm: crystal correction set by an rtl_tcp client, ppm
+ * @board: a board is connected
+ * @cpu: CPU load of the board, percent
+ * @gaps: interruptions of the sampling on the board
+ * @lost: samples lost in transfer
+ * @db: level within the channel filter, dB relative to 1 LSB
+ * @center: center frequency of @spec, kHz
+ * @spec: spectrum in dB relative to 1 LSB, ascending frequency
+ * @sweeps: number of completed sweeps
+ * @hop: start of the latest section of the sweep, MHz
+ * @zoomed: center frequency of the narrow span, kHz
+ * @pieces: see struct board
+ * @gain_used: gain index in use, also with automatic gain
+ * @tcp: an rtl_tcp client is connected
+ * @silent: the tuned frequency is outside all ranges
+ * @wide: levels of the sweep, see struct sweep
+ */
+struct web {
+	struct settings set;
+	unsigned int changed;
+	double ppm;
+	unsigned int pieces;
+	int gain_used;
+	bool board;
+	int cpu;
+	int gaps;
+	unsigned int lost;
+	double db;
+	double center;
+	float spec[SPECTRUM];
+	unsigned int sweeps;
+	int hop;
+	double zoomed;
+	bool tcp;
+	bool silent;
+	uint8_t wide[HOPS * HOP_LEVELS];
+};
+
+/*
+ * Protects @web and the data collected by the decoders: aircraft, networks and
+ * packets. The server threads access no other shared state.
+ */
+extern pthread_mutex_t web_lock;
+extern struct web web;
+
+int listen_on(int port, bool everyone, int backlog);
+bool web_start(int port, bool everyone);
+void spectrum_reset(void);
+void spectrum_feed(const int16_t iq[][2], int n);
+int spectrum_snr(double off, double half);
+
+#endif /* _WEB_H */

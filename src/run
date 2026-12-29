@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Build the host program if it is outdated, then start it:
+#
+#	./run 2437 fm
+#	./run web
+
+set -e
+
+here=$(cd "$(dirname "$0")" && pwd)
+app=$here/sdr
+
+# True if mbelib is installed, but the program was built without it.
+voice_missing() {
+	[ -d "$here/mbelib" ] && ! grep -q mbe_initMbeParms "$app"
+}
+
+outdated() {
+	[ ! -x "$app" ] || voice_missing ||
+		[ -n "$(find "$here"/*.[ch] "$here"/firmware/main/*.h \
+			-newer "$app")" ]
+}
+
+build() {
+	if [ "$(uname)" = Darwin ]; then
+		set -- -framework AudioToolbox
+	else
+		set -- -lm -pthread
+	fi
+	# DMR voice requires the optional library mbelib-neo, see README.md
+	if [ -d "$here/mbelib" ]; then
+		set -- -DHAVE_MBELIB -I"$here/mbelib/include" \
+			"$here/mbelib/lib/libmbe-neo.a" "$@"
+	fi
+	cc -O2 -Wall -o "$app" "$here"/*.c "$@"
+}
+
+if outdated; then
+	build
+fi
+exec "$app" "$@"

@@ -1,0 +1,722 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Interface to the board: tuning, sweeps and the sample stream over USB.
+ *
+ * Commands are lines of text, replies are binary frames that begin with four
+ * characters. See README.md for the protocol.
+ */
+#include <assert.h>
+#include <fcntl.h>
+#include <glob.h>
+#include <math.h>
+#include <poll.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "adsb.h"
+#include "board.h"
+#include "decoders.h"
+#include "demod.h"
+#include "netscan.h"
+#include "remote_id.h"
+#include "rtl_tcp.h"
+#include "web.h"
+#include "wifi.h"
+
+#define PLL_STEP 5 /* kHz */
+#define REACH 47. /* usable bandwidth to each side, kHz */
+#define SETTLE 100 /* frames after tuning, 120 ms */
+
+/* Fixed gain for operations without automatic gain control. */
+#define SWEEP_GAIN 45
+#define FRAMES_GAIN 60
+
+/**
+ * struct hop - levels of one sweep section, USB format
+ * @magic: "SWP1"
+ * @mhz: lower edge, MHz. The width is HOP
+ * @gain: gain index in use
+ * @zero: unused
+ * @level: level per bin, 0.5 dB
+ */
+struct hop {
+	uint32_t magic;
+	uint16_t mhz;
+	uint8_t gain;
+	uint8_t zero;
+	uint8_t level[HOP_LEVELS];
+};
+
+/**
+ * struct piece - levels of a narrow segment, USB format
+ * @magic: "ZOM1"
+ * @pll: PLL frequency, kHz
+ * @fine: as requested
+ * @gain: gain index in use
+ * @zero: unused
+ * @level: level per bin, 0.5 dB, ascending frequency, descending if inverted
+ */
+struct piece {
+	uint32_t magic;
+	uint32_t pll;
+	uint8_t fine;
+	uint8_t gain;
+	uint16_t zero;
+	uint8_t level[ZOOM_LEVELS];
+};
+
+static_assert(sizeof(struct frame) == 492, "must match the firmware");
+static_assert(sizeof(struct hop) == 264, "must match the firmware");
+static_assert(sizeof(struct piece) == 652, "must match the firmware");
+
+struct board board = { .fd = -1, .offset = 25, .dc_off = true };
+struct sweep sweep = { .from = 363, .to = 2934, .looks = 6, .mhz = 363 };
+
+/* Last tuning sent, PLL in kHz * 2 + divider bit. 0: must be sent again. */
+static long last_tuning;
+static int last_gain;
+
+static bool mirrored; /* the received spectrum is inverted */
+static int last_hop; /* MHz, last section of a sweep */
+static long zoom_pll; /* kHz, of the requested segment */
+static bool zoom_mirrored;
+static int dc_samples; /* samples since tuning */
+
+static int wifi_mhz; /* first 5 GHz channel to search for frames, or 0 */
+
+/* Received bytes that are not processed yet. */
+static uint8_t in[1 << 17];
+static size_t in_len;
+
+/*
+ * Commands
+ */
+
+/* Return: true if all bytes were written. */
+static bool board_send(const char *s, size_t n)
+{
+	return board.fd >= 0 && write(board.fd, s, n) == (ssize_t)n;
+}
+
+static bool __printf(1, 2) board_command(const char *fmt, ...)
+{
+	char s[80];
+	va_list args;
+	int n;
+
+	va_start(args, fmt);
+	n = vsnprintf(s, sizeof(s), fmt, args);
+	va_end(args);
+	return board_send(s, n);
+}
+
+/* Stop the current operation. Any byte does, X does not start another one. */
+void board_stop(void)
+{
+	board_send("\nX\n", 3);
+}
+
+/* Check the limits of the tuned frequency. Gaps between ranges are allowed. */
+bool in_range(double khz)
+{
+	return khz >= 1 && khz <= DIAL_MAX;
+}
+
+static int range_of(double khz)
+{
+	int r;
+
+	for (r = 0; r < RANGES; r++) {
+		if (khz >= ranges[r].min * 1e3 && khz <= ranges[r].max * 1e3)
+			return r;
+	}
+	return -1;
+}
+
+/* Maximum distance from the center, kHz, at which the channel filter fits. */
+static double usable_reach(void)
+{
+	double half = demod.width / 2;
+
+	if (demod.mode == USB || demod.mode == LSB)
+		half = demod.width + 300;
+	return REACH - half / 1e3;
+}
+
+/* Check whether the LO can remain unchanged. */
+static bool may_stay(const struct range *r, double khz, double reach)
+{
+	return board.hold && last_tuning && !rtl_connected &&
+	       last_tuning % 2 == r->divider && mirrored == (r->n < 0) &&
+	       fabs(khz - board.center) <= reach;
+}
+
+/* Discard all state that depends on the previous frequency. */
+static void forget_samples(void)
+{
+	spectrum_reset();
+	board_restart_dc();
+	decoders_reset();
+	board.settling = SETTLE;
+}
+
+/**
+ * board_tune() - tune to a frequency and start the sample stream
+ * @khz: frequency, kHz
+ * @gain: gain index, 0 to 79, -1: automatic gain control of the firmware
+ *
+ * The LO is set in steps of approx. 5 kHz, the demodulator corrects the
+ * remainder. The LO is n/6 of the PLL frequency, see tuning.h. For negative n,
+ * the wanted signal is below the LO instead of above it.
+ */
+void board_tune(double khz, int gain)
+{
+	const struct range *range;
+	double reach, middle, side;
+	long pll, tuning;
+	int r, n;
+
+	/* The crystal correction can move the frequency out of a range. */
+	r = range_of(khz);
+	if (r < 0)
+		r = range_of(khz + 1);
+	if (r < 0)
+		r = range_of(khz - 1);
+	board.silent = r < 0;
+	if (board.silent) {
+		/* Use a valid frequency to keep the stream running. */
+		r = 0;
+		khz = 446000;
+	}
+	range = &ranges[r];
+	n = abs(range->n);
+	side = range->n > 0 ? IF_KHZ : -IF_KHZ;
+
+	reach = usable_reach();
+	if (may_stay(range, khz, reach))
+		middle = board.center;
+	else if (rtl_connected || board.silent)
+		middle = khz;
+	else
+		middle = khz + clamp(board.offset, -reach, reach);
+
+	pll = lround(round((middle - side) / PLL_STEP) * PLL_STEP * 6 / n);
+	if (pll < PLL_MIN)
+		pll = PLL_MIN;
+	if (pll > PLL_MAX)
+		pll = PLL_MAX;
+	mirrored = range->n < 0;
+	board.center = pll * n / 6. + side;
+	demod.turn = (khz - board.center) * 1e3 / FS;
+
+	tuning = pll * 2 + range->divider;
+	if (tuning == last_tuning && gain == last_gain)
+		return;
+	if (!board_command("\nT %ld %d %d\n", pll, range->divider, gain))
+		return;
+	last_tuning = tuning;
+	last_gain = gain;
+	forget_samples();
+}
+
+/* Force the next board_tune() to send the tuning. The LO may move then. */
+void board_retune(void)
+{
+	last_tuning = 0;
+}
+
+/* Return: true if the board streams samples of a known frequency. */
+bool board_tuned(void)
+{
+	return last_tuning != 0;
+}
+
+/* 1090 MHz is received through the LO ratio 3/6, with the LO above it. */
+static void adsb_start(int gain)
+{
+	/* A lower gain is not sufficient for reception. */
+	if (gain >= 0 && gain < 40)
+		gain = 40;
+	board_command("\nA %d 1 %d\n", (ADSB_KHZ + IF_KHZ) * 6 / 3, gain);
+	board_retune();
+}
+
+/* Request one raw capture. The next one is requested on its arrival. */
+static void frames_next(void)
+{
+	board_send("R80\n", 4);
+}
+
+/*
+ * 802.11 frames. At 2.4 GHz, they are received by the decoder of the chip. At
+ * 5 GHz, raw captures are requested, with an LO ratio of 11/6 and the low-pass
+ * set to code 10, wider than for the sample stream (48).
+ */
+static void frames_start(double khz, int gain)
+{
+	const int chip_mhz = wifi_channel_mhz(khz);
+
+	board.pieces = 0;
+	board_retune();
+	wifi_mhz = chip_mhz ? 0 : wifi_first_mhz(khz);
+	if (chip_mhz) {
+		board_command("\nL %d,%d,0\n", chip_mhz, chip_mhz * 1000);
+		return;
+	}
+	board_command("\nN %ld 1 %d\n", lround(wifi_lo_khz(wifi_mhz) * 6 / 11.),
+		      gain < 0 ? FRAMES_GAIN : gain);
+	board_command("I 67 1 4 a\nI 67 1 5 a\n");
+	frames_next();
+}
+
+/* Send the next command of a network scan. */
+void job_next(void)
+{
+	char s[900];
+	struct text cmd = { .buf = s, .size = sizeof(s) };
+
+	netscan_command(board.job, seconds_now(), &cmd);
+	board_send(s, cmd.len);
+	board_retune();
+}
+
+/* Start the operation in @board.job. @khz: tuned frequency */
+void job_start(double khz, int gain)
+{
+	if (board.job == JOB_AIR) {
+		adsb_start(gain);
+	} else if (board.job == JOB_FRAMES) {
+		frames_start(khz, gain);
+	} else if (board.job) {
+		netscan_restart();
+		job_next();
+	}
+}
+
+/*
+ * Sweeps
+ */
+
+/**
+ * sweep_part() - determine the sections of a range required for a sweep
+ * @range: index of the range
+ * @from: start of the sweep, MHz
+ * @to: end of the sweep, MHz
+ * @a: start of the first section, MHz
+ * @b: end of the last section, MHz
+ *
+ * Uses the minimum number of sections, centered on the sweep. A span of up to
+ * HOP is thus measured in one section, without a boundary.
+ *
+ * Return: false if the sweep does not overlap the range.
+ */
+bool sweep_part(int range, int from, int to, int *a, int *b)
+{
+	const int min = ranges[range].min, max = ranges[range].max;
+	int width;
+
+	if (from < min)
+		from = min;
+	if (to > max)
+		to = max;
+	if (from >= to)
+		return false;
+	width = (to - from + HOP - 1) / HOP * HOP;
+	*a = from - (width - (to - from)) / 2;
+	/* Stay within the range if it is wide enough. */
+	if (*a + width > max)
+		*a = max - width;
+	if (*a < min)
+		*a = min;
+	*b = *a + width;
+	return true;
+}
+
+/* Bin width, kHz: sample rate / 16 (decimation) / 1024 (FFT length). */
+double zoom_bin_khz(bool fine)
+{
+	return (fine ? 16000 : 80000) / 16. / 1024;
+}
+
+/*
+ * Request a narrow segment. The firmware expects its center at 1/4 of the
+ * sample rate from the LO.
+ */
+static void zoom_start(int gain, double ppm)
+{
+	const double khz = sweep.zoom * (1 - ppm / 1e6);
+	const double beside = sweep.fine ? 4000 : 20000;
+	const struct range *range;
+	long pll[2]; /* LO below and above, reversed for n < 0 */
+	double side;
+	int looks = sweep.looks;
+	char s[80];
+	int r, n;
+
+	r = range_of(sweep.zoom);
+	if (r < 0)
+		return;
+	range = &ranges[r];
+	n = abs(range->n);
+	side = range->n > 0 ? beside : -beside;
+	zoom_mirrored = range->n < 0;
+
+	pll[0] = lround(round((khz - side) / PLL_STEP) * PLL_STEP * 6 / n);
+	sweep.center = pll[0] * n / 6. + side;
+	pll[1] = lround((sweep.center + side) * 6 / n);
+	if (pll[0] < PLL_MIN || pll[0] > PLL_MAX)
+		pll[0] = 0;
+	/* 5/6 and 6/6 are the strongest ratios, one LO setting is enough. */
+	if (pll[0] && (n == 5 || n == 6))
+		pll[1] = 0;
+	if (pll[1] < PLL_MIN || pll[1] > PLL_MAX)
+		pll[1] = 0;
+	if (pll[0] && pll[1]) {
+		looks = (looks + 1) / 2;
+		pll[1] += lround(ZOOM_SHIFT * zoom_bin_khz(sweep.fine) * 6 /
+				 range->n);
+	}
+	zoom_pll = pll[0] ? pll[0] : pll[1];
+	sweep.mhz = sweep.center / 1e3;
+	snprintf(s, sizeof(s), "\nZ %ld %ld %d %d %d %d\n", pll[0], pll[1],
+		 range->divider, gain, looks, sweep.fine);
+	board_send(s, strlen(s));
+	board_retune();
+}
+
+/**
+ * sweep_start() - request the sweep described by @sweep
+ * @gain: gain index, 0 to 79, -1: SWEEP_GAIN
+ * @ppm: crystal correction, used for narrow segments only
+ */
+void sweep_start(int gain, double ppm)
+{
+	char s[200];
+	struct text cmd = { .buf = s, .size = sizeof(s) };
+	int r, a, b;
+
+	/* Levels are only comparable at a fixed gain. */
+	if (gain < 0)
+		gain = SWEEP_GAIN;
+	memset(sweep.level, 0, sizeof(sweep.level));
+	if (sweep.zoom) {
+		zoom_start(gain, ppm);
+		return;
+	}
+	text_add(&cmd, "\nS %d %d", gain, sweep.looks);
+	for (r = 0; r < RANGES; r++) {
+		if (!sweep_part(r, sweep.from, sweep.to, &a, &b))
+			continue;
+		text_add(&cmd, " %d-%d", a, b);
+		last_hop = b - HOP;
+	}
+	text_add(&cmd, "\n");
+
+	board_send(s, cmd.len);
+	board_retune();
+}
+
+/* Store a section. Those that do not match the current sweep are dropped. */
+static void take_hop(const struct hop *h)
+{
+	int r, a, b, place;
+	int first = 0; /* index of the first section of this range */
+
+	if (!sweep.on || sweep.zoom)
+		return;
+	for (r = 0; r < RANGES; first += ranges[r++].hops) {
+		if (!sweep_part(r, sweep.from, sweep.to, &a, &b))
+			continue;
+		if (h->mhz < a || h->mhz >= b || (h->mhz - a) % HOP)
+			continue;
+		place = first + (a - ranges[r].min) / HOP + (h->mhz - a) / HOP;
+		memcpy(sweep.level + place * HOP_LEVELS, h->level, HOP_LEVELS);
+		sweep.mhz = h->mhz;
+		if (h->mhz == last_hop)
+			sweep.count++;
+	}
+}
+
+/* Store a narrow segment unless it belongs to an earlier request. */
+static void take_piece(const uint8_t *p)
+{
+	struct piece z;
+	int i;
+
+	memcpy(&z, p, sizeof(z));
+	if (!sweep.on || !sweep.zoom || z.pll != zoom_pll ||
+	    z.fine != sweep.fine)
+		return;
+	for (i = 0; i < ZOOM_LEVELS; i++)
+		sweep.level[i] =
+			z.level[zoom_mirrored ? ZOOM_LEVELS - 1 - i : i];
+	sweep.count++;
+}
+
+/*
+ * The stream
+ */
+
+/* Size of the frame that starts at p, 0: no valid magic. */
+static size_t frame_size(const uint8_t *p)
+{
+	if (!memcmp(p, "SDR1", 4))
+		return sizeof(struct frame);
+	if (!memcmp(p, "SWP1", 4))
+		return sizeof(struct hop);
+	if (!memcmp(p, "ZOM1", 4))
+		return sizeof(struct piece);
+	if (!memcmp(p, "ADS1", 4))
+		return adsb_piece_size;
+	if (!memcmp(p, "PKT1", 4))
+		return netscan_packet_size;
+	if (!memcmp(p, "RAW1", 4))
+		return 4 + 4 * WIFI_PIECE;
+	return 0;
+}
+
+/* Search a raw capture for 802.11 frames. Dropped if the mode has changed. */
+static void take_raw(const uint8_t *p)
+{
+	static uint32_t raw[WIFI_PIECE];
+	struct packet_entry found[WIFI_FRAMES];
+	int i, n;
+
+	if (board.job != JOB_FRAMES || !wifi_mhz)
+		return;
+	frames_next();
+	memcpy(raw, p + 4, sizeof(raw));
+	n = wifi_decode(raw, wifi_mhz, found);
+	board.pieces++;
+	pthread_mutex_lock(&web_lock);
+	for (i = 0; i < n; i++)
+		packet_log_add(&found[i]);
+	pthread_mutex_unlock(&web_lock);
+}
+
+/* Process a packet from the decoders of the chip. */
+static void take_packet(const uint8_t *p)
+{
+	struct packet_entry e;
+
+	if (board.job == JOB_FRAMES) {
+		if (!wifi_mhz && wifi_packet(p, &board.pieces, &e))
+			packet_log_add(&e);
+	} else if (board.job > JOB_AIR) {
+		netscan_receive(p, seconds_now());
+		if (remote_id_packet(p, &e))
+			packet_log_add(&e);
+	}
+}
+
+/* Dispatch a frame that does not contain samples. */
+static void take_other(const uint8_t *p)
+{
+	struct hop h;
+
+	if (p[0] == 'R') {
+		take_raw(p);
+		return;
+	}
+	pthread_mutex_lock(&web_lock);
+	switch (p[0]) {
+	case 'A':
+		if (board.job == JOB_AIR)
+			adsb_receive(p, seconds_now());
+		break;
+	case 'P':
+		take_packet(p);
+		break;
+	case 'Z':
+		take_piece(p);
+		break;
+	default:
+		memcpy(&h, p, sizeof(h));
+		if (board.job > JOB_AIR)
+			netscan_levels(h.mhz, h.level);
+		else
+			take_hop(&h);
+		break;
+	}
+	pthread_mutex_unlock(&web_lock);
+}
+
+/* Subtract the mean: a notch of approx. 30 Hz at the DC spike. */
+static void remove_dc(struct frame *f)
+{
+	static double mean[2];
+	double speed, v;
+	int i, k;
+
+	if (!dc_samples)
+		memset(mean, 0, sizeof(mean));
+	for (i = 0; i < FRAME; i++) {
+		/* Fast convergence at the start. */
+		speed = fmax(.001, 1. / ++dc_samples);
+		for (k = 0; k < 2; k++) {
+			v = f->iq[i][k];
+			mean[k] += (v - mean[k]) * speed;
+			f->iq[i][k] = lrint(clamp(v - mean[k], -32768, 32767));
+		}
+	}
+	/* Prevent an overflow, which would occur after 6 h at 100 kS/s. */
+	if (dc_samples > 1 << 30)
+		dc_samples = 1 << 20;
+}
+
+/* Restart the estimation of the DC offset. */
+void board_restart_dc(void)
+{
+	dc_samples = 0;
+}
+
+/* Correct the spectral inversion and the DC offset. */
+static void correct_frame(struct frame *f)
+{
+	int i;
+
+	if (board.silent) {
+		memset(f->iq, 0, sizeof(f->iq));
+	} else if (mirrored) {
+		for (i = 0; i < FRAME; i++)
+			f->iq[i][1] = -f->iq[i][1];
+	}
+	if (board.dc_off)
+		remove_dc(f);
+}
+
+/**
+ * board_read() - wait for the next frame
+ * @ms: timeout, ms
+ *
+ * Frames that do not contain samples are dispatched immediately, and
+ * @board.other is set.
+ *
+ * Return: the samples, valid until the next call, or NULL if there are none.
+ */
+struct frame *board_read(int ms)
+{
+	static struct frame f;
+	struct pollfd p = { .fd = board.fd, .events = POLLIN };
+	size_t skip, size;
+	bool samples;
+	ssize_t n;
+
+	board.other = false;
+	for (;;) {
+		size = 0;
+		for (skip = 0; skip + 4 <= in_len; skip++) {
+			size = frame_size(in + skip);
+			if (size)
+				break;
+		}
+		if (size && in_len - skip >= size) {
+			samples = in[skip] == 'S' && in[skip + 1] == 'D';
+			if (samples)
+				memcpy(&f, in + skip, sizeof(f));
+			else
+				take_other(in + skip);
+			skip += size;
+			in_len -= skip;
+			memmove(in, in + skip, in_len);
+			if (samples) {
+				correct_frame(&f);
+				return &f;
+			}
+			board.other = true;
+			return NULL;
+		}
+		in_len -= skip;
+		memmove(in, in + skip, in_len);
+
+		if (poll(&p, 1, ms) <= 0)
+			return NULL;
+		n = read(board.fd, in + in_len, sizeof(in) - in_len);
+		if (n <= 0)
+			return NULL;
+		in_len += n;
+	}
+}
+
+/*
+ * USB port
+ */
+
+static int open_port(const char *path)
+{
+	const int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
+	struct termios t;
+
+	if (fd < 0)
+		return -1;
+	if (tcgetattr(fd, &t)) {
+		close(fd);
+		return -1;
+	}
+	cfmakeraw(&t);
+	t.c_cflag |= CLOCAL | CREAD;
+	/* Closing the port must not reset the board. */
+	t.c_cflag &= ~HUPCL;
+	tcsetattr(fd, TCSANOW, &t);
+	tcflush(fd, TCIOFLUSH);
+	return fd;
+}
+
+/* Check whether the device on this port sends samples. */
+static bool try_port(const char *path, double khz, int gain)
+{
+	const time_t end = time(NULL) + 2;
+
+	board.fd = open_port(path);
+	if (board.fd < 0)
+		return false;
+	board_retune();
+	board_tune(khz, gain);
+	in_len = 0;
+	while (time(NULL) <= end && !quit) {
+		if (board_read(500)) {
+			fprintf(stderr, "board on %s\n", path);
+			return true;
+		}
+	}
+	board_close();
+	return false;
+}
+
+/**
+ * board_find() - search for the board and start it
+ * @port: port or glob pattern, NULL: all USB serial ports
+ * @khz: initial frequency, kHz
+ * @gain: see board_tune()
+ *
+ * Return: true if a board was found.
+ */
+bool board_find(const char *port, double khz, int gain)
+{
+	bool found = false;
+	glob_t g = { 0 };
+	size_t i;
+
+	if (port) {
+		glob(port, GLOB_NOCHECK, NULL, &g);
+	} else {
+		glob("/dev/cu.usbmodem*", 0, NULL, &g);
+		glob("/dev/ttyACM*", g.gl_pathc ? GLOB_APPEND : 0, NULL, &g);
+	}
+	for (i = 0; i < g.gl_pathc && !found; i++)
+		found = try_port(g.gl_pathv[i], khz, gain);
+	globfree(&g);
+	return found;
+}
+
+void board_close(void)
+{
+	close(board.fd);
+	board.fd = -1;
+}
