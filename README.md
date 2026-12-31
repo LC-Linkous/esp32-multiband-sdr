@@ -4,7 +4,7 @@ An unmodified ESP32-C6 board as a software-defined radio, from 363 to 7321 MHz w
 
 This is a fork of [kbeckmann/esp32-multiband-sdr](https://github.com/kbeckmann/esp32-multiband-sdr) by Konrad Beckmann, whose original is
 not maintained. All credit for the radio work is his. The fork was started on 31 December 2026 to document the project and develop it
-further. So far, the code is unchanged.
+further. Changes are listed in the [changelog](CHANGELOG.md).
 
 <img src="media/original/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth">
 

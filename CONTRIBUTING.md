@@ -22,7 +22,9 @@ encrypted content. Rules for reception differ between countries; follow yours.
 2. Create a branch from `main`. One topic per pull request.
 3. Run `./run --test` in `src`. The last line must be `all passed`.
 4. State in the pull request what was tested on a board, and what was not. That is no obstacle, but it has to be known.
-5. If the USB protocol changes, change firmware and host program together and update `src/README.md`.
+5. If the USB protocol changes, change firmware and host program together, increment `PROTOCOL` in `protocol.h` if old and new versions do
+   not work together, and update `src/README.md`.
+6. Add a line to [CHANGELOG.md](CHANGELOG.md) under *Unreleased*, if users or developers will notice the change.
 
 ## Code
 
