@@ -67,12 +67,12 @@ Approx. 11,000 lines of C in `src`, plus the web page. `run_radio()` in `sdr.c` 
 | Part | Files |
 |---|---|
 | Main loop, options, keyboard | `sdr.c` |
-| USB, tuning, sweeps | `board.c` |
+| USB, tuning, sweeps | `board.c`, `serial.c` |
 | Demodulation, audio | `demod.c`, `audio.c` |
 | Narrowband decoders | `decoders.c`, `channel.c`, `dmr*.c`, `voice.c`, `aprs.c`, `pocsag.c`, `fsk.c` |
 | Wi-Fi, Bluetooth LE, Remote ID, ADS-B | `wifi.c`, `netscan.c`, `remote_id.c`, `adsb.c` |
 | Packet log, recordings | `packets.c`, `record.c` |
-| Servers | `web.c`, `rtl_tcp.c` |
+| Servers | `web.c`, `rtl_tcp.c`, `net.c` |
 | Web page | `index.html`, `bands.js` |
 
 Details of the decoders: [Decoders and their sources](decoders.md).
@@ -89,9 +89,16 @@ Details of the decoders: [Decoders and their sources](decoders.md).
 
 ### Operating systems
 
-The host program runs on macOS and Linux. Code specific to them is mostly in five files: `board.c` (serial port), `sdr.c` (keyboard),
-`web.c` and `rtl_tcp.c` (sockets), `audio.c` (macOS only). The decoders and the signal processing are mostly plain C, but use complex
-numbers and extensions that require GCC or Clang.
+The host program runs on Windows, macOS and Linux. The differences are in a few places:
+
+| File | Difference |
+|---|---|
+| `serial.c` | USB port: opening, reading with a timeout, finding the board |
+| `net.c` | sockets |
+| `audio.c` | sound output on Windows and macOS. Linux has none yet |
+| `sdr.c`, `web.c` | keyboard, opening the browser, location of the page |
+
+The decoders and the signal processing are plain C, but use complex numbers and extensions that require GCC or Clang.
 
 ## 4. Where the code came from
 

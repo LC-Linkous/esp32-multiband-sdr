@@ -27,20 +27,28 @@ page.
 
 ## Getting started
 
-Required: an ESP32-C6 board with two USB ports, a C compiler and ESP-IDF 6.1.
+**You need** an ESP32-C6 board with two USB ports, such as the ESP32-C6-DevKitC-1, two USB data cables, and a computer with Windows, macOS or Linux.
 
-```sh
-git clone https://github.com/LC-Linkous/esp32-multiband-sdr
-cd esp32-multiband-sdr/src
-```
+### 1. Flash the firmware, once
+Follow the steps for your system: **[Windows](docs/firmware-install.md#windows)** · **[macOS](docs/firmware-install.md#macos)** · **[Linux](docs/firmware-install.md#linux)**. They install Espressif's tools, download this project and write the firmware to the board.
 
-| | macOS | Linux |
+### 2. Start the program
+In the folder `src`, with both USB ports of the board connected:
+
+| | Terminal | Command |
 |---|---|---|
-| Flash once, `PORT` is the UART port | `./flash -p PORT` | the same |
-| Start, then open <http://localhost:8073> | `./run web` | `./run web`, with audio: `./run -w - web \| aplay` |
-| Self-tests, no board required | `./run --test` | `./run --test` |
+| **Windows** | MSYS2 UCRT64 | `./run web` |
+| **macOS** | Terminal | `./run web` |
+| **Linux** | any | `./run web`, with sound: `./run -w - web \| aplay` |
 
-Step by step, with audio on Linux and troubleshooting: [Installing the firmware](docs/firmware-install.md).
+The first start compiles the program. If the page does not open by itself, go to <http://localhost:8073>.
+
+### 3. Check that it receives
+Press the preset **Xtal 2240**. You should hear a constant tone and see a steady line. It comes from the crystal on the board, so it needs no antenna. Then try a frequency near you.
+
+Something is wrong? See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong). No board yet? `./run --test` checks the program without one.
+
+> **What is tested:** the original was used on macOS with one board. Windows and Linux have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
 ## Documentation
 

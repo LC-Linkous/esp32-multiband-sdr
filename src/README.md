@@ -39,8 +39,8 @@ Installation is described in the [main README](../README.md#getting-started), th
 Keys in the terminal: left and right tune, up and down change the step, `a` `f` `n` `u` `l` `c` select the mode, `+` `-` volume,
 `m` mute, `[` `]` gain, `s` squelch, `q` quit.
 
-Direct audio output is available on macOS only. On other systems, `web` runs without audio, and the terminal mode requires `-w`. To
-listen, use a pipe: `./run -w - web | aplay`.
+Direct audio output is available on Windows and macOS. On Linux, `web` runs without audio, and the terminal mode requires `-w`. To
+listen, use a pipe: `./run -w - web | aplay`. On Windows, the keys work in a console, for example PowerShell, but not in the MSYS2 terminal.
 
 ## User interface
 
@@ -302,6 +302,7 @@ Kernel coding style, checked with `checkpatch.pl --strict`.
 | `adsb.c` | Mode S and ADS-B |
 | `packets.c`, `record.c` | packet log; raw recordings |
 | `web.c`, `rtl_tcp.c` | web server; `rtl_tcp` server |
+| `serial.c`, `net.c` | USB port and sockets, for Windows, macOS and Linux |
 | `audio.c`, `util.c` | audio output and WAV files; helper functions |
 | `index.html`, `bands.js` | user interface; band plan |
 | `firmware/main/main.c` | capture loop, decimation, AGC, sweeps, USB commands |

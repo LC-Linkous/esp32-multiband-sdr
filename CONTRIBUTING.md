@@ -6,7 +6,7 @@ Thanks for helping. This fork is a shared project among friends and open to othe
 
 - **Reception reports.** Everything so far was measured on one board, and most ranges are unverified. Use the issue template. Negative
   results count.
-- **Linux.** Flashing and running a board on Linux are unconfirmed, see the [installation guide](docs/firmware-install.md).
+- **Windows and Linux.** Nobody has confirmed them with a real board yet, see [Tested](docs/firmware-install.md#tested).
 - **Tests.** The gaps are listed in [Test coverage](docs/test-coverage.md#next-steps-by-value).
 - **Decoders.** See [Adding a narrowband decoder](docs/decoders.md#adding-a-narrowband-decoder).
 - **Documentation.** Whatever was unclear to you is unclear to the next person.
