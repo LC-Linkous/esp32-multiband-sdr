@@ -1,7 +1,6 @@
 # Installing the firmware
 
-From a new board to the first signal. This guide includes workarounds for known problems on
-Linux, which are not fixed in the code yet.
+From a new board to the first signal.
 
 **Status:** the original was developed and tested on macOS. On Linux, the host program builds and its self-tests pass. Flashing and
 operating a board on Linux have not been confirmed yet: please [report](https://github.com/LC-Linkous/esp32-multiband-sdr/issues) how it went.
@@ -72,32 +71,25 @@ sudo usermod -aG dialout "$USER"
 ## 5. Flash
 
 ```sh
-./flash -p PORT        # macOS
-bash ./flash -p PORT   # Linux, see below
+./flash -p PORT
 ```
 
 `PORT` is the UART port. The first build takes several minutes. The settings, including the target chip, come from
 `firmware/sdkconfig.defaults`.
-
-**Why `bash` on Linux:** where `/bin/sh` is dash, as on Debian and Ubuntu, `./flash` ends without any message. ESP-IDF's `export.sh`
-does not run in dash, and the script hides its output.
 
 **Flash again when the program asks for it.** After an update, it reports `The firmware is older than this program` in the terminal and on
 the page if both do not match.
 
 ## 6. Start the host program
 
-macOS:
-
 ```sh
 ./run web
 ```
 
-Linux, where the program has no direct audio output and `./run web` therefore exits:
+Direct audio output exists on macOS only. On Linux, the program says so and continues without. To listen, use a pipe:
 
 ```sh
-./run -w /dev/null web   # without audio
-./run -w - web | aplay   # with audio
+./run -w - web | aplay
 ```
 
 Then open <http://localhost:8073>. macOS opens it by itself. The native USB port is detected automatically. With several serial devices
@@ -116,10 +108,10 @@ those that are not this board.
 
 | Symptom | Cause and remedy |
 |---|---|
-| `./flash` prints nothing and returns at once | dash, see step 5: use `bash ./flash` |
+| `ESP-IDF not found in ...` | step 2 is missing, or ESP-IDF is elsewhere: set `IDF_PATH` |
 | `ESP-IDF Python virtual environment ... not found` | `./install.sh esp32c6` was not run, or `IDF_PATH` points to a different copy |
 | flashing cannot connect | wrong port or charging cable. Otherwise hold BOOT, press RESET, release BOOT, and repeat |
-| `audio output not available, use -w` | Linux: see step 6 |
+| `audio output not available` | normal on Linux, see step 6 |
 | `no board found` | native USB port not connected, no permission for the port (step 4), or firmware not flashed. The message is the same for all three |
 | `The firmware is older than this program` | flash again, step 5. The program continues, but may not work correctly |
 | `The firmware is newer than this program` | update the source and start `./run` again |
