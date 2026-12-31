@@ -33,7 +33,7 @@ body:
       label: Steps to reproduce
       description: Include the exact command, the frequency and the mode.
       placeholder: |
-        1. ./run -w /dev/null web 433.45 nfm
+        1. ./run web 433.45 nfm
         2. ...
     validations:
       required: true
