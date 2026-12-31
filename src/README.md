@@ -39,7 +39,8 @@ Installation is described in the [main README](../README.md#getting-started), th
 Keys in the terminal: left and right tune, up and down change the step, `a` `f` `n` `u` `l` `c` select the mode, `+` `-` volume,
 `m` mute, `[` `]` gain, `s` squelch, `q` quit.
 
-Direct audio output is available on macOS only. On other systems, use a pipe: `./run -w - 2440 usb | aplay`.
+Direct audio output is available on macOS only. On other systems, `web` runs without audio, and the terminal mode requires `-w`. To
+listen, use a pipe: `./run -w - web | aplay`.
 
 ## User interface
 

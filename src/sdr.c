@@ -84,6 +84,7 @@ struct options {
  * @expect: expected sample count of the next frame, 0: unknown
  * @missing: samples lost in transfer
  * @load_max: maximum CPU load of the board, percent
+ * @sound: the audio device is in use
  * @wav: output file, or NULL
  * @written: number of samples written to @wav
  */
@@ -101,6 +102,7 @@ struct radio {
 	uint32_t expect;
 	uint32_t missing;
 	int load_max;
+	bool sound;
 	FILE *wav;
 	uint32_t written;
 };
@@ -522,11 +524,11 @@ static void make_sound(const struct frame *f)
 			s = audio_to_int(a);
 			fwrite(&s, sizeof(s), 1, radio.wav);
 			radio.written++;
-		} else {
+		} else if (radio.sound) {
 			audio_play(a);
 		}
 	}
-	if (!radio.wav)
+	if (radio.sound)
 		audio_follow_clock();
 }
 
@@ -657,6 +659,21 @@ static void wav_finish(void)
 		(double)radio.written / AUDIO);
 }
 
+/* Return: false if there is no audio output, but it is required. */
+static bool sound_start(void)
+{
+	radio.sound = audio_start();
+	if (radio.sound)
+		return true;
+	if (!opt.web) {
+		fputs("audio output not available, use -w\n", stderr);
+		return false;
+	}
+	fputs("audio output not available, continuing without. To listen: ./run -w - web | aplay\n",
+	      stderr);
+	return true;
+}
+
 static int run_radio(void)
 {
 	double now;
@@ -666,8 +683,7 @@ static int run_radio(void)
 	if (opt.wav) {
 		if (!wav_start())
 			return 1;
-	} else if (!audio_start()) {
-		fputs("audio output not available, use -w\n", stderr);
+	} else if (!sound_start()) {
 		return 1;
 	}
 	keys_start();
