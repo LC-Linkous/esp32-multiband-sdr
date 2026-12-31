@@ -16,6 +16,13 @@
 #include <assert.h>
 #include <stdint.h>
 
+/*
+ * Version of the commands and replies. Increment it with every change after
+ * which firmware and host program of different versions do not work together.
+ */
+#define PROTOCOL 1
+
+#define VERSION_MAGIC 0x31524556 /* "VER1" */
 #define FRAME_MAGIC 0x31524453 /* "SDR1" */
 #define SWEEP_MAGIC 0x31505753 /* "SWP1" */
 #define ZOOM_MAGIC 0x314d4f5a /* "ZOM1" */
@@ -27,6 +34,23 @@
 #define HOP_LEVELS 256 /* per section of a sweep, 20 MHz */
 #define ZOOM_LEVELS 640 /* per narrow segment */
 #define RAW_SAMPLES 16384 /* per raw capture */
+
+/**
+ * struct version - reply to the command V
+ * @magic: VERSION_MAGIC
+ * @protocol: PROTOCOL of the firmware
+ * @zero: unused
+ * @build: version of the source, from git describe, terminated by 0
+ *
+ * This struct must never change, so that all versions can read it. Firmware
+ * without the command V does not reply.
+ */
+struct version {
+	uint32_t magic;
+	uint16_t protocol;
+	uint16_t zero;
+	char build[32];
+};
 
 /**
  * struct frame - block of the sample stream
@@ -87,6 +111,7 @@ struct zoom_frame {
 	uint8_t level[ZOOM_LEVELS];
 };
 
+static_assert(sizeof(struct version) == 40, "size in the protocol");
 static_assert(sizeof(struct frame) == 492, "size in the protocol");
 static_assert(sizeof(struct sweep_frame) == 264, "size in the protocol");
 static_assert(sizeof(struct zoom_frame) == 652, "size in the protocol");

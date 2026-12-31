@@ -21,6 +21,7 @@
  *		receive beacons on these channels, then Bluetooth LE
  *	L <MHz>,<pll>,<divider>
  *		transfer all 802.11 frames of one channel
+ *	V	report the version, see struct version
  *	M	report free memory
  *	X	stop. Any received byte stops the operation in progress, the
  *		line itself is ignored
@@ -28,6 +29,7 @@
  * Commands for experiments are listed at debug().
  */
 #include "driver/gpio.h"
+#include "esp_app_desc.h"
 #include "esp_attr.h"
 #include "esp_compiler.h"
 #include "esp_cpu.h"
@@ -1174,6 +1176,17 @@ static bool command_frames(const char *line)
 	return true;
 }
 
+static bool command_version(const char *line)
+{
+	struct version v = { .magic = VERSION_MAGIC, .protocol = PROTOCOL };
+
+	if (strcmp(line, "V"))
+		return false;
+	strlcpy(v.build, esp_app_get_description()->version, sizeof(v.build));
+	say(&v, sizeof(v));
+	return true;
+}
+
 static bool command_memory(const char *line)
 {
 	if (strcmp(line, "M"))
@@ -1273,7 +1286,7 @@ void app_main(void)
 
 		if (debug(line) || command_sweep(line) || command_zoom(line) ||
 		    command_networks(line) || command_frames(line) ||
-		    command_memory(line))
+		    command_version(line) || command_memory(line))
 			continue;
 		command_stream(line);
 	}

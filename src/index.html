@@ -1705,6 +1705,8 @@ function statusText() {
 
 	if (!s.board)
 		return 'No receiver. Connect the native USB port of the board.';
+	if (!s.match)
+		return 'The firmware does not match this program. Write it to the board again: ./flash';
 	if (+s.job === 1)
 		return `ADS-B reception, audio off. ${load}`;
 	if (+s.job === FRAMES)
@@ -1803,7 +1805,7 @@ function show() {
 	$('wch').disabled = +s.job !== FRAMES || s.khz > 3e6;
 	if (document.activeElement !== $('wch'))
 		$('wch').value = wifiChannel(s.khz);
-	$('status').className = s.board ? '' : 'bad';
+	$('status').className = s.board && s.match ? '' : 'bad';
 	$('status').textContent = statusText();
 }
 

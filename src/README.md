@@ -306,7 +306,7 @@ Kernel coding style, checked with `checkpatch.pl --strict`.
 | `firmware/main/main.c` | capture loop, decimation, AGC, sweeps, USB commands |
 | `firmware/main/radio.c` | PLL, LO divider, gain, low-pass, capture unit |
 | `firmware/main/nets.c` | 802.11 and Bluetooth LE through the hardware decoders of the chip |
-| `firmware/main/*.h` | `tuning.h`, `pulses.h` and `nets.h` are shared with the host program |
+| `firmware/main/*.h` | `protocol.h`, `tuning.h`, `pulses.h` and `nets.h` are shared with the host program |
 
 ## USB protocol
 
@@ -321,18 +321,24 @@ operation in progress. All binary data is little endian.
 | `Z <pll below> <pll above> <divider> <gain> <passes> <fine>` | sweep of a narrow span, with the LO below and above it, reversed for negative LO ratios; `fine` 0 or 1 | `ZOM1` |
 | `W <ms> <ms BLE> <MHz>,<pll>,<divider> ...` | receive beacons at these channels, then Bluetooth LE | `PKT1` |
 | `L <MHz>,<pll>,<divider>` | transfer all 802.11 frames of a channel | `PKT1` |
+| `V` | version of the firmware | `VER1` |
 | `M` | free memory | text |
 | `X` | stop | |
 
 | Reply | Bytes | Content | Definition |
 |---|---:|---|---|
-| `SDR1` | 492 | u32 sample count, u8 CPU load in %, u8 gain, u8 gaps, u8 lost frames, 120 × (i16 I, i16 Q) | `struct frame`, `main.c` |
-| `SWP1` | 264 | u16 MHz, u8 gain, u8 unused, 256 × u8 level in 0.5 dB | `struct sweep_frame`, `main.c` |
-| `ZOM1` | 652 | u32 PLL, u8 fine, u8 gain, u16 unused, 640 × u8 level in 0.5 dB; bins of 4.883 kHz, fine: 0.977 kHz | `struct zoom_frame`, `main.c` |
+| `VER1` | 40 | u16 protocol version, u16 unused, 32 characters of source version | `struct version`, `protocol.h` |
+| `SDR1` | 492 | u32 sample count, u8 CPU load in %, u8 gain, u8 gaps, u8 lost frames, 120 × (i16 I, i16 Q) | `struct frame`, `protocol.h` |
+| `SWP1` | 264 | u16 MHz, u8 gain, u8 unused, 256 × u8 level in 0.5 dB | `struct sweep_frame`, `protocol.h` |
+| `ZOM1` | 652 | u32 PLL, u8 fine, u8 gain, u16 unused, 640 × u8 level in 0.5 dB; bins of 4.883 kHz, fine: 0.977 kHz | `struct zoom_frame`, `protocol.h` |
 | `ADS1` | 264 | time, levels, status, 244 × u8 power at 2 MS/s | `struct piece`, `pulses.h` |
 | `PKT1` | 260 | channel, length, type, signal strength, up to 248 bytes of data | `struct packet`, `nets.h` |
 
 Each reply begins with its name, 4 characters, included in the size.
+
+The host program sends `V` when it opens the port and compares the protocol version with `PROTOCOL` in `protocol.h`. If they differ, it
+prints a message, shows it on the page, and continues. Firmware from before this command does not reply and is reported as older.
+**Increment `PROTOCOL` with every change after which old and new versions do not work together.**
 
 Commands for experiments:
 

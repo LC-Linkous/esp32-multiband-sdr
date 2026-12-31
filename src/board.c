@@ -36,6 +36,8 @@
 #define SWEEP_GAIN 45
 #define FRAMES_GAIN 60
 
+#define VERSION_WAIT .5 /* s */
+
 struct board board = { .fd = -1, .offset = 25, .dc_off = true };
 struct sweep sweep = { .from = 363, .to = 2934, .looks = 6, .mhz = 363 };
 
@@ -431,6 +433,8 @@ static size_t frame_size(const uint8_t *p)
 
 	memcpy(&magic, p, sizeof(magic));
 	switch (magic) {
+	case VERSION_MAGIC:
+		return sizeof(struct version);
 	case FRAME_MAGIC:
 		return sizeof(struct frame);
 	case SWEEP_MAGIC:
@@ -482,6 +486,16 @@ static void take_packet(const uint8_t *p)
 	}
 }
 
+static void take_version(const uint8_t *p)
+{
+	struct version v;
+
+	memcpy(&v, p, sizeof(v));
+	board.protocol = v.protocol;
+	snprintf(board.build, sizeof(board.build), "%.*s",
+		 (int)sizeof(v.build) - 1, v.build);
+}
+
 /* Dispatch a frame that does not contain samples. */
 static void take_other(const uint8_t *p)
 {
@@ -496,6 +510,9 @@ static void take_other(const uint8_t *p)
 	case 'A':
 		if (board.job == JOB_AIR)
 			adsb_receive(p, seconds_now());
+		break;
+	case 'V':
+		take_version(p);
 		break;
 	case 'P':
 		take_packet(p);
@@ -635,6 +652,54 @@ static int open_port(const char *path)
 	return fd;
 }
 
+/*
+ * Request the version of the firmware. Everything else that arrives is
+ * discarded: it belongs to an earlier operation, and an incomplete frame would
+ * conceal the reply from board_read().
+ */
+static void ask_version(void)
+{
+	struct pollfd p = { .fd = board.fd, .events = POLLIN };
+	const double end = seconds_now() + VERSION_WAIT;
+	const uint32_t magic = VERSION_MAGIC;
+	size_t i;
+	ssize_t n;
+
+	board.protocol = 0;
+	board.build[0] = 0;
+	in_len = 0;
+	board_send("\nV\n", 3);
+	while (!board.protocol && seconds_now() < end && !quit) {
+		if (poll(&p, 1, 50) <= 0)
+			continue;
+		n = read(board.fd, in + in_len, sizeof(in) - in_len);
+		if (n <= 0)
+			break;
+		in_len += n;
+		for (i = 0; i + sizeof(struct version) <= in_len; i++) {
+			if (!memcmp(in + i, &magic, sizeof(magic)))
+				take_version(in + i);
+		}
+		/* Keep the start of a reply that is not complete yet. */
+		memmove(in, in + i, in_len - i);
+		in_len -= i;
+	}
+}
+
+static void tell_version(const char *path)
+{
+	fprintf(stderr, "board on %s", path);
+	if (*board.build)
+		fprintf(stderr, ", firmware %s", board.build);
+	fputc('\n', stderr);
+	if (board.protocol < PROTOCOL)
+		fputs("The firmware is older than this program. Write it to the board again, see ./flash\n",
+		      stderr);
+	else if (board.protocol > PROTOCOL)
+		fputs("The firmware is newer than this program. Update this program\n",
+		      stderr);
+}
+
 /* Check whether the device on this port sends samples. */
 static bool try_port(const char *path, double khz, int gain)
 {
@@ -643,12 +708,13 @@ static bool try_port(const char *path, double khz, int gain)
 	board.fd = open_port(path);
 	if (board.fd < 0)
 		return false;
+	ask_version();
 	board_retune();
 	board_tune(khz, gain);
 	in_len = 0;
 	while (time(NULL) <= end && !quit) {
 		if (board_read(500)) {
-			fprintf(stderr, "board on %s\n", path);
+			tell_version(path);
 			return true;
 		}
 	}

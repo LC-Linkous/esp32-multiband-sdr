@@ -273,6 +273,7 @@ static void publish(void)
 {
 	web.set = current_settings();
 	web.board = board.fd >= 0;
+	web.match = board.protocol == PROTOCOL;
 	web.db = demod_level();
 	web.lost = radio.missing;
 	web.hop = sweep.mhz;

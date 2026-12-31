@@ -27,6 +27,8 @@
  * @silent: the tuned frequency is not covered by any range
  * @settling: remaining frames in which a jump of the count is not a loss
  * @pieces: 802.11 frames received by the chip, or raw captures searched
+ * @protocol: version reported by the firmware, 0: none, it is too old to do so
+ * @build: source version of the firmware, empty if unknown
  * @other: board_read() has processed data other than samples
  */
 struct board {
@@ -39,6 +41,8 @@ struct board {
 	bool silent;
 	int settling;
 	unsigned int pieces;
+	int protocol;
+	char build[32];
 	bool other;
 };
 

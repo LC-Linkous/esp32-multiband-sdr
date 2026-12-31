@@ -76,6 +76,7 @@ enum {
  * @changed: SET_... flags of the pending settings
  * @ppm: crystal correction set by an rtl_tcp client, ppm
  * @board: a board is connected
+ * @match: its firmware has the protocol version of this program
  * @cpu: CPU load of the board, percent
  * @gaps: interruptions of the sampling on the board
  * @lost: samples lost in transfer
@@ -98,6 +99,7 @@ struct web {
 	unsigned int pieces;
 	int gain_used;
 	bool board;
+	bool match;
 	int cpu;
 	int gaps;
 	unsigned int lost;

@@ -287,8 +287,9 @@ static void send_state(int fd)
 		 isfinite(w->db) ? w->db : -90);
 	text_add(&t, ",\"cpu\":%d,\"gaps\":%d,\"lost\":%u", w->cpu, w->gaps,
 		 w->lost);
-	text_add(&t, ",\"board\":%s,\"center\":%.3f", json_bool(w->board),
-		 w->center);
+	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
+		 json_bool(w->match));
+	text_add(&t, ",\"center\":%.3f", w->center);
 	text_add(&t, ",\"silent\":%s,\"tcp\":%d", json_bool(w->silent), w->tcp);
 	text_add(&t, ",\"pieces\":%u,\"gained\":%d", w->pieces, w->gain_used);
 	text_add(&t, ",\"sweeps\":%u,\"hop\":%d", w->sweeps, w->hop + HOP / 2);
