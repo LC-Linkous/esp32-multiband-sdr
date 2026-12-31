@@ -36,6 +36,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nets.h"
+#include "protocol.h"
 #include "pulses.h"
 #include "radio.h"
 #include "soc/usb_serial_jtag_struct.h"
@@ -170,28 +171,6 @@ static void reply(const char *format, ...)
  */
 #define TAPS 30
 #define SLICE 50 /* samples at 500 kS/s per filter run */
-#define FRAME 120
-#define FRAME_MAGIC 0x31524453 /* "SDR1" */
-
-/**
- * struct frame - block of the sample stream, USB format
- * @magic: FRAME_MAGIC
- * @count: index of the sample following the last one in this frame
- * @load: CPU load, percent
- * @gain: gain index in use
- * @gaps: discontinuities in the capture since the start
- * @lost: frames dropped since the start because the USB queue was full
- * @iq: samples at 100 kS/s, I in the low half
- */
-struct frame {
-	uint32_t magic;
-	uint32_t count;
-	uint8_t load;
-	uint8_t gain;
-	uint8_t gaps;
-	uint8_t lost;
-	uint32_t iq[FRAME];
-};
 
 static struct frame frame = { .magic = FRAME_MAGIC };
 static int fill; /* samples in the frame */
@@ -235,7 +214,7 @@ static __always_inline int32_t fir(const int16_t *x)
 /* Append one output sample to the frame, queue the frame when it is full. */
 static void IRAM_ATTR put(int32_t i, int32_t q)
 {
-	frame.iq[fill] = (i & 0xffff) | (uint32_t)q << 16;
+	frame.word[fill] = (i & 0xffff) | (uint32_t)q << 16;
 	count++;
 	if (++fill < FRAME)
 		return;
@@ -579,7 +558,7 @@ static void IRAM_ATTR stream(bool pulses)
  */
 #define FFT_SIZE 1024
 #define FFT_BITS 10
-#define BINS 256
+#define BINS HOP_LEVELS
 #define BIN_KHZ(bins) ((bins) * 625 / 8) /* 78.125 kHz per bin */
 #define BLOCKS 8 /* FFTs per capture */
 #define BLOCK_STEP 2040 /* samples from one FFT to the next */
@@ -588,23 +567,6 @@ static void IRAM_ATTR stream(bool pulses)
  * receiver.
  */
 #define SKIP 32
-#define SWEEP_MAGIC 0x31505753 /* "SWP1" */
-
-/**
- * struct sweep_frame - levels of one section, USB format
- * @magic: SWEEP_MAGIC
- * @mhz: lower edge of the section, MHz
- * @gain: gain index in use
- * @zero: unused
- * @level: level per bin, 0.5 dB
- */
-struct sweep_frame {
-	uint32_t magic;
-	uint16_t mhz;
-	uint8_t gain;
-	uint8_t zero;
-	uint8_t level[BINS];
-};
 
 /**
  * struct part - part of the spectrum to sweep, within one range
@@ -859,27 +821,6 @@ static void sweep(const struct part *part, int parts, int gain, int looks)
 		p = (p + 1) % parts;
 }
 
-#define ZOOM_MAGIC 0x314d4f5a /* "ZOM1" */
-
-/**
- * struct zoom_frame - levels of a narrow segment, USB format
- * @magic: ZOOM_MAGIC
- * @pll: PLL frequency of the first LO setting in use, kHz
- * @fine: 1 if captured at 16 MS/s, 0 at 80 MS/s
- * @gain: gain index in use
- * @zero: unused
- * @level: level per bin, 0.5 dB, ascending frequency. Descending for negative
- *	LO ratios
- */
-struct zoom_frame {
-	uint32_t magic;
-	uint32_t pll;
-	uint8_t fine;
-	uint8_t gain;
-	uint16_t zero;
-	uint8_t level[ZOOM_BINS];
-};
-
 static struct zoom_frame *zoom_out;
 static uint64_t *zoom_sum;
 
@@ -1092,6 +1033,7 @@ static void frames(const struct stop *stop)
 /* Send a full bank of samples in the capture format, oldest first. */
 static void raw(void)
 {
+	const uint32_t magic = RAW_MAGIC;
 	const uint32_t *w = bank_samples(0);
 	uint32_t first;
 
@@ -1101,7 +1043,7 @@ static void raw(void)
 	first = (radio_pos() + 32) & (RING - 1);
 	radio_stop();
 	esp_rom_delay_us(10);
-	say("RAW1", 4);
+	say(&magic, sizeof(magic));
 	say(w + first, (RING - first) * 4);
 	say(w, first * 4);
 }

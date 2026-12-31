@@ -5,7 +5,6 @@
  * Commands are lines of text, replies are binary frames that begin with four
  * characters. See README.md for the protocol.
  */
-#include <assert.h>
 #include <fcntl.h>
 #include <glob.h>
 #include <math.h>
@@ -36,44 +35,6 @@
 /* Fixed gain for operations without automatic gain control. */
 #define SWEEP_GAIN 45
 #define FRAMES_GAIN 60
-
-/**
- * struct hop - levels of one sweep section, USB format
- * @magic: "SWP1"
- * @mhz: lower edge, MHz. The width is HOP
- * @gain: gain index in use
- * @zero: unused
- * @level: level per bin, 0.5 dB
- */
-struct hop {
-	uint32_t magic;
-	uint16_t mhz;
-	uint8_t gain;
-	uint8_t zero;
-	uint8_t level[HOP_LEVELS];
-};
-
-/**
- * struct piece - levels of a narrow segment, USB format
- * @magic: "ZOM1"
- * @pll: PLL frequency, kHz
- * @fine: as requested
- * @gain: gain index in use
- * @zero: unused
- * @level: level per bin, 0.5 dB, ascending frequency, descending if inverted
- */
-struct piece {
-	uint32_t magic;
-	uint32_t pll;
-	uint8_t fine;
-	uint8_t gain;
-	uint16_t zero;
-	uint8_t level[ZOOM_LEVELS];
-};
-
-static_assert(sizeof(struct frame) == 492, "must match the firmware");
-static_assert(sizeof(struct hop) == 264, "must match the firmware");
-static_assert(sizeof(struct piece) == 652, "must match the firmware");
 
 struct board board = { .fd = -1, .offset = 25, .dc_off = true };
 struct sweep sweep = { .from = 363, .to = 2934, .looks = 6, .mhz = 363 };
@@ -423,7 +384,7 @@ void sweep_start(int gain, double ppm)
 }
 
 /* Store a section. Those that do not match the current sweep are dropped. */
-static void take_hop(const struct hop *h)
+static void take_hop(const struct sweep_frame *h)
 {
 	int r, a, b, place;
 	int first = 0; /* index of the first section of this range */
@@ -446,7 +407,7 @@ static void take_hop(const struct hop *h)
 /* Store a narrow segment unless it belongs to an earlier request. */
 static void take_piece(const uint8_t *p)
 {
-	struct piece z;
+	struct zoom_frame z;
 	int i;
 
 	memcpy(&z, p, sizeof(z));
@@ -466,19 +427,25 @@ static void take_piece(const uint8_t *p)
 /* Size of the frame that starts at p, 0: no valid magic. */
 static size_t frame_size(const uint8_t *p)
 {
-	if (!memcmp(p, "SDR1", 4))
+	uint32_t magic;
+
+	memcpy(&magic, p, sizeof(magic));
+	switch (magic) {
+	case FRAME_MAGIC:
 		return sizeof(struct frame);
-	if (!memcmp(p, "SWP1", 4))
-		return sizeof(struct hop);
-	if (!memcmp(p, "ZOM1", 4))
-		return sizeof(struct piece);
-	if (!memcmp(p, "ADS1", 4))
+	case SWEEP_MAGIC:
+		return sizeof(struct sweep_frame);
+	case ZOOM_MAGIC:
+		return sizeof(struct zoom_frame);
+	case PIECE_MAGIC:
 		return adsb_piece_size;
-	if (!memcmp(p, "PKT1", 4))
+	case PACKET_MAGIC:
 		return netscan_packet_size;
-	if (!memcmp(p, "RAW1", 4))
-		return 4 + 4 * WIFI_PIECE;
-	return 0;
+	case RAW_MAGIC:
+		return sizeof(magic) + 4 * RAW_SAMPLES;
+	default:
+		return 0;
+	}
 }
 
 /* Search a raw capture for 802.11 frames. Dropped if the mode has changed. */
@@ -518,7 +485,7 @@ static void take_packet(const uint8_t *p)
 /* Dispatch a frame that does not contain samples. */
 static void take_other(const uint8_t *p)
 {
-	struct hop h;
+	struct sweep_frame h;
 
 	if (p[0] == 'R') {
 		take_raw(p);

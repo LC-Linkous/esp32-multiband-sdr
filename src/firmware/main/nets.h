@@ -10,7 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define PACKET_MAGIC 0x31544b50 /* "PKT1" */
+#include "protocol.h"
 
 /* PACKET_TURN: end of the turn on this channel. */
 enum { PACKET_TURN, PACKET_WIFI, PACKET_BLE, PACKET_FRAME };

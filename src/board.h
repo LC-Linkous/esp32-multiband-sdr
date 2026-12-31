@@ -9,33 +9,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "firmware/main/protocol.h"
 #include "firmware/main/tuning.h"
 #include "util.h"
 
 #define IF_KHZ 4000 /* offset of the wanted signal from the LO */
-#define FRAME 120 /* samples */
-#define HOP_LEVELS 256 /* per section of a sweep */
-#define ZOOM_LEVELS 640 /* per narrow segment, equals ZOOM_BINS */
-
-/**
- * struct frame - block of the sample stream, USB format
- * @magic: "SDR1"
- * @count: index of the sample following the last one in this frame
- * @load: CPU load, percent
- * @gain: gain index in use
- * @gaps: discontinuities in the capture
- * @lost: frames dropped because the USB queue was full
- * @iq: samples at 100 kS/s, I and Q
- */
-struct frame {
-	uint32_t magic;
-	uint32_t count;
-	uint8_t load;
-	uint8_t gain;
-	uint8_t gaps;
-	uint8_t lost;
-	int16_t iq[FRAME][2];
-};
 
 /**
  * struct board - state and settings of the board

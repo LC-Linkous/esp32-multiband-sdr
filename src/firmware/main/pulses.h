@@ -15,6 +15,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "protocol.h"
+
 /* Placement in RAM and forced inlining are relevant for the firmware only. */
 #ifndef IRAM_ATTR
 #define IRAM_ATTR
@@ -29,7 +31,6 @@
  * and 2 after it.
  */
 #define PIECE 244
-#define PIECE_MAGIC 0x31534441 /* "ADS1" */
 
 /**
  * struct piece - section with a possible transmission, USB format

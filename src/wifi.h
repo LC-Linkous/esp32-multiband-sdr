@@ -9,9 +9,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "firmware/main/protocol.h"
 #include "packets.h"
 
-#define WIFI_PIECE 16384 /* raw samples at 80 MS/s, 0.2 ms */
+#define WIFI_PIECE RAW_SAMPLES /* raw samples at 80 MS/s, 0.2 ms */
 #define WIFI_FRAMES 8 /* maximum per capture */
 
 int wifi_channel_mhz(double khz);

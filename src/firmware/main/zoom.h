@@ -14,9 +14,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "protocol.h"
+
 #define ZOOM_STEP 16 /* decimation factor */
 #define ZOOM_TAPS 160 /* filter length, a multiple of 4 */
-#define ZOOM_BINS 640 /* of 1024, the others are in the transition band */
+#define ZOOM_BINS ZOOM_LEVELS /* of 1024, the others are in the transition band */
 #define ZOOM_SKIP 64 /* oldest samples, possibly corrupted */
 /* Output samples per bank of 16384. */
 #define ZOOM_N ((16384 - ZOOM_SKIP - ZOOM_TAPS) / ZOOM_STEP)
