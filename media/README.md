@@ -1,7 +1,8 @@
 # Media
 
-| Folder | Content |
+| File or folder | Content |
 |---|---|
+| `system-overview`, `firmware-modes` | block diagrams of this fork, for [Architecture](../docs/architecture.md). The PNG files are exports of the SVG files |
 | `original/` | images of the original project by Konrad Beckmann, unmodified. Do not edit or replace them |
 | `original/badges/` | badges of the original README, with the [MIT license](original/badges/LICENSE-MIT) of Shields.io |
 

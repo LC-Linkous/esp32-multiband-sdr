@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="622" viewBox="0 0 680 622" role="img" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title>Inside the firmware: five modes</title><desc>A command reaches the command loop, radio.c tunes the receiver with Espressif functions, and one of five modes captures, processes and sends one type of reply over USB.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5E5E5E" stroke-width="1.5"/></marker></defs>
+<rect width="680" height="622" fill="#ffffff"/>
+<rect x="42" y="40" width="596" height="50" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="340.0" y="55.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">app_main in main.c</text>
+<text x="340.0" y="75.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Reads a command, runs one mode</text>
+<path d="M218 90 L218 122" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="42" y="124" width="352" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="218.0" y="142.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">radio.c</text>
+<text x="218.0" y="162.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Calibrate, set PLL, divider and gain</text>
+<rect x="430" y="124" width="208" height="56" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.75"/>
+<text x="534.0" y="142.5" font-size="14" font-weight="500" fill="#633806" text-anchor="middle" dy="0.35em">PHY library and ROM</text>
+<text x="534.0" y="162.0" font-size="12" font-weight="400" fill="#854F0B" text-anchor="middle" dy="0.35em">Closed Espressif functions</text>
+<path d="M394 152 L428 152" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="42" y="504" width="596" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="340" y="521" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">USB output, polled by hand in main.c</text>
+<path d="M218 180 L218 204 L96 204 L96 226" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="42" y="228" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="96.0" y="246.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Listen</text>
+<text x="96.0" y="266.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">T or A</text>
+<path d="M96 284 L96 314" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="42" y="316" width="108" height="56" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="96.0" y="334.5" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Capture</text>
+<text x="96.0" y="354.0" font-size="12" font-weight="400" fill="#5E5E5E" text-anchor="middle" dy="0.35em">Nonstop, 16 MS/s</text>
+<path d="M96 372 L96 402" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="42" y="404" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="96.0" y="422.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Filter</text>
+<text x="96.0" y="442.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Or find pulses</text>
+<path d="M96 460 L96 502" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="96" y="543" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">SDR1, ADS1</text>
+<path d="M218 180 L218 226" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="164" y="228" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="218.0" y="246.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Sweep</text>
+<text x="218.0" y="266.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">S</text>
+<path d="M218 284 L218 314" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="164" y="316" width="108" height="56" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="218.0" y="334.5" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Capture</text>
+<text x="218.0" y="354.0" font-size="12" font-weight="400" fill="#5E5E5E" text-anchor="middle" dy="0.35em">0.2 ms bursts</text>
+<path d="M218 372 L218 402" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="164" y="404" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="218.0" y="422.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">8 FFTs</text>
+<text x="218.0" y="442.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">20 MHz step</text>
+<path d="M218 460 L218 502" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="218" y="543" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">SWP1</text>
+<path d="M218 180 L218 204 L340 204 L340 226" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="286" y="228" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="340.0" y="246.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Zoom</text>
+<text x="340.0" y="266.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Z</text>
+<path d="M340 284 L340 314" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="286" y="316" width="108" height="56" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="340.0" y="334.5" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Capture</text>
+<text x="340.0" y="354.0" font-size="12" font-weight="400" fill="#5E5E5E" text-anchor="middle" dy="0.35em">0.2 or 1 ms</text>
+<path d="M340 372 L340 402" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="286" y="404" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="340.0" y="422.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Filter, FFT</text>
+<text x="340.0" y="442.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Finer detail</text>
+<path d="M340 460 L340 502" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="340" y="543" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">ZOM1</text>
+<path d="M218 180 L218 204 L462 204 L462 226" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="408" y="228" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="462.0" y="246.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Raw</text>
+<text x="462.0" y="266.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">N, then R80</text>
+<path d="M462 284 L462 314" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="408" y="316" width="108" height="56" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="462.0" y="334.5" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Capture</text>
+<text x="462.0" y="354.0" font-size="12" font-weight="400" fill="#5E5E5E" text-anchor="middle" dy="0.35em">0.2 ms burst</text>
+<path d="M462 372 L462 402" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="408" y="404" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="462.0" y="422.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">No filter</text>
+<text x="462.0" y="442.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Host decodes</text>
+<path d="M462 460 L462 502" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="462" y="543" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">RAW1</text>
+<path d="M218 180 L218 204 L584 204 L584 226" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="530" y="228" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="584.0" y="246.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Packets</text>
+<text x="584.0" y="266.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">W or L</text>
+<path d="M584 284 L584 314" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="530" y="316" width="108" height="56" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.75"/>
+<text x="584.0" y="334.5" font-size="14" font-weight="500" fill="#633806" text-anchor="middle" dy="0.35em">Chip decodes</text>
+<text x="584.0" y="354.0" font-size="12" font-weight="400" fill="#854F0B" text-anchor="middle" dy="0.35em">Wi-Fi or BLE</text>
+<path d="M584 372 L584 402" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="530" y="404" width="108" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="584.0" y="422.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">nets.c</text>
+<text x="584.0" y="442.0" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Trim and queue</text>
+<path d="M584 460 L584 502" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="584" y="543" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">PKT1</text>
+<rect x="50" y="584" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="70" y="591" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">This project</text>
+<rect x="180" y="584" width="14" height="14" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.75"/>
+<text x="200" y="591" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">Espressif code</text>
+<rect x="320" y="584" width="14" height="14" rx="3" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="340" y="591" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">Hardware</text>
+</svg>

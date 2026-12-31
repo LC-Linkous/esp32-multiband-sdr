@@ -45,6 +45,7 @@ Step by step, with audio on Linux and troubleshooting: [Installing the firmware]
 ## Documentation
 
 - [Installing the firmware](docs/firmware-install.md)
+- [Architecture](docs/architecture.md): block diagrams of firmware and host program, and where the code came from
 - [Oscillator theory](docs/oscillator-theory.md): how a 2.4 GHz chip receives 433 MHz
 - [Decoders and their sources](docs/decoders.md)
 - [Test coverage](docs/test-coverage.md)

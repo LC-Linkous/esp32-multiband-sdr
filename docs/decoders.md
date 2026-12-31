@@ -23,12 +23,13 @@ only. Encrypted content is not decrypted.
 ## Three paths from the board
 
 ```
-100 kS/s I/Q    -> decoders_feed() -> FSK, POCSAG, DMR, APRS     always, in every mode
+100 kS/s I/Q    -> decoders_feed() -> FSK, POCSAG, DMR, APRS     web mode and -R
 raw 0.2 ms      -> wifi_decode()   -> 802.11 at 5 GHz            on request
 packets, pulses -> netscan, wifi_packet(), adsb                  on request
 ```
 
-`decoders.c` passes every block of I/Q samples to the four narrowband decoders. FSK searches the full 100 kHz, the others only the tuned
+`decoders.c` passes every block of I/Q samples to the four narrowband decoders, whatever the selected demodulation (AM, FM ...). In live
+reception this happens only with `./run web`, not in the terminal. FSK searches the full 100 kHz, the others only the tuned
 frequency. `channel.c` is their shared channel filter and FM discriminator. Results go to the packet log in `packets.c`, from where the
 web page reads them.
 
