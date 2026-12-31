@@ -22,6 +22,12 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The README describes this fork. The original one is in `docs/original-project.md`.
 - The images of the original project moved from `docs/` to `media/original/`.
 
+### Fixed
+
+- `./flash` ended without any message where `/bin/sh` is dash, as on Debian and Ubuntu. It now runs in bash, and says so if ESP-IDF is
+  missing or cannot be set up.
+- `./run web` ended on Linux because there is no direct audio output. It now continues without audio.
+
 ## Start of the fork, 2026-12-31
 
 Based on commit `e201b8a` of [kbeckmann/esp32-multiband-sdr](https://github.com/kbeckmann/esp32-multiband-sdr), 2026-12-29.

@@ -36,8 +36,8 @@ cd esp32-multiband-sdr/src
 
 | | macOS | Linux |
 |---|---|---|
-| Flash once, `PORT` is the UART port | `./flash -p PORT` | `bash ./flash -p PORT` |
-| Start, then open <http://localhost:8073> | `./run web` | `./run -w /dev/null web` (no audio) |
+| Flash once, `PORT` is the UART port | `./flash -p PORT` | the same |
+| Start, then open <http://localhost:8073> | `./run web` | `./run web`, with audio: `./run -w - web \| aplay` |
 | Self-tests, no board required | `./run --test` | `./run --test` |
 
 Step by step, with audio on Linux and troubleshooting: [Installing the firmware](docs/firmware-install.md).
