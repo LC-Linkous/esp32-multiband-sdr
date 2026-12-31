@@ -8,3 +8,4 @@
 | [Oscillator theory](oscillator-theory.md) | PLL, LO divider and harmonic mixing: how the ranges come about |
 | [Firmware installation](firmware-install.md) | ESP-IDF, flashing, first start, troubleshooting |
 | [Decoders](decoders.md) | what is decoded, by which file, from which specification |
+| [Test coverage](test-coverage.md) | what the self-tests cover, and what they do not |
