@@ -1,7 +1,7 @@
 # Architecture
 
-What runs on the board, what runs on the computer, and where the code came from. Describes the code of commit `e201b8a`. Line counts
-include comments.
+What runs on the board, what runs on the computer, and where the code came from. Line counts are those
+of the original, commit `e201b8a`, and include comments.
 
 In short: **the board tunes, captures and reduces the signal until it fits through USB. The host program does the rest,** except for
 Wi-Fi at 2.4 GHz and Bluetooth LE, which the chip decodes itself.
@@ -24,6 +24,7 @@ Approx. 2,500 lines of C in `src/firmware/main`:
 | `pulses.h` | 225 | detection of possible ADS-B messages, shared with the host |
 | `zoom.h` | 140 | filter and FFT input for narrow sweeps |
 | `tuning.h` | 86 | table of the frequency ranges, shared with the host |
+| `protocol.h` | new | USB formats and protocol version, shared with the host. Added in this fork |
 
 ### Startup
 
@@ -96,7 +97,7 @@ numbers and extensions that require GCC or Clang.
 
 | Source | What comes from it |
 |---|---|
-| Konrad Beckmann, [original project](original-project.md) | all code in this repository, by his account an independent implementation written with some LLM assistance. His findings: PLL limits, reception at 1/6 and 11/6, harmonic model |
+| Konrad Beckmann, [original project](original-project.md) | the code this fork started from, by his account an independent implementation written with some LLM assistance. His findings: PLL limits, reception at 1/6 and 11/6, harmonic model |
 | [esp-sdr](https://github.com/ESPARGOS/esp-sdr), GPL-3.0-or-later | registers of the capture unit, start sequence, most of the PHY library calls |
 | [eSpDR](https://github.com/h0m3us3r/eSpDR), 0BSD | the divider bit and the 5/6 ratio. It uses an ESP32-S3 with an FPGA, so only the finding was taken over |
 | Espressif, ESP-IDF | build system, FreeRTOS, Wi-Fi and Bluetooth drivers |
@@ -112,9 +113,9 @@ USB is the only connection. The commands and formats are listed in the [software
 | Shared by both sides | How |
 |---|---|
 | frequency table | same file, `tuning.h` |
-| `PKT1`, `ADS1` | same file, `nets.h` and `pulses.h` |
-| `SDR1`, `SWP1`, `ZOM1` | **defined twice**, in `main.c` and in `board.c`/`board.h`. They have to be changed together |
+| `VER1`, `SDR1`, `SWP1`, `ZOM1` | same file, `protocol.h` |
+| `PKT1`, `ADS1` | same files, `nets.h` and `pulses.h` |
 | `RAW1` | no structure: 4 characters, then 16,384 samples of 4 bytes |
-| version | **none.** The host cannot tell that the firmware is older |
+| version | `PROTOCOL` in `protocol.h`. The host asks for it with `V` when it opens the port and reports a difference |
 
-To separate firmware and host further, a shared header with all formats and a version number would be the first step.
+The commands themselves are not shared: the host writes them as text in `board.c`, the firmware parses them in `main.c`.

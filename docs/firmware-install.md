@@ -1,7 +1,7 @@
 # Installing the firmware
 
-From a new board to the first signal. The code in `src/` is still that of the original project, so this guide includes workarounds for
-known problems on Linux.
+From a new board to the first signal. This guide includes workarounds for known problems on
+Linux, which are not fixed in the code yet.
 
 **Status:** the original was developed and tested on macOS. On Linux, the host program builds and its self-tests pass. Flashing and
 operating a board on Linux have not been confirmed yet: please [report](https://github.com/LC-Linkous/esp32-multiband-sdr/issues) how it went.
@@ -82,7 +82,8 @@ bash ./flash -p PORT   # Linux, see below
 **Why `bash` on Linux:** where `/bin/sh` is dash, as on Debian and Ubuntu, `./flash` ends without any message. ESP-IDF's `export.sh`
 does not run in dash, and the script hides its output.
 
-**Flash again after every update of the source.** Host program and firmware do not check whether their versions match.
+**Flash again when the program asks for it.** After an update, it reports `The firmware is older than this program` in the terminal and on
+the page if both do not match.
 
 ## 6. Start the host program
 
@@ -120,7 +121,8 @@ those that are not this board.
 | flashing cannot connect | wrong port or charging cable. Otherwise hold BOOT, press RESET, release BOOT, and repeat |
 | `audio output not available, use -w` | Linux: see step 6 |
 | `no board found` | native USB port not connected, no permission for the port (step 4), or firmware not flashed. The message is the same for all three |
-| the board is found, but nothing sensible appears | the firmware is older than the host program: flash again |
+| `The firmware is older than this program` | flash again, step 5. The program continues, but may not work correctly |
+| `The firmware is newer than this program` | update the source and start `./run` again |
 | the board no longer responds | press RESET. The firmware disables the watchdogs, so it does not recover by itself |
 | page cannot be opened from another computer | by design. `-A` permits it, **without a password**: only in a trusted network |
 
