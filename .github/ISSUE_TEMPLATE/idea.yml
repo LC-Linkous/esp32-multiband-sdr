@@ -1,0 +1,22 @@
+name: Idea or task
+description: Something to build, change or find out
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What should be possible afterward?
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Approach
+      description: Affected files, alternatives, open questions.
+  - type: checkboxes
+    id: needs
+    attributes:
+      label: Requires
+      options:
+        - label: A board for testing
+        - label: A change of the USB protocol, so that firmware and host program must be updated together

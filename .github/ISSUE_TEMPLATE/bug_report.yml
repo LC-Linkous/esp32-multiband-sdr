@@ -1,0 +1,86 @@
+name: Bug report
+description: Something does not build, does not start or gives a wrong result
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Common problems are listed in the [installation guide](https://github.com/LC-Linkous/esp32-multiband-sdr/blob/main/docs/firmware-install.md#troubleshooting).
+        Nothing received on one frequency? Use the reception report instead.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - Building or flashing the firmware
+        - Firmware on the board
+        - Host program
+        - Web page
+        - Decoder
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact command, the frequency and the mode.
+      placeholder: |
+        1. ./run -w /dev/null web 433.45 nfm
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Terminal output
+      description: Complete output. For problems with the page, also the messages in the browser console.
+      render: text
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`. The program has no version number.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Ubuntu 24.04, macOS 15
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board and chip revision
+      description: esptool prints the revision when flashing. Write "none" if no board is involved.
+      placeholder: ESP32-C6-DevKitC-1, v0.2
+    validations:
+      required: true
+  - type: input
+    id: idf
+    attributes:
+      label: ESP-IDF version
+      description: Output of `idf.py --version`, for problems with the firmware.
+      placeholder: v6.1
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      description: Tick what applies. An open box is useful information as well.
+      options:
+        - label: Both USB ports are connected
+        - label: The firmware was flashed from the same commit as the host program
+        - label: The preset "Xtal 2240" gives a constant tone or carrier
+        - label: "`./run --test` ends with \"all passed\""
+  - type: markdown
+    attributes:
+      value: Recordings, packet lists and screenshots can contain names, identifiers and addresses of other people. Mask them before posting.

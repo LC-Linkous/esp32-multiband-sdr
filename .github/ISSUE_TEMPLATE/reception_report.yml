@@ -1,0 +1,80 @@
+name: Reception report
+description: What your board receives, or does not receive, on a frequency
+body:
+  - type: markdown
+    attributes:
+      value: |
+        All measurements of the original project come from a single board, and most ranges are unverified. Negative results count too.
+  - type: input
+    id: frequency
+    attributes:
+      label: Frequency in MHz
+      placeholder: "868.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Received and decoded, or voice understood
+        - Signal visible, not decoded
+        - Nothing received
+        - Unclear
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board, chip revision and antenna
+      placeholder: ESP32-C6-DevKitC-1, v0.2, PCB antenna
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Transmitter and distance
+      description: Only transmitters you may operate or receive.
+      placeholder: PMR446 handheld, 2 m
+    validations:
+      required: true
+  - type: dropdown
+    id: control
+    attributes:
+      label: Does the signal disappear when the transmitter is off?
+      options:
+        - "Yes"
+        - "No"
+        - Not tested
+    validations:
+      required: true
+  - type: dropdown
+    id: spurious
+    attributes:
+      label: Result of "Spurious signal test"
+      description: Strong signals appear on wrong frequencies as well, see docs/oscillator-theory.md.
+      options:
+        - Valid
+        - Spurious
+        - Crystal harmonic
+        - Unclear
+        - Not tested
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Mode, gain, crystal correction, SNR
+      placeholder: NFM, auto, -p -9.9, 20 dB
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes and screenshots
+      description: Mask names, identifiers and addresses of other people.
