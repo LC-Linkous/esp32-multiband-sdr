@@ -664,7 +664,7 @@ static void tell_version(const char *path)
 		fprintf(stderr, ", firmware %s", board.build);
 	fputc('\n', stderr);
 	if (board.protocol < PROTOCOL)
-		fputs("The firmware is older than this program. Write it to the board again, see ./flash\n",
+		fputs("The firmware is older than this program. Flash it again, see docs/firmware-install.md\n",
 		      stderr);
 	else if (board.protocol > PROTOCOL)
 		fputs("The firmware is newer than this program. Update this program\n",

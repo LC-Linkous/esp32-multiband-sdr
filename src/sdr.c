@@ -969,7 +969,7 @@ int main(int argc, char **argv)
 	signal(SIGTERM, on_signal);
 	atexit(clean_up);
 	if (!opt.web && !board_find(opt.port, corrected_dial(), radio.gain)) {
-		fputs("no board found, check the USB connection and the firmware (./flash)\n",
+		fputs("no board found, check the USB connection and the firmware, see docs/firmware-install.md\n",
 		      stderr);
 		return 1;
 	}

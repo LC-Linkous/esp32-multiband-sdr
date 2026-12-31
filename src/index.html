@@ -1706,7 +1706,7 @@ function statusText() {
 	if (!s.board)
 		return 'No receiver. Connect the native USB port of the board.';
 	if (!s.match)
-		return 'The firmware does not match this program. Write it to the board again: ./flash';
+		return 'The firmware does not match this program. Flash it again, see docs/firmware-install.md';
 	if (+s.job === 1)
 		return `ADS-B reception, audio off. ${load}`;
 	if (+s.job === FRAMES)
