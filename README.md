@@ -8,14 +8,14 @@
 
 **RECEIVE ONLY.** Firmware only, unmodified hardware: an ESP32-C6 board and a USB cable.
 
-[![chip: ESP32-C6](docs/badges/chip.svg)](https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/badges/chip.svg)
-[![ESP-IDF 6.1](docs/badges/esp-idf.svg)](https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/badges/esp-idf.svg)
-[![radio: receive only](docs/badges/radio.svg)](https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/badges/radio.svg)
-[![license: GPL-3.0](docs/badges/licence.svg)](https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/badges/licence.svg)
+[![chip: ESP32-C6](media/original/badges/chip.svg)](media/original/badges/chip.svg)
+[![ESP-IDF 6.1](media/original/badges/esp-idf.svg)](media/original/badges/esp-idf.svg)
+[![radio: receive only](media/original/badges/radio.svg)](media/original/badges/radio.svg)
+[![license: GPL-3.0](media/original/badges/licence.svg)](media/original/badges/licence.svg)
 
-[![100% Artisanal Tokens - Certified AI Slop Pro Max](docs/badges/ai-slop-deluxe.svg)](https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/badges/ai-slop-deluxe.svg)
+[![100% Artisanal Tokens - Certified AI Slop Pro Max](media/original/badges/ai-slop-deluxe.svg)](media/original/badges/ai-slop-deluxe.svg)
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/sweep3d.png"><img src="docs/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth"></a>
+<a href="media/original/sweep3d.png"><img src="media/original/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth"></a>
 
 <sub><b>Measured spectrum</b>, 363 to 7321 MHz over 5 minutes. Harmonics of the on-board crystal are removed.<br>Orange and blue: reception verified. Gray: reception unverified. The frequency axis is compressed above 2934 MHz.</sub>
 
@@ -92,7 +92,7 @@ The ESP32-C6 is specified for the 2.4 GHz band only. The receive path is not lim
 
 🟡: the tuning follows from the harmonic model.
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/coverage.svg"><img src="docs/coverage.svg" width="100%" alt="Tuning coverage from 363 to 7321 MHz"></a>
+<a href="media/original/coverage.svg"><img src="media/original/coverage.svg" width="100%" alt="Tuning coverage from 363 to 7321 MHz"></a>
 
 Total: 6299 MHz, of which 1751 MHz are verified, approx. **20 times** the specified band. Not reachable: below 363
 (**FM broadcast, airband and marine VHF**), 492-713, 972-1071, 1461-1800 and above 7321 MHz.
@@ -103,17 +103,17 @@ Instantaneous bandwidth: 100 kHz. Wider spans are swept, see [Bandwidth and swee
 
 <div align="center">
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/tuner.png"><img src="docs/tuner.png" width="74%" alt="The tuner in the browser: spectrum, waterfall and controls"></a>&nbsp;
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/phone.png"><img src="docs/phone.png" width="21%" alt="The same page on a phone"></a>
+<a href="media/original/tuner.png"><img src="media/original/tuner.png" width="74%" alt="The tuner in the browser: spectrum, waterfall and controls"></a>&nbsp;
+<a href="media/original/phone.png"><img src="media/original/phone.png" width="21%" alt="The same page on a phone"></a>
 
 <sub><b>Swept spectrum</b> of the 2.4 GHz band on desktop and phone: 802.11 channels as wide bars, Bluetooth as short dashes.</sub>
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/nfm.png"><img src="docs/nfm.png" width="100%" alt="Spectrum and waterfall at 433.475 MHz with a voice transmission, next to the receiver controls"></a>
+<a href="media/original/nfm.png"><img src="media/original/nfm.png" width="100%" alt="Spectrum and waterfall at 433.475 MHz with a voice transmission, next to the receiver controls"></a>
 
 <sub><b>Narrow FM</b> at 433.475 MHz: voice from a handheld transceiver, replayed from raw samples.</sub>
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/scan.png"><img src="docs/scan.png" width="49%" alt="A scan from 1800 to 2934 MHz"></a>&nbsp;
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/channels.png"><img src="docs/channels.png" width="49%" alt="Occupancy of each Wi-Fi, Zigbee and Bluetooth channel"></a>
+<a href="media/original/scan.png"><img src="media/original/scan.png" width="49%" alt="A scan from 1800 to 2934 MHz"></a>&nbsp;
+<a href="media/original/channels.png"><img src="media/original/channels.png" width="49%" alt="Occupancy of each Wi-Fi, Zigbee and Bluetooth channel"></a>
 
 <sub><b>Left: scanner</b>, 1800 to 2934 MHz. <b>Right: channel occupancy</b> at 2.4 GHz. Network names are masked.</sub>
 
@@ -126,11 +126,11 @@ fields and the raw bytes. The list can be filtered by keyword.
 
 <div align="center">
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/packets.png"><img src="docs/packets.png" width="100%" alt="List of Wi-Fi frames at 2437 MHz; parsed fields and raw bytes of the selected frame below"></a>
+<a href="media/original/packets.png"><img src="media/original/packets.png" width="100%" alt="List of Wi-Fi frames at 2437 MHz; parsed fields and raw bytes of the selected frame below"></a>
 
 <sub><b>802.11 frames</b> at 2437 MHz, with parsed fields and raw bytes. Measured; names and most of each address are masked.</sub>
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/dmr.png"><img src="docs/dmr.png" width="100%" alt="Waterfall at 433.45 MHz with a DMR call and a text message, and the list of both"></a>
+<a href="media/original/dmr.png"><img src="media/original/dmr.png" width="100%" alt="Waterfall at 433.45 MHz with a DMR call and a text message, and the list of both"></a>
 
 <sub><b>DMR</b> at 433.450 MHz: a voice call and a text message from a handheld transceiver. Measured, replayed from raw samples; names and identifiers are masked.</sub>
 
@@ -198,9 +198,9 @@ only.
 ## Principle of operation
 
 <div align="center">
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/chip.png"><img src="docs/chip.png" width="100%" alt="Block diagram: antenna, LNA, quadrature mixer, low-pass filters, ADCs, capture unit, two SRAM banks, CPU, USB; crystal, PLL and LO divider"></a>
+<a href="media/original/chip.png"><img src="media/original/chip.png" width="100%" alt="Block diagram: antenna, LNA, quadrature mixer, low-pass filters, ADCs, capture unit, two SRAM banks, CPU, USB; crystal, PLL and LO divider"></a>
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/decimation.png"><img src="docs/decimation.png" width="100%" alt="Schematic of the decimation chain: 80 MS/s at the ADCs, 16 MS/s after capture, then 1 MS/s, 500 kS/s and 100 kS/s over USB; 48 kS/s audio on the host"></a>
+<a href="media/original/decimation.png"><img src="media/original/decimation.png" width="100%" alt="Schematic of the decimation chain: 80 MS/s at the ADCs, 16 MS/s after capture, then 1 MS/s, 500 kS/s and 100 kS/s over USB; 48 kS/s audio on the host"></a>
 
 <sub><b>Top:</b> receiver. <b>Bottom:</b> decimation chain from 80 MS/s to 100 kS/s. &darr;N keeps one of N samples.</sub>
 
@@ -227,8 +227,8 @@ and in [`radio.c`](src/firmware/main/radio.c).
 
 <div align="center">
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/plot-446.png"><img src="docs/plot-446.png" width="49%" alt="Divider bit set: six transmissions above the noise floor"></a>&nbsp;
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/plot-446-off.png"><img src="docs/plot-446-off.png" width="49%" alt="Divider bit clear: noise only"></a>
+<a href="media/original/plot-446.png"><img src="media/original/plot-446.png" width="49%" alt="Divider bit set: six transmissions above the noise floor"></a>&nbsp;
+<a href="media/original/plot-446-off.png"><img src="media/original/plot-446-off.png" width="49%" alt="Divider bit clear: noise only"></a>
 
 <sub>Six transmissions of a handheld transceiver (green). <b>Left:</b> divider bit set, 6 of 6 detected.
 <b>Right:</b> divider bit clear, none detected. Measured.</sub>
@@ -254,7 +254,7 @@ Supported: channels 36 to 44 and 52 to 60.
 
 <div align="center">
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/packets-5ghz.png"><img src="docs/packets-5ghz.png" width="100%" alt="List of Wi-Fi frames received at 5 GHz: block acks, RTS and headers of data frames; one block ack with parsed fields"></a>
+<a href="media/original/packets-5ghz.png"><img src="media/original/packets-5ghz.png" width="100%" alt="List of Wi-Fi frames received at 5 GHz: block acks, RTS and headers of data frames; one block ack with parsed fields"></a>
 
 <sub><b>802.11 frames at 5 GHz</b> from a phone next to the board. Measured; most of each address is masked.</sub>
 
@@ -266,8 +266,8 @@ The clock scheme is inferred. It matches all measured ratios, but the circuit is
 
 <div align="center">
 
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/plot-overtones.png"><img src="docs/plot-overtones.png" width="49%" alt="3D bars: calculated strength of each harmonic pair"></a>&nbsp;
-<a href="https://github.com/kbeckmann/esp32-multiband-sdr/raw/main/docs/plot-crystal.png"><img src="docs/plot-crystal.png" width="49%" alt="3D plot: crystal harmonics moving with the PLL frequency"></a>
+<a href="media/original/plot-overtones.png"><img src="media/original/plot-overtones.png" width="49%" alt="3D bars: calculated strength of each harmonic pair"></a>&nbsp;
+<a href="media/original/plot-crystal.png"><img src="media/original/plot-crystal.png" width="49%" alt="3D plot: crystal harmonics moving with the PLL frequency"></a>
 
 <sub><b>Left:</b> each harmonic pair yields a receive frequency (calculated). <b>Right:</b> crystal harmonics move through the baseband as
 the PLL is stepped; the slope identifies the LO ratio (measured).</sub>
@@ -299,7 +299,7 @@ Third-party material:
 
 | Component | License |
 |---|---|
-| Badges by [Shields.io](https://github.com/badges/shields) | [MIT](docs/badges/LICENSE-MIT) |
+| Badges by [Shields.io](https://github.com/badges/shields) | [MIT](media/original/badges/LICENSE-MIT) |
 | Badge by [ai-slop-badge](https://github.com/narusenia/ai-slop-badge) | public domain |
 | [mbelib-neo](https://github.com/arancormonk/mbelib-neo), optional, not included | GPL-2.0 or later; see its [patent notice](https://github.com/arancormonk/mbelib-neo/blob/main/legal/patents.md) |
 

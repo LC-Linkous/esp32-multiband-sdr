@@ -1437,7 +1437,7 @@ REG_WRITE(0x600a9004, CIRCULAR | RATE_16M | RUN);</pre>
 <section id="wide">
 	<h2>9. Sweeps</h2>
 	<p class="lead">Continuous reception is limited to 100 kHz. Every wider span is composed of short captures taken sequentially.</p>
-	<div class="fig"><img src="tuner.png" alt="Wide view of the 2.4 GHz band: spectrum, waterfall and controls" style="width:100%;display:block"></div>
+	<div class="fig"><img src="../media/original/tuner.png" alt="Wide view of the 2.4 GHz band: spectrum, waterfall and controls" style="width:100%;display:block"></div>
 	<p class="cap">Measured, 29 December. 2.4 GHz ISM band, span 100 MHz: 802.11 channels as wide bars, Bluetooth as short dashes.</p>
 	<div class="x">
 		<table>
@@ -1496,18 +1496,18 @@ REG_WRITE(0x600a9004, CIRCULAR | RATE_16M | RUN);</pre>
 			<p>LO self-mixing produces a DC term. The LO is placed 4 MHz away, plus an optional offset of 25 kHz (<strong>LO offset</strong>). The remainder is removed by a notch (<strong>DC block</strong>).</p>
 		</div>
 	</div>
-	<div class="fig"><img src="nfm.png" alt="Spectrum and waterfall at 433.475 MHz with a voice transmission" style="width:100%;display:block"></div>
+	<div class="fig"><img src="../media/original/nfm.png" alt="Spectrum and waterfall at 433.475 MHz with a voice transmission" style="width:100%;display:block"></div>
 	<p class="cap">Measured, 29 December, replayed from raw samples. Narrow FM voice at 433.475 MHz from a handheld transceiver.</p>
 </section>
 
 <section id="packets">
 	<h2>11. Protocol decoders</h2>
 	<p class="lead">Decoded frames are listed with addresses, SNR, parsed fields and raw bytes.</p>
-	<div class="fig"><img src="packets.png" alt="List of 802.11 frames, one with parsed fields and bytes" style="width:100%;display:block"></div>
+	<div class="fig"><img src="../media/original/packets.png" alt="List of 802.11 frames, one with parsed fields and bytes" style="width:100%;display:block"></div>
 	<p class="cap">Measured, 29 December. 802.11 frames at 2437 MHz. Network names and most of each address are masked.</p>
-	<div class="fig"><img src="packets-5ghz.png" alt="List of 802.11 frames at 5 GHz: block acks, RTS and data headers" style="width:100%;display:block"></div>
+	<div class="fig"><img src="../media/original/packets-5ghz.png" alt="List of 802.11 frames at 5 GHz: block acks, RTS and data headers" style="width:100%;display:block"></div>
 	<p class="cap">Measured, 29 December. 802.11 frames at 5 GHz from a phone next to the board. SNR of the visible frames: 17 to 20 dB. Most of each address is masked.</p>
-	<div class="fig"><img src="dmr.png" alt="Waterfall with DMR transmissions and the list of decoded packets" style="width:100%;display:block"></div>
+	<div class="fig"><img src="../media/original/dmr.png" alt="Waterfall with DMR transmissions and the list of decoded packets" style="width:100%;display:block"></div>
 	<p class="cap">Measured, 29 December. DMR at 433.45 MHz: a voice call and a text message from a handheld transceiver. Names and identifiers are masked.</p>
 	<div class="cols">
 		<div class="c">

@@ -1,0 +1,9 @@
+# Media
+
+| Folder | Content |
+|---|---|
+| `original/` | images of the original project by Konrad Beckmann, unmodified. Do not edit or replace them |
+| `original/badges/` | badges of the original README, with the [MIT license](original/badges/LICENSE-MIT) of Shields.io |
+
+Put images made for this fork directly in `media/`, or in a new folder next to `original/`. State the board and the date for
+measurements, and whether a plot is measured or calculated. Mask names, identifiers and addresses of other people.
