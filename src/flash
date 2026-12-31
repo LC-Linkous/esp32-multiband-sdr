@@ -1,12 +1,26 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Build the firmware and write it to the board. Options are passed to idf.py:
 #
 #	./flash -p /dev/cu.usbmodem1234
+#
+# Requires bash: export.sh of ESP-IDF does not support dash, the /bin/sh of
+# Debian and Ubuntu.
 
 set -e
 
+idf=${IDF_PATH:-$HOME/esp/esp-idf}
+
 cd "$(dirname "$0")/firmware"
-. "${IDF_PATH:-$HOME/esp/esp-idf}/export.sh" >/dev/null
+if [ ! -f "$idf/export.sh" ]; then
+	echo "ESP-IDF not found in $idf. Install it there or set IDF_PATH," \
+		"see docs/firmware-install.md" >&2
+	exit 1
+fi
+# The output is long and of interest only if something is wrong.
+if ! . "$idf/export.sh" >/dev/null; then
+	echo "Cannot set up ESP-IDF. For the reason, run: . $idf/export.sh" >&2
+	exit 1
+fi
 exec idf.py -b 460800 "$@" flash
