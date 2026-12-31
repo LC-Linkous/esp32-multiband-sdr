@@ -5,18 +5,13 @@
  * Commands are lines of text, replies are binary frames that begin with four
  * characters. See README.md for the protocol.
  */
-#include <fcntl.h>
-#include <glob.h>
 #include <math.h>
-#include <poll.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <termios.h>
 #include <time.h>
-#include <unistd.h>
 
 #include "adsb.h"
 #include "board.h"
@@ -25,6 +20,7 @@
 #include "netscan.h"
 #include "remote_id.h"
 #include "rtl_tcp.h"
+#include "serial.h"
 #include "web.h"
 #include "wifi.h"
 
@@ -37,6 +33,7 @@
 #define FRAMES_GAIN 60
 
 #define VERSION_WAIT .5 /* s */
+#define PORTS_MAX 16
 
 struct board board = { .fd = -1, .offset = 25, .dc_off = true };
 struct sweep sweep = { .from = 363, .to = 2934, .looks = 6, .mhz = 363 };
@@ -64,7 +61,7 @@ static size_t in_len;
 /* Return: true if all bytes were written. */
 static bool board_send(const char *s, size_t n)
 {
-	return board.fd >= 0 && write(board.fd, s, n) == (ssize_t)n;
+	return serial_write(board.fd, s, n);
 }
 
 static bool __printf(1, 2) board_command(const char *fmt, ...)
@@ -587,10 +584,9 @@ static void correct_frame(struct frame *f)
 struct frame *board_read(int ms)
 {
 	static struct frame f;
-	struct pollfd p = { .fd = board.fd, .events = POLLIN };
 	size_t skip, size;
 	bool samples;
-	ssize_t n;
+	int n;
 
 	board.other = false;
 	for (;;) {
@@ -619,9 +615,7 @@ struct frame *board_read(int ms)
 		in_len -= skip;
 		memmove(in, in + skip, in_len);
 
-		if (poll(&p, 1, ms) <= 0)
-			return NULL;
-		n = read(board.fd, in + in_len, sizeof(in) - in_len);
+		n = serial_read(board.fd, in + in_len, sizeof(in) - in_len, ms);
 		if (n <= 0)
 			return NULL;
 		in_len += n;
@@ -632,26 +626,6 @@ struct frame *board_read(int ms)
  * USB port
  */
 
-static int open_port(const char *path)
-{
-	const int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
-	struct termios t;
-
-	if (fd < 0)
-		return -1;
-	if (tcgetattr(fd, &t)) {
-		close(fd);
-		return -1;
-	}
-	cfmakeraw(&t);
-	t.c_cflag |= CLOCAL | CREAD;
-	/* Closing the port must not reset the board. */
-	t.c_cflag &= ~HUPCL;
-	tcsetattr(fd, TCSANOW, &t);
-	tcflush(fd, TCIOFLUSH);
-	return fd;
-}
-
 /*
  * Request the version of the firmware. Everything else that arrives is
  * discarded: it belongs to an earlier operation, and an incomplete frame would
@@ -659,21 +633,18 @@ static int open_port(const char *path)
  */
 static void ask_version(void)
 {
-	struct pollfd p = { .fd = board.fd, .events = POLLIN };
 	const double end = seconds_now() + VERSION_WAIT;
 	const uint32_t magic = VERSION_MAGIC;
 	size_t i;
-	ssize_t n;
+	int n;
 
 	board.protocol = 0;
 	board.build[0] = 0;
 	in_len = 0;
 	board_send("\nV\n", 3);
 	while (!board.protocol && seconds_now() < end && !quit) {
-		if (poll(&p, 1, 50) <= 0)
-			continue;
-		n = read(board.fd, in + in_len, sizeof(in) - in_len);
-		if (n <= 0)
+		n = serial_read(board.fd, in + in_len, sizeof(in) - in_len, 50);
+		if (n < 0)
 			break;
 		in_len += n;
 		for (i = 0; i + sizeof(struct version) <= in_len; i++) {
@@ -705,7 +676,7 @@ static bool try_port(const char *path, double khz, int gain)
 {
 	const time_t end = time(NULL) + 2;
 
-	board.fd = open_port(path);
+	board.fd = serial_open(path);
 	if (board.fd < 0)
 		return false;
 	ask_version();
@@ -724,7 +695,7 @@ static bool try_port(const char *path, double khz, int gain)
 
 /**
  * board_find() - search for the board and start it
- * @port: port or glob pattern, NULL: all USB serial ports
+ * @port: port, NULL: search, see serial_list()
  * @khz: initial frequency, kHz
  * @gain: see board_tune()
  *
@@ -732,24 +703,18 @@ static bool try_port(const char *path, double khz, int gain)
  */
 bool board_find(const char *port, double khz, int gain)
 {
+	static char list[PORTS_MAX][SERIAL_PATH];
 	bool found = false;
-	glob_t g = { 0 };
-	size_t i;
+	int i, n;
 
-	if (port) {
-		glob(port, GLOB_NOCHECK, NULL, &g);
-	} else {
-		glob("/dev/cu.usbmodem*", 0, NULL, &g);
-		glob("/dev/ttyACM*", g.gl_pathc ? GLOB_APPEND : 0, NULL, &g);
-	}
-	for (i = 0; i < g.gl_pathc && !found; i++)
-		found = try_port(g.gl_pathv[i], khz, gain);
-	globfree(&g);
+	n = serial_list(port, list, PORTS_MAX);
+	for (i = 0; i < n && !found; i++)
+		found = try_port(list[i], khz, gain);
 	return found;
 }
 
 void board_close(void)
 {
-	close(board.fd);
+	serial_close(board.fd);
 	board.fd = -1;
 }

@@ -7,17 +7,15 @@
  */
 #include <complex.h>
 #include <math.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
 #include <unistd.h>
 
 #include "board.h"
 #include "demod.h"
+#include "net.h"
 #include "rtl_tcp.h"
 #include "util.h"
 #include "web.h"
@@ -87,7 +85,7 @@ static void send_waiting(void)
 
 	if (!rtl.n)
 		return;
-	n = send(rtl.fd, rtl.out, rtl.n, MSG_DONTWAIT);
+	n = net_send_now(rtl.fd, rtl.out, rtl.n);
 	if (n <= 0)
 		return;
 	rtl.n -= n;
@@ -231,17 +229,16 @@ static void serve(int fd)
 	static const uint8_t hello[12] = {
 		'R', 'T', 'L', '0', 0, 0, 0, 1, 0, 0, 0, 14,
 	};
-	const int on = 1, big = 1 << 20;
 	uint8_t b[5];
 
-	setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
-	setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
-	setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &big, sizeof(big));
-	if (send(fd, hello, sizeof(hello), 0) != sizeof(hello))
+	net_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);
+	net_option(fd, SOL_SOCKET, SO_KEEPALIVE, 1);
+	net_option(fd, SOL_SOCKET, SO_SNDBUF, 1 << 20);
+	if (net_send(fd, hello, sizeof(hello)) != sizeof(hello))
 		return;
 
 	set_client(fd);
-	while (recv(fd, b, sizeof(b), MSG_WAITALL) == sizeof(b))
+	while (net_receive_all(fd, b, sizeof(b)))
 		take_command(b[0], (uint32_t)b[1] << 24 | b[2] << 16 |
 					   b[3] << 8 | b[4]);
 	set_client(-1);
@@ -259,7 +256,7 @@ static void *rtl_thread(void *arg)
 			continue;
 		}
 		serve(fd);
-		close(fd);
+		net_close(fd);
 	}
 	return NULL;
 }
@@ -291,7 +288,7 @@ static bool port_taken(int port)
 	const int fd = socket(AF_INET, SOCK_STREAM, 0);
 	const bool taken = !connect(fd, (const struct sockaddr *)&a, sizeof(a));
 
-	close(fd);
+	net_close(fd);
 	return taken;
 }
 
@@ -322,9 +319,9 @@ void rtl_start(int port, bool everyone)
 	fd = listen_on(port, everyone, 1);
 	if (fd < 0 ||
 	    pthread_create(&thread, NULL, rtl_thread, (void *)(intptr_t)fd)) {
-		perror("rtl_tcp port");
+		fputs("rtl_tcp server disabled\n", stderr);
 		if (fd >= 0)
-			close(fd);
+			net_close(fd);
 		return;
 	}
 	fprintf(stderr, "for gqrx: rtl_tcp=127.0.0.1:%d\n", port);

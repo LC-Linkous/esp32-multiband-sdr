@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Access to the USB serial port, for macOS, Linux and Windows.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "serial.h"
+
+#ifdef _WIN32
+
+#include <windows.h>
+#include <initguid.h>
+#include <devguid.h>
+#include <setupapi.h>
+
+/* USB Serial/JTAG unit of the ESP32 series, the native USB port. */
+#define BOARD_ID "VID_303A&PID_1001"
+
+#define BUFFER (1 << 16) /* bytes, requested from the driver */
+
+static HANDLE port = INVALID_HANDLE_VALUE;
+static int port_wait; /* ms, timeout in effect */
+
+/*
+ * A read returns as soon as there is data. Without data, it waits for @ms: this
+ * combination of values is defined for that purpose.
+ */
+static bool set_wait(int ms)
+{
+	COMMTIMEOUTS t = {
+		.ReadIntervalTimeout = MAXDWORD,
+		.ReadTotalTimeoutMultiplier = MAXDWORD,
+		.ReadTotalTimeoutConstant = ms,
+		.WriteTotalTimeoutConstant = 1000,
+	};
+
+	if (ms == port_wait)
+		return true;
+	port_wait = ms;
+	return SetCommTimeouts(port, &t);
+}
+
+/**
+ * serial_open() - open a port for binary data
+ * @path: device, on Windows COM and a number
+ *
+ * Return: descriptor for the other functions, or -1.
+ */
+int serial_open(const char *path)
+{
+	char name[SERIAL_PATH + 8];
+	DCB d = { .DCBlength = sizeof(d) };
+
+	/* The prefix is required from COM10 on. */
+	snprintf(name, sizeof(name), "%s%s", *path == '\\' ? "" : "\\\\.\\",
+		 path);
+	port = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, NULL,
+			   OPEN_EXISTING, 0, NULL);
+	if (port == INVALID_HANDLE_VALUE)
+		return -1;
+	port_wait = -1;
+	SetupComm(port, BUFFER, BUFFER);
+	if (!GetCommState(port, &d) || !set_wait(100)) {
+		serial_close(0);
+		return -1;
+	}
+	/* The baud rate has no effect on USB. No flow control, no conversion. */
+	d.BaudRate = CBR_115200;
+	d.ByteSize = 8;
+	d.Parity = NOPARITY;
+	d.StopBits = ONESTOPBIT;
+	d.fBinary = TRUE;
+	d.fParity = FALSE;
+	d.fOutxCtsFlow = FALSE;
+	d.fOutxDsrFlow = FALSE;
+	d.fDsrSensitivity = FALSE;
+	d.fOutX = FALSE;
+	d.fInX = FALSE;
+	d.fNull = FALSE;
+	d.fErrorChar = FALSE;
+	d.fAbortOnError = FALSE;
+	/* Both on, as on the other systems: other states can reset a chip. */
+	d.fDtrControl = DTR_CONTROL_ENABLE;
+	d.fRtsControl = RTS_CONTROL_ENABLE;
+	SetCommState(port, &d);
+	PurgeComm(port, PURGE_RXCLEAR | PURGE_TXCLEAR);
+	return 0;
+}
+
+void serial_close(int fd)
+{
+	(void)fd;
+	if (port != INVALID_HANDLE_VALUE)
+		CloseHandle(port);
+	port = INVALID_HANDLE_VALUE;
+}
+
+/* Return: true if all bytes were written. */
+bool serial_write(int fd, const void *data, size_t n)
+{
+	DWORD done;
+
+	return fd >= 0 && WriteFile(port, data, n, &done, NULL) && done == n;
+}
+
+/**
+ * serial_read() - wait for data
+ * @fd: port
+ * @data: destination
+ * @size: maximum number of bytes
+ * @ms: timeout, ms
+ *
+ * Return: number of bytes, 0 on timeout, -1 on error.
+ */
+int serial_read(int fd, void *data, size_t size, int ms)
+{
+	DWORD n;
+
+	if (fd < 0) {
+		Sleep(ms);
+		return 0;
+	}
+	if (!set_wait(ms) || !ReadFile(port, data, size, &n, NULL))
+		return -1;
+	return n;
+}
+
+/* Read the name of a port, for example COM5. */
+static bool port_name(HDEVINFO all, SP_DEVINFO_DATA *dev, char *name)
+{
+	DWORD size = SERIAL_PATH - 1;
+	HKEY key;
+	bool ok;
+
+	key = SetupDiOpenDevRegKey(all, dev, DICS_FLAG_GLOBAL, 0, DIREG_DEV,
+				   KEY_READ);
+	if (key == INVALID_HANDLE_VALUE)
+		return false;
+	memset(name, 0, SERIAL_PATH);
+	ok = !RegQueryValueExA(key, "PortName", NULL, NULL, (BYTE *)name,
+			       &size);
+	RegCloseKey(key);
+	return ok && !strncmp(name, "COM", 3);
+}
+
+/**
+ * serial_list() - find the ports to try
+ * @port: name given by the user, or NULL to search
+ * @list: result
+ * @max: capacity of @list
+ *
+ * Return: number of ports.
+ */
+int serial_list(const char *port, char list[][SERIAL_PATH], int max)
+{
+	SP_DEVINFO_DATA dev = { .cbSize = sizeof(dev) };
+	char id[1024];
+	HDEVINFO all;
+	int i, n = 0;
+
+	if (port) {
+		snprintf(list[0], SERIAL_PATH, "%s", port);
+		return 1;
+	}
+	all = SetupDiGetClassDevsA(&GUID_DEVCLASS_PORTS, NULL, NULL,
+				   DIGCF_PRESENT);
+	if (all == INVALID_HANDLE_VALUE)
+		return 0;
+	for (i = 0; n < max && SetupDiEnumDeviceInfo(all, i, &dev); i++) {
+		memset(id, 0, sizeof(id));
+		if (SetupDiGetDeviceRegistryPropertyA(all, &dev,
+						      SPDRP_HARDWAREID, NULL,
+						      (BYTE *)id,
+						      sizeof(id) - 2, NULL) &&
+		    strstr(id, BOARD_ID) && port_name(all, &dev, list[n]))
+			n++;
+	}
+	SetupDiDestroyDeviceInfoList(all);
+	return n;
+}
+
+#else
+
+#include <fcntl.h>
+#include <glob.h>
+#include <poll.h>
+#include <termios.h>
+#include <unistd.h>
+
+int serial_open(const char *path)
+{
+	const int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
+	struct termios t;
+
+	if (fd < 0)
+		return -1;
+	if (tcgetattr(fd, &t)) {
+		close(fd);
+		return -1;
+	}
+	cfmakeraw(&t);
+	t.c_cflag |= CLOCAL | CREAD;
+	/* Closing the port must not reset the board. */
+	t.c_cflag &= ~HUPCL;
+	tcsetattr(fd, TCSANOW, &t);
+	tcflush(fd, TCIOFLUSH);
+	return fd;
+}
+
+void serial_close(int fd)
+{
+	close(fd);
+}
+
+bool serial_write(int fd, const void *data, size_t n)
+{
+	return fd >= 0 && write(fd, data, n) == (ssize_t)n;
+}
+
+int serial_read(int fd, void *data, size_t size, int ms)
+{
+	struct pollfd p = { .fd = fd, .events = POLLIN };
+	ssize_t n;
+
+	if (poll(&p, 1, ms) <= 0)
+		return 0;
+	n = read(fd, data, size);
+	return n > 0 ? n : -1;
+}
+
+/* @port can be a glob pattern. NULL: all USB serial ports. */
+int serial_list(const char *port, char list[][SERIAL_PATH], int max)
+{
+	glob_t g = { 0 };
+	int n = 0;
+
+	if (port) {
+		glob(port, GLOB_NOCHECK, NULL, &g);
+	} else {
+		glob("/dev/cu.usbmodem*", 0, NULL, &g);
+		glob("/dev/ttyACM*", g.gl_pathc ? GLOB_APPEND : 0, NULL, &g);
+	}
+	for (; n < max && (size_t)n < g.gl_pathc; n++)
+		snprintf(list[n], SERIAL_PATH, "%s", g.gl_pathv[n]);
+	globfree(&g);
+	return n;
+}
+
+#endif /* _WIN32 */

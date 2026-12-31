@@ -12,6 +12,11 @@
 #ifdef __APPLE__
 #include <AudioToolbox/AudioToolbox.h>
 #endif
+#ifdef _WIN32
+#include <pthread.h>
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 #include "audio.h"
 #include "demod.h"
@@ -61,15 +66,12 @@ void audio_follow_clock(void)
 		(double)FS / AUDIO * (1 + clamp(error * .02, -.002, .002));
 }
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(_WIN32)
 
-/* Refill callback, runs in the thread of the audio queue. */
-static void fill_buffer(void *user, AudioQueueRef queue,
-			AudioQueueBufferRef buf)
+/* Take @n samples from the ring, called by the thread of the audio device. */
+static void take_audio(int16_t *out, unsigned int n)
 {
 	static bool playing;
-	const unsigned int n = buf->mAudioDataBytesCapacity / 2;
-	int16_t *out = buf->mAudioData;
 	unsigned int t = tail;
 	unsigned int i;
 	float v;
@@ -93,6 +95,19 @@ static void fill_buffer(void *user, AudioQueueRef queue,
 		out[i] = audio_to_int(v * audio.volume);
 	}
 	tail = t;
+}
+
+#endif
+
+#ifdef __APPLE__
+
+/* Refill callback, runs in the thread of the audio queue. */
+static void fill_buffer(void *user, AudioQueueRef queue,
+			AudioQueueBufferRef buf)
+{
+	const unsigned int n = buf->mAudioDataBytesCapacity / 2;
+
+	take_audio(buf->mAudioData, n);
 	buf->mAudioDataByteSize = n * 2;
 	AudioQueueEnqueueBuffer(queue, buf, 0, NULL);
 }
@@ -125,15 +140,67 @@ bool audio_start(void)
 	return !AudioQueueStart(queue, NULL);
 }
 
+#elif defined(_WIN32)
+
+#define BUFFERS 4
+#define BUFFER_SAMPLES 1024 /* 21 ms */
+
+static HWAVEOUT device;
+static HANDLE played; /* event: a buffer has been played */
+
+static void *audio_thread(void *arg)
+{
+	static int16_t data[BUFFERS][BUFFER_SAMPLES];
+	static WAVEHDR buf[BUFFERS];
+	int i;
+
+	for (i = 0; i < BUFFERS; i++) {
+		buf[i].lpData = (char *)data[i];
+		buf[i].dwBufferLength = sizeof(data[i]);
+		waveOutPrepareHeader(device, &buf[i], sizeof(buf[i]));
+		buf[i].dwFlags |= WHDR_DONE;
+	}
+	for (;;) {
+		for (i = 0; i < BUFFERS; i++) {
+			if (!(buf[i].dwFlags & WHDR_DONE))
+				continue;
+			take_audio(data[i], BUFFER_SAMPLES);
+			waveOutWrite(device, &buf[i], sizeof(buf[i]));
+		}
+		WaitForSingleObject(played, 100);
+	}
+	return arg;
+}
+
+bool audio_start(void)
+{
+	const WAVEFORMATEX format = {
+		.wFormatTag = WAVE_FORMAT_PCM,
+		.nChannels = 1,
+		.nSamplesPerSec = AUDIO,
+		.nAvgBytesPerSec = AUDIO * 2,
+		.nBlockAlign = 2,
+		.wBitsPerSample = 16,
+	};
+	pthread_t thread;
+
+	played = CreateEventA(NULL, FALSE, FALSE, NULL);
+	if (!played ||
+	    waveOutOpen(&device, WAVE_MAPPER, &format, (DWORD_PTR)played, 0,
+			CALLBACK_EVENT))
+		return false;
+	return !pthread_create(&thread, NULL, audio_thread, NULL);
+}
+
 #else
 
-/* Not implemented. Use a pipe: ./run -w - 2437 fm | aplay */
+/* Linux: not implemented. Use a pipe: ./run -w - 2437 fm | aplay */
 bool audio_start(void)
 {
 	return false;
 }
 
-#endif /* __APPLE__ */
+#endif
 
 /**
  * wav_header() - write a WAV header: 48 kHz, mono, 16 bits

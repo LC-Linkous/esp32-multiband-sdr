@@ -15,8 +15,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <termios.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <conio.h>
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+#include <shellapi.h>
+#else
+#include <termios.h>
+#endif
 
 #include "adsb.h"
 #include "audio.h"
@@ -124,7 +132,9 @@ static struct radio radio = {
 
 atomic_bool quit;
 
+#ifndef _WIN32
 static struct termios terminal_before;
+#endif
 static bool have_keys;
 
 /*
@@ -335,6 +345,12 @@ static void open_browser(void)
 	if (system(cmd))
 		fputs("cannot open the browser, open the URL manually\n", stderr);
 #endif
+#ifdef _WIN32
+	char url[40];
+
+	snprintf(url, sizeof(url), "http://localhost:%d", opt.web_port);
+	ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
+#endif
 }
 
 static bool page_start(void)
@@ -353,6 +369,51 @@ static bool page_start(void)
  * Keyboard
  */
 
+#ifdef _WIN32
+
+/* The keyboard is available in a console, not in the MSYS2 terminal. */
+static void keys_start(void)
+{
+	const HANDLE out = GetStdHandle(STD_ERROR_HANDLE);
+	DWORD mode;
+
+	have_keys = _isatty(0) && GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE),
+						 &mode);
+	/* Escape sequences, for the status line. */
+	if (GetConsoleMode(out, &mode))
+		SetConsoleMode(out, mode | 4 /* virtual terminal */);
+}
+
+/* Read a key, arrows as in a terminal. Return: number of bytes. */
+static int get_key(char *k)
+{
+	static const char codes[] = "HPMK";
+	const char *arrow;
+	int c;
+
+	if (!_kbhit())
+		return 0;
+	c = _getch();
+	if (c && c != 0xe0) {
+		k[0] = c;
+		return 1;
+	}
+	c = _getch();
+	arrow = c ? strchr(codes, c) : NULL;
+	if (!arrow)
+		return 0;
+	k[0] = '\033';
+	k[1] = '[';
+	k[2] = "ABCD"[arrow - codes];
+	return 3;
+}
+
+static void keys_stop(void)
+{
+}
+
+#else
+
 /* Set the terminal to unbuffered, non-blocking input without echo. */
 static void keys_start(void)
 {
@@ -366,6 +427,18 @@ static void keys_start(void)
 	t.c_cc[VTIME] = 0;
 	have_keys = !tcsetattr(0, TCSANOW, &t);
 }
+
+static int get_key(char *k)
+{
+	return read(0, k, 8);
+}
+
+static void keys_stop(void)
+{
+	tcsetattr(0, TCSANOW, &terminal_before);
+}
+
+#endif /* _WIN32 */
 
 /* @arrow: final byte of the escape sequence, A to D: up, down, right, left. */
 static void arrow_key(char arrow)
@@ -432,11 +505,11 @@ static void letter_key(char key)
 static void read_keys(void)
 {
 	char k[8];
-	ssize_t n;
+	int n;
 
 	if (!have_keys)
 		return;
-	n = read(0, k, sizeof(k));
+	n = get_key(k);
 	if (n <= 0)
 		return;
 	if (n >= 3 && k[0] == '\033')
@@ -637,6 +710,10 @@ static bool wav_start(void)
 {
 	const bool pipe = !strcmp(opt.wav, "-");
 
+#ifdef _WIN32
+	if (pipe)
+		_setmode(_fileno(stdout), _O_BINARY);
+#endif
 	radio.wav = pipe ? stdout : fopen(opt.wav, "wb");
 	if (!radio.wav) {
 		perror(opt.wav);
@@ -669,8 +746,12 @@ static bool sound_start(void)
 		fputs("audio output not available, use -w\n", stderr);
 		return false;
 	}
+#ifdef _WIN32
+	fputs("audio output not available, continuing without\n", stderr);
+#else
 	fputs("audio output not available, continuing without. To listen: ./run -w - web | aplay\n",
 	      stderr);
+#endif
 	return true;
 }
 
@@ -733,7 +814,7 @@ static void on_signal(int number)
 static void clean_up(void)
 {
 	if (have_keys)
-		tcsetattr(0, TCSANOW, &terminal_before);
+		keys_stop();
 	board_stop();
 }
 

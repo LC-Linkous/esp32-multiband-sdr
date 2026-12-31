@@ -5,11 +5,21 @@
 #
 #	./run 2437 fm
 #	./run web
+#
+# On Windows, run it in the UCRT64 terminal of MSYS2.
 
 set -e
 
 here=$(cd "$(dirname "$0")" && pwd)
 app=$here/sdr
+cc=cc
+case $(uname) in
+MINGW* | MSYS* | CYGWIN*)
+	windows=1
+	app=$app.exe
+	cc=gcc
+	;;
+esac
 
 # True if mbelib is installed, but the program was built without it.
 voice_missing() {
@@ -25,6 +35,10 @@ outdated() {
 build() {
 	if [ "$(uname)" = Darwin ]; then
 		set -- -framework AudioToolbox
+	elif [ "$windows" ]; then
+		# Static: the program then runs outside of MSYS2 as well.
+		set -- -D__USE_MINGW_ANSI_STDIO=1 -static -pthread \
+			-lws2_32 -lwinmm -lsetupapi
 	else
 		set -- -lm -pthread
 	fi
@@ -33,7 +47,7 @@ build() {
 		set -- -DHAVE_MBELIB -I"$here/mbelib/include" \
 			"$here/mbelib/lib/libmbe-neo.a" "$@"
 	fi
-	cc -O2 -Wall -o "$app" "$here"/*.c "$@"
+	$cc -O2 -Wall -o "$app" "$here"/*.c "$@"
 }
 
 if outdated; then

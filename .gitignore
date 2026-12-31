@@ -1,5 +1,6 @@
 # Built by src/run and src/flash
 /src/sdr
+/src/sdr.exe
 /src/firmware/build/
 /src/firmware/sdkconfig
 /src/firmware/sdkconfig.old

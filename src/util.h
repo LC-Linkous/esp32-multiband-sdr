@@ -13,7 +13,11 @@
 
 /* Compile-time check of the arguments against the format string. */
 #ifndef __printf
+#if defined(_WIN32) && !defined(__clang__)
+#define __printf(a, b) __attribute__((__format__(gnu_printf, a, b)))
+#else
 #define __printf(a, b) __attribute__((__format__(printf, a, b)))
+#endif
 #endif
 
 /**

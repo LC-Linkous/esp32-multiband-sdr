@@ -9,18 +9,14 @@
  * Host header must match (DNS rebinding), and POST /set requires the header
  * X-Sdr, which other origins cannot send without CORS permission.
  */
-#include <arpa/inet.h>
 #include <complex.h>
 #include <limits.h>
 #include <math.h>
-#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/socket.h>
-#include <sys/time.h>
 #include <unistd.h>
 
 #ifdef __APPLE__
@@ -29,6 +25,7 @@
 
 #include "adsb.h"
 #include "demod.h"
+#include "net.h"
 #include "netscan.h"
 #include "packets.h"
 #include "web.h"
@@ -196,7 +193,7 @@ static void answer(int fd, const char *status, const char *type,
 {
 	char buf[400];
 	struct text h = { .buf = buf, .size = sizeof(buf) };
-	ssize_t sent;
+	int sent;
 
 	text_add(&h, "HTTP/1.1 %s\r\n", status);
 	text_add(&h, "Content-Type: %s\r\n", type);
@@ -207,11 +204,11 @@ static void answer(int fd, const char *status, const char *type,
 	text_add(&h, "Content-Security-Policy: ");
 	text_add(&h, "default-src 'self' 'unsafe-inline'; img-src data:; ");
 	text_add(&h, "frame-ancestors 'none'\r\n\r\n");
-	if (send(fd, buf, h.len, 0) != (ssize_t)h.len)
+	if (net_send(fd, buf, h.len) != (int)h.len)
 		return;
 
 	while (n) {
-		sent = send(fd, body, n, 0);
+		sent = net_send(fd, body, n);
 		if (sent <= 0)
 			return;
 		body += sent;
@@ -816,13 +813,12 @@ static void *client_thread(void *arg)
 		end[2] = 0;
 		answer_request(fd, request);
 	}
-	close(fd);
+	net_close(fd);
 	return NULL;
 }
 
 static void *listen_thread(void *arg)
 {
-	const struct timeval timeout = { .tv_sec = 2 };
 	const int listener = (int)(intptr_t)arg;
 	pthread_attr_t attr;
 	pthread_t thread;
@@ -836,51 +832,29 @@ static void *listen_thread(void *arg)
 			usleep(10000);
 			continue;
 		}
-		setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
-			   sizeof(timeout));
-		setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout,
-			   sizeof(timeout));
+		net_timeout(fd, 2);
 		if (pthread_create(&thread, &attr, client_thread,
 				   (void *)(intptr_t)fd))
-			close(fd);
+			net_close(fd);
 	}
 	return NULL;
-}
-
-/**
- * listen_on() - open a listening TCP socket
- * @port: port number
- * @everyone: bind to all addresses, not only to the loopback address
- * @backlog: maximum number of pending connections
- *
- * Return: the socket, or -1 with errno set.
- */
-int listen_on(int port, bool everyone, int backlog)
-{
-	const struct sockaddr_in a = {
-		.sin_family = AF_INET,
-		.sin_port = htons(port),
-		.sin_addr.s_addr =
-			htonl(everyone ? INADDR_ANY : INADDR_LOOPBACK),
-	};
-	const int fd = socket(AF_INET, SOCK_STREAM, 0);
-	const int on = 1;
-
-	if (fd < 0)
-		return -1;
-	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
-	if (bind(fd, (const struct sockaddr *)&a, sizeof(a)) ||
-	    listen(fd, backlog)) {
-		close(fd);
-		return -1;
-	}
-	return fd;
 }
 
 /* The files of the web page are in the directory of the executable. */
 static bool find_page_dir(void)
 {
 	char me[PATH_MAX] = "";
+#ifdef _WIN32
+	char *p;
+
+	if (!GetModuleFileNameA(NULL, me, sizeof(me) - 1))
+		return false;
+	for (p = me; *p; p++) {
+		if (*p == '\\')
+			*p = '/';
+	}
+	memcpy(page_dir, me, sizeof(me));
+#else
 #ifdef __APPLE__
 	uint32_t n = sizeof(me);
 
@@ -892,6 +866,7 @@ static bool find_page_dir(void)
 #endif
 	if (!realpath(me, page_dir))
 		return false;
+#endif /* _WIN32 */
 	*strrchr(page_dir, '/') = 0;
 	return true;
 }
@@ -914,17 +889,17 @@ bool web_start(int port, bool everyone)
 		fputs("cannot locate the web page files\n", stderr);
 		return false;
 	}
-	/* A closed connection must not terminate the program. */
-	signal(SIGPIPE, SIG_IGN);
-	fd = listen_on(port, everyone, 32);
-	if (fd < 0) {
-		perror("web page");
+	if (!net_start()) {
+		fputs("web page: no network\n", stderr);
 		return false;
 	}
+	fd = listen_on(port, everyone, 32);
+	if (fd < 0)
+		return false;
 	if (pthread_create(&thread, NULL, listen_thread,
 			   (void *)(intptr_t)fd)) {
 		fputs("web page: cannot create thread\n", stderr);
-		close(fd);
+		net_close(fd);
 		return false;
 	}
 	return true;
