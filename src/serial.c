@@ -258,10 +258,51 @@ int serial_read(int fd, void *data, size_t size, int ms)
 	return n > 0 ? n : -1;
 }
 
-/* @port can be a glob pattern. NULL: all USB serial ports. */
+/* USB Serial/JTAG unit of the ESP32 series, the native USB port. */
+#define BOARD_VENDOR "303a"
+#define BOARD_PRODUCT "1001"
+
+#ifndef SYS_TTY
+#define SYS_TTY "/sys/class/tty" /* Linux */
+#endif
+
+/* Read an ID of the USB device. Return: false if it is not available. */
+static bool usb_id(const char *tty, const char *name, char *id, int size)
+{
+	char path[SERIAL_PATH + 64];
+	FILE *f;
+	bool ok;
+
+	snprintf(path, sizeof(path), SYS_TTY "/%s/device/../%s", tty, name);
+	f = fopen(path, "r");
+	if (!f)
+		return false;
+	ok = fgets(id, size, f);
+	fclose(f);
+	return ok;
+}
+
+/* Return: false if this is known to be a different device. */
+static bool may_be_board(const char *path)
+{
+	const char *tty = strrchr(path, '/') + 1;
+	char vendor[5], product[5];
+
+	if (!usb_id(tty, "idVendor", vendor, sizeof(vendor)) ||
+	    !usb_id(tty, "idProduct", product, sizeof(product)))
+		return true;
+	return !strcmp(vendor, BOARD_VENDOR) &&
+	       !strcmp(product, BOARD_PRODUCT);
+}
+
+/*
+ * @port can be a glob pattern. NULL: all USB serial ports that may be a board.
+ * macOS does not provide the USB ID in the file system.
+ */
 int serial_list(const char *port, char list[][SERIAL_PATH], int max)
 {
 	glob_t g = { 0 };
+	size_t i;
 	int n = 0;
 
 	if (port) {
@@ -270,8 +311,10 @@ int serial_list(const char *port, char list[][SERIAL_PATH], int max)
 		glob("/dev/cu.usbmodem*", 0, NULL, &g);
 		glob("/dev/ttyACM*", g.gl_pathc ? GLOB_APPEND : 0, NULL, &g);
 	}
-	for (; n < max && (size_t)n < g.gl_pathc; n++)
-		snprintf(list[n], SERIAL_PATH, "%s", g.gl_pathv[n]);
+	for (i = 0; n < max && i < g.gl_pathc; i++) {
+		if (port || may_be_board(g.gl_pathv[i]))
+			snprintf(list[n++], SERIAL_PATH, "%s", g.gl_pathv[i]);
+	}
 	globfree(&g);
 	return n;
 }

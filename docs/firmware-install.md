@@ -244,7 +244,7 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 
 `-r FILE` overwrites an existing recording without asking. Use a new name each time.
 
-With several serial devices connected, name the port with `-d` on macOS and Linux. The search sends a command to every `/dev/cu.usbmodem*` or `/dev/ttyACM*` device in turn. On Windows it recognizes the board by its USB ID.
+On Windows and Linux, the program recognizes the board by its USB ID. On macOS, the search sends a command to every `/dev/cu.usbmodem*` device in turn: with several of them connected, name the port with `-d`.
 
 ## Tested
 
