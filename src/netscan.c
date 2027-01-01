@@ -443,7 +443,7 @@ void netscan_levels(int mhz, const uint8_t *level)
 
 	if (mhz >= 2400 && mhz < 2500)
 		high = false;
-	else if (mhz >= 5150 && mhz < 5850)
+	else if (mhz > 5150 - 20 && mhz < 5850)
 		high = true;
 	else
 		return;
@@ -460,6 +460,9 @@ void netscan_levels(int mhz, const uint8_t *level)
 
 	for (m = 0; m < 20; m++) {
 		c = mhz + m - start + first;
+		/* The first section at 5 GHz starts below the first cell. */
+		if (c < first)
+			continue;
 		if (c >= end)
 			break;
 		top = 0;

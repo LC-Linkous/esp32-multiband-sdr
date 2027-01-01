@@ -109,6 +109,22 @@ def test_cut():
               good and "disconnected" not in said, said)
 
 
+def test_occupancy():
+    """The lowest cells at 5 GHz are measured like all others."""
+    p = start(Board(), "-w", "/dev/null", "web")
+    if wait_for(lambda: state()["board"]):
+        request("/set?khz=5190000&job=4", True)
+
+    def loud():
+        return json.loads(request("/nets"))["loud"]
+
+    wait_for(lambda: max(loud()[140:200]) > 0, 15)
+    low = loud()[100:117]
+    # The pattern of the simulated board is at the noise floor in one cell.
+    check("occupancy at the lower end of 5 GHz", low.count(0) < 3, low)
+    end(p)
+
+
 def rtl_connect():
     s = socket.create_connection(("127.0.0.1", port + 1), timeout=5)
     return s, s.recv(12, socket.MSG_WAITALL)
@@ -200,6 +216,7 @@ def test_recording(folder):
 with tempfile.TemporaryDirectory() as tmp:
     test_web()
     test_cut()
+    test_occupancy()
     test_old_firmware()
     test_audio(tmp)
     test_recording(tmp)

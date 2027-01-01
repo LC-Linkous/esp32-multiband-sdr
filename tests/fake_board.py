@@ -6,8 +6,8 @@
     src/run -d PORT web         # with the port it prints
 
 It answers as the firmware does: a constant carrier at 2440 MHz in listen mode,
-a fixed pattern in sweeps, and raw captures of zeros. Zoom, Wi-Fi at 2.4 GHz,
-Bluetooth and ADS-B are accepted, but return nothing. See
+a fixed pattern in sweeps, and raw captures of zeros. Wi-Fi and Bluetooth scans
+find nothing. Zoom and ADS-B are accepted, but return nothing. See
 src/firmware/main/protocol.h for the formats.
 """
 import math
@@ -88,7 +88,7 @@ class Board:
         if line == "V" and self.protocol:
             self._write(struct.pack("<4sHH32s", b"VER1", self.protocol, 0,
                                     b"simulated"))
-        elif line[0] in "TS":
+        elif line[0] in "TSW":
             self.job = line.split()
         elif line[0] in "NI":
             self._write(b"=0\n")
@@ -108,6 +108,8 @@ class Board:
                 time.sleep(0.005)
             elif job[0] == "T":
                 count = self._stream(job, count)
+            elif job[0] == "W":
+                self._turns(job)
             else:
                 self._sweep(job)
                 time.sleep(0.05)
@@ -132,6 +134,17 @@ class Board:
                     self._write(self._frame(iq, count))
             time.sleep(max(0, start + sent / RATE - time.time()))
         return count
+
+    def _turns(self, job):
+        """Wi-Fi channels or Bluetooth, without receiving a packet."""
+        ms = [int(v) for v in job[1:3]]
+        for channel in job[3:] or ["0"]:
+            time.sleep((ms[0] if job[3:] else ms[1]) / 1000)
+            with self.lock:
+                if self.job is not job:
+                    return
+                self._write(struct.pack("<4sHHBbH248x", b"PKT1",
+                                        int(channel.split(",")[0]), 0, 0, 0, 0))
 
     def _sweep(self, job):
         for part in job[3:]:
