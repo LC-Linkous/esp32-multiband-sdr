@@ -49,8 +49,8 @@ covered by patents in some countries.
 ### APRS
 
 Audio FSK with 1200 and 2200 Hz at 1200 baud on an FM carrier, carrying AX.25 frames. Several receivers with different tone weights run in
-parallel, as the tone levels depend on the transmitter. Decodes plain, compressed and Mic-E positions, messages and comments. Objects,
-items and positions with ambiguity (blanks instead of digits) are not placed on the map.
+parallel, as the tone levels depend on the transmitter. Decodes plain, compressed and Mic-E positions, objects, items, messages and
+comments. Positions with ambiguity (blanks instead of digits) are placed at the value with zeros, which can be off by up to the omitted digits.
 
 ### POCSAG
 

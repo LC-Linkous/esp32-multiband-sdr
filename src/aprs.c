@@ -133,20 +133,45 @@ static bool read_address(const uint8_t *a, char *out)
 	return n > 0;
 }
 
+/**
+ * read_angle() - read degrees and minutes
+ * @s: text, for example 5920.50
+ * @n: number of digits before the decimal point, 2 of them are minutes
+ *
+ * The sender can replace the last digits by spaces to give an approximate
+ * position only. These are read as 0.
+ *
+ * Return: degrees, or NAN if the format is different.
+ */
+static double read_angle(const char *s, int n)
+{
+	char digits[10];
+	int i;
+
+	for (i = 0; i < n + 3; i++) {
+		if (i == n ? s[i] != '.' :
+			     s[i] != ' ' && (s[i] < '0' || s[i] > '9'))
+			return NAN;
+		digits[i] = s[i] == ' ' ? '0' : s[i];
+	}
+	digits[i] = 0;
+	return from_minutes(atof(digits));
+}
+
 /* Uncompressed position: 5920.50N/01803.25E */
 static bool read_plain_place(struct packet_entry *p, const char *s)
 {
 	double lat, lon;
-	char ns, ew;
 
-	if (sscanf(s, "%7lf%c%*c%8lf%c", &lat, &ns, &lon, &ew) != 4)
+	if (strlen(s) < 18)
 		return false;
-	if ((ns != 'N' && ns != 'S') || (ew != 'E' && ew != 'W'))
+	lat = read_angle(s, 4);
+	lon = read_angle(s + 9, 5);
+	if (isnan(lat) || isnan(lon) || (s[7] != 'N' && s[7] != 'S') ||
+	    (s[17] != 'E' && s[17] != 'W'))
 		return false;
-	lat = from_minutes(lat);
-	lon = from_minutes(lon);
-	p->lat = ns == 'S' ? -lat : lat;
-	p->lon = ew == 'W' ? -lon : lon;
+	p->lat = s[7] == 'S' ? -lat : lat;
+	p->lon = s[17] == 'W' ? -lon : lon;
 	return true;
 }
 
@@ -181,15 +206,33 @@ static bool read_packed_place(struct packet_entry *p, const char *s)
 	return true;
 }
 
-/* '/' and '@': timestamp before the position, '!' and '=': no timestamp. */
+/*
+ * Position with the data type identifier
+ *	! =	position
+ *	/ @	timestamp of 7 characters, position
+ *	;	object: name of 9 characters, *, timestamp, position
+ *	)	item: name of 3 to 9 characters, !, position
+ * Deleted objects and items have _ after the name. They have no place.
+ */
 static void read_place(struct packet_entry *p, const char *s)
 {
+	size_t n;
+
 	if (*s == '/' || *s == '@') {
 		if (strlen(s) < 8)
 			return;
 		s += 8;
 	} else if (*s == '!' || *s == '=') {
 		s++;
+	} else if (*s == ';') {
+		if (strlen(s) < 18 || s[10] != '*')
+			return;
+		s += 18;
+	} else if (*s == ')') {
+		n = strcspn(s + 1, "!_");
+		if (n < 3 || n > 9 || s[n + 1] != '!')
+			return;
+		s += n + 2;
 	} else {
 		return;
 	}
@@ -586,6 +629,14 @@ int aprs_test(void)
 		{ "@291200z5920.50S/01803.25W>", 1.8, 30, -59.341667,
 		  -18.054167, NULL, NULL },
 		{ "=/5L!!<*e7>7P[ packed", .6, 30, 49.5, -72.75, NULL, NULL },
+		{ "!4903.  N/07201.  W-approximate", 1, 20, 49.05, -72.016667,
+		  NULL, NULL },
+		{ ";LEADER   *092345z4903.50N/07201.75W>", 1, 20, 49.058333,
+		  -72.029167, NULL, NULL },
+		{ ")AID #2!4903.50N/07201.75WA", 1, 20, 49.058333, -72.029167,
+		  NULL, NULL },
+		{ ";LEADER   _092345z4903.50N/07201.75W>", 1, 20, 0, 0, NULL,
+		  NULL },
 		/* Raw data of a weather station, not a position. */
 		{ "!!006B00CD0000025D000A2A3D", 1, 20, 0, 0, NULL, NULL },
 		{ ":N0CALL   :Hello, \"~~~~\"{1", 1, 40, 0, 0, NULL, NULL },

@@ -18,6 +18,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Sound on Linux, through `aplay` from `alsa-utils`. A pipe is no longer required.
 - `tests/`: a test script, and a simulated board to test the program and try the page without hardware.
 - `scripts/`: flash the firmware and start the program with one command on Windows, macOS and Linux.
+- APRS: objects, items and positions with omitted digits appear on the map.
 
 ### Changed
 
