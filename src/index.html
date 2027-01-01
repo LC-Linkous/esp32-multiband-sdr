@@ -6091,27 +6091,42 @@ async function picture() {
 
 /* Poll the state and update the page. Shorter interval during a sweep. */
 async function loop() {
-	try {
-		const n = await get('/state');
+	let n = null;
 
-		if (s && Date.now() < held)
-			for (const k of SETTINGS)
-				n[k] = s[k];
-		if (!s)
-			scanMenu(n.ranges);
-		s = n;
-		show();
-		await picture();
-		listening();
-		chartTick();
-		await packetTick();
-		meter();
+	try {
+		n = await get('/state');
 	} catch {
 		$('status').className = 'bad';
 		$('status').textContent =
 			'No connection to the host program. Start: ./run web';
 	}
+	try {
+		if (n)
+			await update(n);
+	} catch (e) {
+		/* Also if the connection is lost in between, until the next poll. */
+		console.error(e);
+		$('status').className = 'bad';
+		$('status').textContent =
+			`Error in the page: ${e.message}. Details: browser console.`;
+	}
 	setTimeout(loop, s && +s.scan ? 25 : 80);
+}
+
+/* Update the page. @n: the new state */
+async function update(n) {
+	if (s && Date.now() < held)
+		for (const k of SETTINGS)
+			n[k] = s[k];
+	if (!s)
+		scanMenu(n.ranges);
+	s = n;
+	show();
+	await picture();
+	listening();
+	chartTick();
+	await packetTick();
+	meter();
 }
 loop();
 </script>
