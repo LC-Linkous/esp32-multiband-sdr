@@ -11,6 +11,18 @@
 /* Color palette, dark to match the spectrum and waterfall. */
 :root {
 	color-scheme: dark;
+	--toast: #212429e6;
+	--wrong: #3a2321;
+	--dial: #cfeaff;
+	--zero: #39424b;
+	--at: #24425c;
+	--sel: #1d4a6e;
+	--sel-text: #fff;
+	--row-net: #1b2a3d;
+	--row-control: #26262e;
+	--row-data: #17302a;
+	--row-bad: #3d1c1c;
+	--shade: #0b0d1080;
 	--bg: #16181b;
 	--box: #212429;
 	--head: #2a2e34;
@@ -28,6 +40,37 @@
 	--bad: #ff8f80;
 	--mono: ui-monospace, Menlo, monospace;
 	--round: 3px;
+}
+
+.light {
+	color-scheme: light;
+	--toast: #ffffffee;
+	--wrong: #fbe6e3;
+	--dial: #0b4f87;
+	--zero: #b9c2ca;
+	--at: #cfe5f7;
+	--sel: #cfe5f7;
+	--sel-text: #0b3f6b;
+	--row-net: #e3eefa;
+	--row-control: #eeeef2;
+	--row-data: #e2f3ea;
+	--row-bad: #fbe3e0;
+	--shade: #eef1f4;
+	--bg: #f3f5f7;
+	--box: #fff;
+	--head: #e6eaee;
+	--button: #f7f9fa;
+	--well: #fff;
+	--line: #cfd6dd;
+	--edge: #98a3ad;
+	--text: #1a2027;
+	--dim: #505c68;
+	--on: #0b67ad;
+	--ink: #fff;
+	--good: #176b36;
+	--warn: #855500;
+	--type: #855500;
+	--bad: #a8231b;
 }
 
 * {
@@ -78,6 +121,7 @@ header {
 	margin-right: 4px;
 }
 
+#sideon,
 #tune button {
 	white-space: nowrap;
 }
@@ -142,9 +186,25 @@ header {
 	background: currentColor;
 }
 
+.label {
+	margin: 10px 0 4px;
+	font-weight: 600;
+}
+
+#recon {
+	border-color: var(--bad);
+	color: var(--bad);
+}
+
+#recs a {
+	display: block;
+	overflow-wrap: anywhere;
+	color: var(--on);
+}
+
 #trouble {
 	padding: 5px 12px;
-	background: #3a2321;
+	background: var(--wrong);
 	color: var(--bad);
 	border-bottom: 1px solid var(--line);
 }
@@ -337,7 +397,13 @@ footer {
 	align-items: baseline;
 	cursor: text;
 	user-select: none;
-	color: #cfeaff;
+	color: var(--dial);
+}
+
+#unit {
+	margin-left: -6px;
+	font-size: 15px;
+	color: var(--dim);
 }
 
 #dial span {
@@ -345,11 +411,11 @@ footer {
 }
 
 #dial span.z {
-	color: #39424b;
+	color: var(--zero);
 }
 
 #dial span.d.at {
-	background: #24425c;
+	background: var(--at);
 }
 
 #dial.scan,
@@ -447,10 +513,22 @@ canvas {
 }
 
 #map {
-	height: 58px;
+	height: 84px;
+	touch-action: none;
 	flex: none;
 	cursor: pointer;
 	border-top: 1px solid var(--line);
+}
+
+#maptip {
+	position: absolute;
+	z-index: 2;
+	padding: 2px 9px;
+	border: 1px solid var(--edge);
+	border-radius: var(--round);
+	background: var(--toast);
+	white-space: nowrap;
+	pointer-events: none;
 }
 
 #note {
@@ -462,7 +540,7 @@ canvas {
 	max-width: 92%;
 	padding: 4px 14px;
 	border-radius: 14px;
-	background: #212429e6;
+	background: var(--toast);
 	color: var(--type);
 	text-align: center;
 	pointer-events: none;
@@ -545,24 +623,28 @@ canvas {
 
 /* Row color by frame type, see packetClass() */
 #prows .net {
-	background: #1b2a3d;
+	background: var(--row-net);
 }
 
 #prows .control {
-	background: #26262e;
-	color: #a9b0bd;
+	background: var(--row-control);
+	color: var(--dim);
 }
 
 #prows .data {
-	background: #17302a;
+	background: var(--row-data);
 }
 
 #prows .bad {
-	background: #3d1c1c;
+	background: var(--row-bad);
 }
 
 #prows tr:hover {
 	filter: brightness(1.25);
+}
+
+.light #prows tr:hover {
+	filter: brightness(.94);
 }
 
 #prows tr.on {
@@ -828,6 +910,10 @@ output {
 	gap: 4px;
 }
 
+.two {
+	grid-template-columns: repeat(2, 1fr);
+}
+
 .three {
 	grid-template-columns: repeat(3, 1fr);
 }
@@ -873,9 +959,9 @@ output {
 .togs > .on,
 .togs > :has(:checked),
 .tog:has(:checked) {
-	background: #1d4a6e;
+	background: var(--sel);
 	border-color: var(--on);
-	color: #fff;
+	color: var(--sel-text);
 	font-weight: 400;
 }
 
@@ -970,7 +1056,7 @@ output {
 	margin: 6px 0 0;
 	padding: 6px 10px;
 	border-left: 3px solid var(--line);
-	background: #0b0d1080;
+	background: var(--shade);
 }
 
 #verdict b {
@@ -1171,13 +1257,14 @@ details.off summary b {
 	opacity: .45;
 }
 
-@media (max-width: 1340px) {
+@media (max-width: 1440px) {
 	#bar {
 		flex-wrap: wrap;
 	}
 
+	/* in one line with the button for the controls */
 	#tune {
-		flex-basis: 100%;
+		flex-basis: calc(100% - 130px);
 	}
 }
 
@@ -1254,6 +1341,7 @@ details.off summary b {
 	<span id="bid" class="tag"></span>
 	<span id="port" class="tag"></span>
 	<span id="build" class="tag"></span>
+	<button id="recon" class="tag" title="Recording. Click to show the section Record" hidden></button>
 	<nav>
 		<span class="pop">
 			<button id="about">About</button>
@@ -1265,16 +1353,19 @@ details.off summary b {
 				<span class="dim">License: GPL-3.0</span>
 			</div>
 		</span>
+		<button id="theme">Light theme</button>
 		<a href="https://github.com/LC-Linkous/esp32-multiband-sdr" target="_blank" rel="noopener">Source</a>
 	</nav>
 </div>
 <div id="trouble" role="alert"></div>
 <div id="bar">
+	<button id="sideon" aria-controls="side" title="Controls at the left (T)"></button>
 	<div id="tune">
-		<div id="dial" title="Click and type MHz, then Enter. Or point at a digit: type, scroll, up and down change it, left and right select another"></div>
+		<div id="dial" title="Click and type MHz, then Enter. Also with a unit: 1.09 GHz, 433920 kHz. Or point at a digit: type, scroll, up and down change it, left and right select another"></div>
 		<form id="entry" hidden>
 			<input id="typed" inputmode="decimal" autocomplete="off" aria-label="Frequency in MHz">
 		</form>
+		<span id="unit">MHz</span>
 		<button id="back" title="Previous frequency (B)" disabled>Back</button>
 		<button id="lock" title="Lock the frequency: the mouse does not change it in the spectrum, the waterfall and the band display (K)">Lock</button>
 		<span class="pop">
@@ -1308,7 +1399,6 @@ details.off summary b {
 		</select>
 		<button id="packs" title="Packet list (P)">Packets</button>
 		<button id="fallon" title="Spectrum and waterfall (V)">Waterfall</button>
-		<button id="sideon" title="Tuner panel (T)">Tuner</button>
 	</div>
 	<div id="sound">
 		<button id="mute" title="Mute (M)">Mute</button>
@@ -1380,6 +1470,25 @@ details.off summary b {
 				<button id="open" title="Show the current band in the band plan">Band plan</button>
 			</div>
 			<div id="ranges"></div>
+		</div>
+	</details>
+
+	<details class="dock" id="d-rec">
+		<summary>Record</summary>
+		<div>
+			<div class="togs two">
+				<button id="rec0" title="What you hear, as WAV file, 6 MB per minute">Record sound</button>
+				<button id="rec1" title="The received 100 kHz, as SigMF file, 24 MB per minute">Record raw signal</button>
+			</div>
+			<div id="recinfo" class="dim"></div>
+			<div class="label">Save what is shown now</div>
+			<div class="togs three">
+				<button id="savepic" title="Spectrum and waterfall, PNG">Picture</button>
+				<button id="savespec" title="Levels of the spectrum, CSV">Spectrum</button>
+				<button id="savepack" title="Packet list with the current filter, CSV">Packets</button>
+			</div>
+			<div class="label">Recordings</div>
+			<div id="recs" class="dim"></div>
 		</div>
 	</details>
 
@@ -1612,7 +1721,8 @@ details.off summary b {
 				<div id="pbytes"></div>
 			</div>
 		</section>
-		<canvas id="map" title="Band overview. Click: show in the band plan"></canvas>
+		<div id="maptip" hidden></div>
+		<canvas id="map" aria-label="All bands. Click: tune. Drag: wide view of this part"></canvas>
 	</div>
 	<div id="right">
 		<label for="zoom">Zoom</label>
@@ -1640,6 +1750,9 @@ details.off summary b {
  *   GET  /nets          networks and channel occupancy
  *   GET  /packets?from= packet log
  *   GET  /boards        ports with a board, for the menu in the header
+ *   POST /record?...    sound=1, sound=0, iq=1, iq=0: start, stop a recording
+ *   GET  /recordings    folder and its files
+ *   GET  /recording?NAME  download
  *   POST /link?...      on=0, on=1 or port=PORT: disconnect, connect
  *   POST /set?...       khz, mode, gain, ...; rejected as a whole if one value
  *                       is invalid
@@ -1892,10 +2005,15 @@ $('typed').onkeydown = e => {
 
 $('entry').onsubmit = e => {
 	e.preventDefault();
-	const v = parseFloat($('typed').value.replace(',', '.'));
+	const m = /^\s*([\d.]+)\s*([gmk]?)(?:hz)?\s*$/i
+			  .exec($('typed').value.replace(',', '.')),
+	      unit = {g: 1e6, m: 1e3, k: 1}[m?.[2].toLowerCase() || 'm'];
+
 	leave();
-	if (v)
-		go(v * 1e3);
+	if (m && +m[1])
+		go(m[1] * unit);
+	else if ($('typed').value.trim())
+		say('Not a frequency. Examples: 446.00625, 1.09 GHz, 433920 kHz.');
 };
 
 for (const m of ['AM', 'FM', 'NFM', 'USB', 'LSB', 'CW'])
@@ -1937,6 +2055,102 @@ function antennaAgain() {
 	if (old === '1' && !s.chosen)
 		send({antenna: 1});
 }
+
+/* Light and dark theme. The waterfall is dark in both. */
+
+/* Colors of the drawings. Those of the page are in the style sheet. */
+const DARK = {
+	grid: '#2a3036',
+	faint: '#7b858e',
+	axis: '#14171b',
+	scale: '#b4bdc5',
+	pass: '#ffffff1f',
+	edge: '#ffffff66',
+	fill: '#3fa9f5aa',
+	fade: '#3fa9f522',
+	peak: '#ffd25799',
+	trace: '#d6eeff',
+	line: '#ffffff88',
+	tip: '#000c',
+	tipText: '#fff',
+	track: '#22272c',
+	dim: '#98a1aa',
+	text: '#dfe3e7',
+	well: '#0b0d10',
+	seam: '#ffb84d24',
+	hold: '#5b6670',
+	area: '#3fa9f544',
+	gap: '#101316aa',
+	maybe: '#6fd39a66',
+	good: '#4fd17a',
+	on: '#3fa9f5',
+	sure: '#6fd39a',
+	fresh: '#ffd257',
+	chip: '#00121f',
+	off: '#ffffff0a'
+};
+
+const LIGHT = {
+	grid: '#dde3e8',
+	faint: '#5d6873',
+	axis: '#eef1f4',
+	scale: '#3a444e',
+	pass: '#0b67ad22',
+	edge: '#0b67ad77',
+	fill: '#0b67ad88',
+	fade: '#0b67ad1a',
+	peak: '#a86a0099',
+	trace: '#0b4f87',
+	line: '#00000077',
+	tip: '#ffffffee',
+	tipText: '#1a2027',
+	track: '#d5dce2',
+	dim: '#505c68',
+	text: '#1a2027',
+	well: '#ffffff',
+	seam: '#a86a0033',
+	hold: '#a3adb7',
+	area: '#0b67ad33',
+	gap: '#dfe4e9aa',
+	maybe: '#1b7a3d55',
+	good: '#176b36',
+	on: '#0b67ad',
+	sure: '#1b7a3d',
+	fresh: '#855500',
+	chip: '#ffffff',
+	off: '#0000000d'
+};
+
+let C = DARK;
+
+const isLight = () => C === LIGHT;
+
+function setTheme(light) {
+	C = light ? LIGHT : DARK;
+	document.documentElement.classList.toggle('light', light);
+	$('theme').textContent = light ? 'Dark theme' : 'Light theme';
+}
+
+/* Before anything is drawn. */
+try {
+	setTheme(localStorage.getItem('theme') === 'light');
+} catch {
+	/* Storage can be disabled: dark. */
+}
+
+$('theme').onclick = () => {
+	setTheme(!isLight());
+	try {
+		localStorage.setItem('theme', isLight() ? 'light' : 'dark');
+	} catch {
+		/* Not remembered. */
+	}
+	/* Everything else is drawn again with the next data. */
+	ruler();
+	map();
+	if (wideOn())
+		drawView();
+};
 
 /* Connection to the board, first row of the header */
 
@@ -2058,6 +2272,201 @@ function showLink() {
 		wrong ? 'The line at the top says what is wrong. The search goes on. Press Disconnect to free the port, for example to flash the board.' :
 		'Plug in the board, with a cable that carries data. It is found by itself.';
 }
+
+/* Recordings. The program writes them, also while the page is closed. */
+
+/* Number of finished recordings at the last look, to update the list. */
+let recSeen = null;
+
+const size = n => n < 1e6 ? (n / 1e3).toFixed(0) + ' kB' :
+			    (n / 1e6).toFixed(1) + ' MB';
+
+const time = t => Math.floor(t / 60) + ':' +
+	String(Math.floor(t % 60)).padStart(2, '0');
+
+async function recList() {
+	let r;
+
+	try {
+		r = await get('/recordings');
+	} catch {
+		return;
+	}
+	const busy = s.rec.filter(q => q.on).map(q => q.name),
+	      done = r.files.filter(f => !busy.includes(f.name)),
+	      /* The names contain the time. */
+	      when = f => f.name.replace(/^[a-z]+-/, '');
+
+	done.sort((a, b) => when(b).localeCompare(when(a)));
+	$('recs').replaceChildren(
+		...done.slice(0, 8).map(f => make('a', {
+			href: '/recording?' + f.name,
+			download: f.name,
+			title: 'Download'
+		}, `${f.name}, ${size(f.bytes)}`)),
+		make('div', {}, done.length ? 'All files are in: ' + r.folder :
+					      'None yet'));
+}
+
+[0, 1].forEach(i => {
+	$('rec' + i).onclick = async () => {
+		const on = s?.rec[i].on ? 0 : 1;
+
+		try {
+			await fetch(`/record?${i ? 'iq' : 'sound'}=${on}`,
+				    {method: 'POST', headers: {'X-Sdr': '1'}});
+		} catch {
+			/* loop() reports the lost connection. */
+		}
+	};
+});
+
+$('recon').onclick = () => {
+	if (document.body.classList.contains('noside'))
+		$('sideon').click();
+	$('d-rec').open = true;
+	$('d-rec').scrollIntoView({block: 'nearest'});
+};
+
+function showRec() {
+	const on = s.rec.filter(q => q.on),
+	      /* Sweeps and scans do not deliver samples to record. */
+	      wait = !s.board || +s.scan || +s.job || s.silent,
+	      seen = s.rec.map(q => q.on + q.name).join();
+
+	['sound', 'raw signal'].forEach((t, i) => {
+		const q = s.rec[i];
+
+		$('rec' + i).textContent = (q.on ? 'Stop ' : 'Record ') + t;
+		$('rec' + i).classList.toggle('on', q.on);
+	});
+	$('recon').hidden = !on.length;
+	$('recon').textContent = on.length ? '\u25cf ' + (wait ?
+		'Recording paused' :
+		'Recording ' + time(Math.max(...on.map(q => q.seconds)))) : '';
+	$('recinfo').textContent = [
+		...s.rec.map((q, i) => q.on && (i ? 'Raw signal: ' : 'Sound: ') +
+				 `${time(q.seconds)}, ${size(q.bytes)}`),
+		on.length && wait ? 'Paused: nothing to record in this view.' : '',
+		...s.rec.map(q => q.problem && 'Problem: ' + q.problem)
+	].filter(Boolean).join(' \u00b7 ');
+	if (seen !== recSeen) {
+		recSeen = seen;
+		recList();
+	}
+}
+
+/* Let the browser save data as a file. */
+function download(name, data, type) {
+	const url = URL.createObjectURL(new Blob([data], {type}));
+
+	make('a', {href: url, download: name}).click();
+	setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/* Name for a file of the current view. @what: start, @end: type */
+const fileName = (what, end) => what + '-' +
+	new Date(Date.now() - new Date().getTimezoneOffset() * 6e4)
+		.toISOString().slice(0, 19).replace(/[-:]/g, '')
+		.replace('T', '-') +
+	(end === 'csv' && what === 'packets' ? '' :
+		`-${(dial() / 1e3).toFixed(3)}MHz`) + '.' + end;
+
+/*
+ * Lines of a table as CSV. Received text can begin with a character that makes
+ * a spreadsheet evaluate it: put an apostrophe in front.
+ */
+const csv = lines => lines.map(l => l.map(v => {
+	const t = String(v ?? '');
+
+	return typeof v === 'number' ? t :
+		'"' + (/^[=+\-@\t\r]/.test(t) ? "'" : '') +
+			t.replaceAll('"', '""') + '"';
+}).join(',')).join('\r\n') + '\r\n';
+
+$('savepic').onclick = () => {
+	if (!s)
+		return;
+	const list = ['ruler', 'spec', 'fall'].map($).filter(c => c.width),
+	      r = devicePixelRatio || 1, top = Math.round(24 * r),
+	      out = make('canvas', {
+		      width: Math.max(...list.map(c => c.width)),
+		      height: top + list.reduce((h, c) => h + c.height, 0)
+	      }),
+	      g = out.getContext('2d');
+	let y = top;
+
+	g.fillStyle = C.well;
+	g.fillRect(0, 0, out.width, out.height);
+	g.fillStyle = C.text;
+	g.font = `${13 * r}px system-ui, sans-serif`;
+	g.fillText(`esp32-multiband-sdr  ${(dial() / 1e3).toFixed(3)} MHz  ` +
+			   `${s.mode}  ${new Date().toLocaleString()}`,
+		   8 * r, 16 * r);
+	for (const c of list) {
+		g.drawImage(c, 0, y);
+		y += c.height;
+	}
+	out.toBlob(b => b && download(fileName('picture', 'png'), b,
+				      'image/png'));
+};
+
+$('savespec').onclick = () => {
+	if (!s?.board)
+		return;
+	const lines = [];
+
+	if (wideOn()) {
+		const n = 2000;
+
+		for (let x = 0; x < n; x++) {
+			const v = topAt(pieceNow(), x, n),
+			      f = wide.mid + ((x + .5) / n - .5) * wide.span;
+
+			if (v)
+				lines.push([+f.toFixed(6),
+					    +(v / 2 - FULL_SWEEP).toFixed(1)]);
+		}
+	} else if (+s.scan) {
+		levels.forEach((v, i) => v && lines.push(
+			[+mhzAt(i).toFixed(6), +(v / 2 - FULL_SWEEP).toFixed(1)]));
+	} else if (!+s.job && mean) {
+		const n = mean.length;
+
+		mean.forEach((v, i) => lines.push(
+			[+((s.center - 50 + (i + .5) / n * 100) / 1e3).toFixed(6),
+			 +(v - FULL).toFixed(1)]));
+	}
+	if (!lines.length) {
+		say('There is no spectrum to save in this view.');
+		return;
+	}
+	download(fileName('spectrum', 'csv'),
+		 csv([['MHz', 'dBFS'], ...lines]), 'text/csv');
+};
+
+$('savepack').onclick = () => {
+	const list = pnow();
+
+	if (!list.length) {
+		say('There are no packets to save. Open Packets to receive some.');
+		return;
+	}
+	download(fileName('packets', 'csv'), csv([
+		['No.', 'Time', 'MHz', 'Source', 'Destination', 'Protocol',
+		 'Bytes', 'SNR', 'Repetitions', 'Checksum', 'Text', 'Info',
+		 'Latitude', 'Longitude', 'Data'],
+		...list.map(q => {
+			const p = packetParts(q);
+
+			return [q.no, new Date(q.at * 1e3).toISOString(),
+				q.khz / 1e3, p.from, p.to, q.kind, +p.bytes || '',
+				packetLevel(q), q.times || 1,
+				q.crc > 0 ? 'correct' : 'not verified', q.text,
+				q.info, q.lat ?? '', q.lon ?? '', q.hex ?? ''];
+		})
+	]), 'text/csv');
+};
 
 /* Display of the state */
 
@@ -2215,6 +2624,7 @@ function show() {
 	$('status').title = statusNumbers();
 	showLink();
 	showPlace();
+	showRec();
 }
 
 /* Passband [from, to], kHz relative to the tuned frequency. */
@@ -2349,6 +2759,11 @@ function paint(line, move, lines = 2) {
 	if (!w || !h)
 		return;
 	sizeFall(f, w, h);
+	if (soiled) {
+		soiled = false;
+		q.fillStyle = '#000';
+		q.fillRect(0, 0, w, h);
+	}
 	q.drawImage(f, dx, n);
 	if (dx) {
 		q.fillStyle = '#000';
@@ -2395,13 +2810,13 @@ function grid(g, w, h, lo, hi, full) {
 	     d += 10) {
 		const v = d + full;
 
-		g.fillStyle = '#2a3036';
+		g.fillStyle = C.grid;
 		g.fillRect(0, y(v), w, 1);
-		g.fillStyle = '#7b858e';
+		g.fillStyle = C.faint;
 		if (y(v) > 10)
 			g.fillText(d + ' dBFS', 4, y(v) - 3);
 	}
-	g.fillStyle = '#14171b';
+	g.fillStyle = C.axis;
 	g.fillRect(0, h - 17, w, 17);
 	return y;
 }
@@ -2462,9 +2877,9 @@ function drawScale(g, w, h, f0, f1) {
 	for (let i = Math.ceil(f0 / step); i * step <= f1; i++) {
 		const p = (i * step - f0) / (f1 - f0) * w;
 
-		g.fillStyle = '#2a3036';
+		g.fillStyle = C.grid;
 		g.fillRect(p, 0, 1, h - 17);
-		g.fillStyle = '#b4bdc5';
+		g.fillStyle = C.scale;
 		if (p > 26 && p < w - 26)
 			g.fillText((i * step / 1e3).toFixed(step < 10 ? 4 : 3),
 				   p, h - 4);
@@ -2475,9 +2890,9 @@ function drawScale(g, w, h, f0, f1) {
 function drawFilter(g, h, x) {
 	const [l, r] = passband(), a = x(s.khz + l), b = x(s.khz + r);
 
-	g.fillStyle = '#ffffff1f';
+	g.fillStyle = C.pass;
 	g.fillRect(a, 0, Math.max(2, b - a), h - 17);
-	g.fillStyle = '#ffffff66';
+	g.fillStyle = C.edge;
 	g.fillRect(a, 0, 1, h - 17);
 	g.fillRect(b, 0, 1, h - 17);
 }
@@ -2505,8 +2920,8 @@ function drawTrace(g, w, h, level, color, fill) {
 
 	const t = g.createLinearGradient(0, 0, 0, h);
 
-	t.addColorStop(0, '#3fa9f5aa');
-	t.addColorStop(1, '#3fa9f522');
+	t.addColorStop(0, C.fill);
+	t.addColorStop(1, C.fade);
 	g.fillStyle = t;
 	g.fill();
 }
@@ -2524,11 +2939,11 @@ function drawChannels(g, w, h, x) {
 		if (p < 40 || p > w || p - tw / 2 < last + 2)
 			continue;
 		last = p + tw / 2;
-		g.fillStyle = COLORS[b.cat] + '55';
+		g.fillStyle = colorOf(b) + '55';
 		g.fillRect(p, 18, 1, h - 35);
-		g.fillStyle = COLORS[b.cat];
+		g.fillStyle = colorOf(b);
 		g.fillRect(p - tw / 2, 4, tw, 14);
-		g.fillStyle = '#00121f';
+		g.fillStyle = C.chip;
 		g.fillText(t, p, 15);
 	}
 }
@@ -2586,8 +3001,8 @@ function draw() {
 	drawScale(g, w, h, f0, f1);
 	drawFilter(g, h, x);
 	if ($('peaks').checked)
-		drawTrace(g, w, h, p => y(levelOf(peak_, khz(p))), '#ffd25799');
-	drawTrace(g, w, h, p => y(levelOf(mean, khz(p))), '#d6eeff',
+		drawTrace(g, w, h, p => y(levelOf(peak_, khz(p))), C.peak);
+	drawTrace(g, w, h, p => y(levelOf(mean, khz(p))), C.trace,
 		  $('fill').checked);
 	g.textAlign = 'center';
 	if ($('marks').checked)
@@ -2618,11 +3033,11 @@ function pointer(g, w, h, mhz, level) {
 	      tw = g.measureText(t).width + 12,
 	      p = clamp(hover + 8, 0, w - tw);
 
-	g.fillStyle = '#ffffff88';
+	g.fillStyle = C.line;
 	g.fillRect(hover, 0, 1, h - 17);
-	g.fillStyle = '#000c';
+	g.fillStyle = C.tip;
 	g.fillRect(p, 24, tw, 18);
-	g.fillStyle = '#fff';
+	g.fillStyle = C.tipText;
 	g.textAlign = 'left';
 	g.fillText(t, p + 6, 37);
 }
@@ -2655,7 +3070,7 @@ function meter() {
 		     t = g.createLinearGradient(x(0), 0, x(80), 0);
 
 	snr = v > snr ? v : snr + (v - snr) * .25;
-	g.fillStyle = '#22272c';
+	g.fillStyle = C.track;
 	g.fillRect(x(0), 5, x(80) - x(0), 8);
 	t.addColorStop(0, '#3fa9f5');
 	t.addColorStop(.5, '#4fd17a');
@@ -2663,7 +3078,7 @@ function meter() {
 	t.addColorStop(1, '#ff5a4d');
 	g.fillStyle = t;
 	g.fillRect(x(0), 5, x(snr) - x(0), 8);
-	g.fillStyle = '#98a1aa';
+	g.fillStyle = C.dim;
 	g.textAlign = 'center';
 	for (let d = 0; d <= 80; d += 10) {
 		g.fillRect(x(d), 14, 1, d % 20 ? 2 : 4);
@@ -2672,7 +3087,7 @@ function meter() {
 	}
 	g.textAlign = 'left';
 	g.fillText('SNR', 6, 28);
-	g.fillStyle = '#dfe3e7';
+	g.fillStyle = C.text;
 	g.textAlign = 'right';
 	g.font = '600 12px system-ui';
 	g.fillText(on ? snr.toFixed(0) + ' dB' : '-', w - 6, 20);
@@ -3090,7 +3505,8 @@ function showPackets(on) {
 function switches() {
 	const c = document.body.classList;
 
-	$('sideon').classList.toggle('on', !c.contains('noside'));
+	$('sideon').textContent = c.contains('noside') ? 'Show controls' : 'Hide controls';
+	$('sideon').setAttribute('aria-expanded', !c.contains('noside'));
 	$('fallon').classList.toggle('on', !c.contains('nofall'));
 }
 
@@ -3385,7 +3801,7 @@ function bars(g, x0, y0, w, h, title, list, best) {
 	const bw = w / list.length, top = y0 + 34, bh = h - 34 - 30;
 
 	g.textAlign = 'left';
-	g.fillStyle = '#dfe3e7';
+	g.fillStyle = C.text;
 	g.font = '600 12px system-ui';
 	g.fillText(title, x0, y0 + 12);
 	g.font = '11px system-ui';
@@ -3394,38 +3810,42 @@ function bars(g, x0, y0, w, h, title, list, best) {
 		const x = x0 + i * bw, mid = x + bw / 2, win = q === best,
 		      v = Math.min(1, q.score), t = Math.max(2, v * bh);
 
-		g.fillStyle = '#1b1f24';
+		g.fillStyle = C.track;
 		g.fillRect(x + 1, top, bw - 2, bh);
 		g.fillStyle = v < .1 ? '#4fd17a' :
 			v < .3	     ? '#ffd257' :
 				       '#ff5a4d';
 		g.fillRect(x + 1, top + bh - t, bw - 2, t);
 		if (win) {
-			g.strokeStyle = '#4fd17a';
+			g.strokeStyle = C.good;
 			g.lineWidth = 2;
 			g.strokeRect(x + 1, top, bw - 2, bh);
 		}
-		g.fillStyle = win ? '#4fd17a' : '#dfe3e7';
+		g.fillStyle = win ? C.good : C.text;
 		if (bw > 17 || i % Math.ceil(18 / bw) === 0)
 			g.fillText(q.name, mid, top + bh + 13);
 		if (bw <= 28)
 			return;
-		g.fillStyle = '#98a1aa';
+		g.fillStyle = C.dim;
 		g.fillText(Math.round(q.busy * 100) + '%', mid, top - 4);
 		if (q.same || q.near)
 			g.fillText(crowdText(q, bw > 60), mid, top + bh + 26);
 	});
 }
 
+/* The waterfall shows something else, in the colors of the theme. */
+let soiled = false;
+
 /*
  * Clear spectrum and waterfall.
  * Return: [context, width, height] of each.
  */
 function blank() {
+	soiled = true;
 	return ['spec', 'fall'].map(id => {
 		const [g, w, h] = fit($(id));
 
-		g.fillStyle = '#0b0d10';
+		g.fillStyle = C.well;
 		g.fillRect(0, 0, w, h);
 		return [g, w, h];
 	});
@@ -3492,12 +3912,12 @@ function networks() {
 function drawPulses(g, w, h, a) {
 	const n = a.wave.length;
 
-	g.fillStyle = '#98a1aa';
+	g.fillStyle = C.dim;
 	g.fillText(a.good ?
 			   'Last message, 122 µs: preamble and data' :
 			   'Power at 1090 MHz, 122 µs. No message',
 		   12, 18);
-	g.strokeStyle = a.good ? '#4fd17a' : '#3fa9f5';
+	g.strokeStyle = a.good ? C.good : C.on;
 	g.beginPath();
 	a.wave.forEach((v, i) => {
 		const y = h - 14 - Math.min(1, Math.sqrt(v / 200)) * (h - 44);
@@ -3510,7 +3930,7 @@ function drawPulses(g, w, h, a) {
 
 /* Draw an aircraft at the origin: arrow in track direction and label. */
 function drawPlane(q, p) {
-	q.fillStyle = p.age < 10 ? '#ffd257' : '#7b858e';
+	q.fillStyle = p.age < 10 ? C.fresh : C.faint;
 	q.fillText(`${p.call || p.icao} ${p.alt ?? ''}`, 0, 22);
 	q.rotate((p.track || 0) * Math.PI / 180);
 	q.beginPath();
@@ -3542,8 +3962,8 @@ function drawMap(q, w, h, at) {
 	      ring = [5, 10, 20, 50, 100, 200, 500].find(v => v * 3 > far) ??
 		1000;
 
-	q.strokeStyle = '#2a3036';
-	q.fillStyle = '#7b858e';
+	q.strokeStyle = C.grid;
+	q.fillStyle = C.faint;
 	for (let v = ring; v < far; v += ring) {
 		q.beginPath();
 		q.arc(w / 2, h / 2, v * k, 0, 7);
@@ -3579,7 +3999,7 @@ function aircraft(a) {
 	if (at.length) {
 		drawMap(q, w2, h2, at);
 	} else {
-		q.fillStyle = '#98a1aa';
+		q.fillStyle = C.dim;
 		q.fillText(a.messages ?
 				   'No position data' :
 				   'No aircraft received',
@@ -3587,7 +4007,7 @@ function aircraft(a) {
 	}
 	/* Most recent messages, limited by the height. */
 	q.textAlign = 'left';
-	q.fillStyle = '#7b858e';
+	q.fillStyle = C.faint;
 	a.log.slice(0, Math.max(0, Math.floor(h2 / 15) - 4))
 		.forEach((m, i) => q.fillText(m[2], 10, 18 + i * 15));
 }
@@ -3598,12 +4018,12 @@ function framesNote() {
 	      chip = s.khz < 3e6;
 
 	g.textAlign = 'center';
-	g.fillStyle = '#dfe5ee';
+	g.fillStyle = C.text;
 	g.font = '600 16px system-ui, sans-serif';
 	g.fillText(chip ? `Wi-Fi 2.4 GHz, channel ${wifiChannel(s.khz)}` :
 			  `Wi-Fi 5 GHz, channels ${first}-${first + 8}`,
 		   w / 2, h / 2 - 12);
-	g.fillStyle = '#8b95a5';
+	g.fillStyle = C.dim;
 	g.font = '13px system-ui, sans-serif';
 	g.fillText(chip ? `${s.pieces} frames received` :
 			  `${s.pieces} captures of 0.2 ms, 12 per second`,
@@ -4995,7 +5415,7 @@ function drawParts(g, w, h) {
 	parts.forEach(([a, b], k) => {
 		const x0 = start(k) / n * w, x1 = x0 + (b - a) / BIN / n * w;
 
-		g.fillStyle = '#9aa5ae';
+		g.fillStyle = C.dim;
 		for (let m = Math.ceil(a / step) * step; m <= b; m += step) {
 			const x = x0 + (m - a) / BIN / n * w;
 
@@ -5023,7 +5443,7 @@ function drawEdges(g, w, h, list, x) {
 	/* one device pixel */
 	const px = 1 / (devicePixelRatio || 1);
 
-	g.fillStyle = '#ffb84d24';
+	g.fillStyle = C.seam;
 	list.forEach(([a, b], k) => {
 		for (let f = a; f <= b; f += 20) {
 			const p = Math.round(x(f, k) / px) * px;
@@ -5045,7 +5465,7 @@ function drawWide() {
 	drawParts(g, w, h);
 	drawEdges(g, w, h, parts, (f, k) =>
 		(start(k) + (f - parts[k][0]) / BIN) / n * w);
-	for (const [a, col] of [[hold, '#5b6670'], [levels, '#d6eeff']]) {
+	for (const [a, col] of [[hold, C.hold], [levels, C.trace]]) {
 		g.strokeStyle = col;
 		g.beginPath();
 		for (let p = 0; p < w; p++)
@@ -5056,7 +5476,7 @@ function drawWide() {
 	for (const {mhz, v} of checked) {
 		if (!v || wide || !parts.some(([a, b]) => mhz >= a && mhz <= b))
 			continue;
-		g.fillStyle = VERDICT[tell(v)[0]] ?? '#98a1aa';
+		g.fillStyle = VERDICT[tell(v)[0]] ?? C.dim;
 		g.fillRect(x(mhz) - 3, 4, 7, 7);
 	}
 	pointer(g, w, h, p => mhzAt(p / w * n));
@@ -5208,6 +5628,16 @@ function wideStart(mid) {
 	look(mid, wide?.span ?? +$('wspan').value);
 }
 
+/* Open the wide view for a part of the map, or move it there. MHz. */
+function wideShow(mid, span) {
+	if (wideOn()) {
+		look(mid, span);
+		return;
+	}
+	wide = {mid, span: clamp(span, MIN_SPAN, MAX_SPAN)};
+	wideStart(mid);
+}
+
 /* Copy the levels of a sweep reply to seenAt and high. */
 function keepLevels(q) {
 	let i = 0;
@@ -5325,9 +5755,9 @@ function drawViewScale(g, w, h, f0, span) {
 	for (let k = Math.ceil(f0 / step); k * step <= f0 + span; k++) {
 		const p = (k * step - f0) / span * w;
 
-		g.fillStyle = '#2a3036';
+		g.fillStyle = C.grid;
 		g.fillRect(p, 0, 1, h - 17);
-		g.fillStyle = '#b4bdc5';
+		g.fillStyle = C.scale;
 		if (p > 20 && p < w - 20 && k >= 0)
 			g.fillText(+(k * step).toFixed(2), p, h - 4);
 	}
@@ -5360,7 +5790,7 @@ function drawViewLine(g, w, h, z, y, color, fill) {
 	}
 	g.lineWidth = 1;
 	g.strokeStyle = color;
-	g.fillStyle = '#3fa9f544';
+	g.fillStyle = C.area;
 	for (const r of runs) {
 		const p = new Path2D();
 
@@ -5481,15 +5911,15 @@ function drawView() {
 	if ($('peaks').checked)
 		drawViewLine(g, w, h,
 			     zoom ? {...zoom, d: zoom.top} : COARSE_HIGH, y,
-			     '#ffd25799');
-	drawViewLine(g, w, h, z, y, '#d6eeff', $('fill').checked);
+			     C.peak);
+	drawViewLine(g, w, h, z, y, C.trace, $('fill').checked);
 	/* tuned frequency */
 	if (dialAt > 0 && dialAt < w) {
 		g.fillStyle = '#ff4d4d';
 		g.fillRect(dialAt, 0, 1, h - 17);
 	}
 	if (!own.some(v => v)) {
-		g.fillStyle = '#98a1aa';
+		g.fillStyle = C.dim;
 		g.textAlign = 'center';
 		g.fillText(overlap(f0, f0 + span) ?
 				   'Measuring' :
@@ -5625,14 +6055,6 @@ onWide('wheel', e => {
 	if (!grab_)
 		wheelWide(e);
 });
-/* a click on the map moves the view instead of opening the band plan */
-$('left').addEventListener('click', e => {
-	if (!wideOn() || e.target.id !== 'map')
-		return;
-	e.stopPropagation();
-	look(mapAt(e.offsetX), wide.span);
-}, true);
-
 /* Reception of signals found by a sweep */
 
 /* Tune to mhz, accurate to a bin of 78 kHz. listening() then centers. */
@@ -5764,6 +6186,22 @@ const COLORS = {
 	'Time, navigation, radar': '#d8d06a',
 	'Test signals': '#6b7780'
 };
+
+/* The same, darker, for the light theme. */
+const COLORS_LIGHT = {
+	'Handheld transceivers and hobby': '#a86a00',
+	'Amateur radio': '#1b7a3d',
+	'Police, business, public services': '#b8392c',
+	'Sensors, remotes, data': '#7a3fc4',
+	'Sea and air': '#0a71a8',
+	'Satellites and space': '#3f4fc9',
+	'Phones and internet': '#55626e',
+	'Radio and TV': '#a83a83',
+	'Time, navigation, radar': '#7d7300',
+	'Test signals': '#56616a'
+};
+
+const colorOf = b => (isLight() ? COLORS_LIGHT : COLORS)[b.cat];
 
 const CATS = Object.keys(COLORS);
 BANDS.forEach((b, i) => {
@@ -6117,7 +6555,7 @@ function rulerBands(g, w, x, bands) {
 		if (r < 0)
 			continue;
 		rows[r].push([x0, x1]);
-		g.fillStyle = COLORS[b.cat] + (b === cur ? '88' : '44');
+		g.fillStyle = colorOf(b) + (b === cur ? '88' : '44');
 		g.fillRect(x0, y, Math.max(2, x1 - x0 - 1), 18);
 		if (x1 - x0 <= 30)
 			continue;
@@ -6125,7 +6563,7 @@ function rulerBands(g, w, x, bands) {
 		g.beginPath();
 		g.rect(x0, y, x1 - x0 - 4, 18);
 		g.clip();
-		g.fillStyle = '#e8ecef';
+		g.fillStyle = C.text;
 		g.textAlign = 'left';
 		g.fillText(b.name, x0 + 4, y + 13);
 		g.restore();
@@ -6136,7 +6574,7 @@ function rulerBands(g, w, x, bands) {
 function rulerChannels(g, w, x, b) {
 	let last = -99;
 
-	g.fillStyle = COLORS[b.cat];
+	g.fillStyle = colorOf(b);
 	for (const [f, name] of b.ch) {
 		const p = x(f), tw = g.measureText(name).width;
 
@@ -6154,7 +6592,7 @@ function rulerChannels(g, w, x, b) {
 function rulerGaps(g, w, x) {
 	let end = 0;
 
-	g.fillStyle = '#101316aa';
+	g.fillStyle = C.gap;
 	for (const [a, b] of [...reached(), [1e5, 1e5]]) {
 		const x0 = Math.max(0, x(end)), x1 = Math.min(w, x(a));
 
@@ -6184,7 +6622,7 @@ function ruler() {
 	g.textAlign = 'center';
 	if (band)
 		rulerChannels(g, w, x, band);
-	g.fillStyle = '#9aa5ae';
+	g.fillStyle = C.dim;
 	for (let k = Math.ceil(a / step); k * step <= a + span; k++) {
 		g.fillRect(x(k * step), 96, 1, 6);
 		g.fillText(+(k * step).toFixed(3), x(k * step), 114);
@@ -6280,46 +6718,179 @@ $('ruler').addEventListener('wheel', e => {
 	ruler();
 }, {passive: false});
 
-/* Map: all bands from 30 kHz to 7.4 GHz on a logarithmic scale */
+/*
+ * Map: all bands from 30 kHz to 7.4 GHz. Logarithmic scale, where the part below
+ * 300 MHz is compressed, because the board cannot receive anything there.
+ */
 
-const L0 = Math.log(.03), L1 = Math.log(7400);
+const LOW = .03, KNEE = 300, HIGH = 7400, KNEE_AT = .13;
+/* Rows of the bands, one per category: top of the first and height, pixels. */
+const ROWS_AT = 6, ROW = 5.4;
+
+/* Frequency in MHz at a position from 0 to 1, and the reverse. */
+const mapMhz = p => p < KNEE_AT ?
+	LOW * (KNEE / LOW) ** (p / KNEE_AT) :
+	KNEE * (HIGH / KNEE) ** ((p - KNEE_AT) / (1 - KNEE_AT));
+const mapPlace = f => f < KNEE ?
+	Math.log(f / LOW) / Math.log(KNEE / LOW) * KNEE_AT :
+	KNEE_AT + Math.log(f / KNEE) / Math.log(HIGH / KNEE) * (1 - KNEE_AT);
+
+/* mapOver: pointer position in pixels, {x, y}. mapDrag: start of a drag. */
+let mapOver = null, mapDrag = null;
 
 /* Frequency at a pixel of the map, MHz. */
-const mapAt = x => Math.exp(L0 + x / $('map').clientWidth * (L1 - L0));
+const mapAt = x => mapMhz(clamp(x / $('map').clientWidth, 0, 1));
+
+/* Band drawn at a position, or close to it. The narrowest one, or undefined. */
+function mapBand({x, y}) {
+	const w = $('map').clientWidth, row = Math.floor((y - ROWS_AT) / ROW),
+	      at = f => mapPlace(f) * w,
+	      /* Distance to the drawn rectangle, 2 pixels wide at least. */
+	      away = b => Math.max(0, at(b.from) - x,
+				   x - Math.max(at(b.from) + 2, at(b.to)));
+
+	return BANDS.filter(b => CATS.indexOf(b.cat) === row && away(b) <= 3)
+		.sort((p, q) => away(p) - away(q) ||
+			      p.to - p.from - q.to + q.from)[0];
+}
+
+/* Part selected by dragging, [from, to] in MHz, or null. */
+const mapPart = () => mapDrag && mapOver &&
+		Math.abs(mapOver.x - mapDrag.x) > 5 ?
+	[mapDrag.x, mapOver.x].sort((a, b) => a - b).map(mapAt) :
+	null;
 
 function map() {
 	const [g, w, h] = fit($('map')), width = b => b.to - b.from,
-		     x = f => (Math.log(f) - L0) / (L1 - L0) * w;
+		     x = f => mapPlace(f) * w,
+		     over = mapOver && !mapDrag ? mapBand(mapOver) : null;
 
+	g.fillStyle = C.off;
+	g.fillRect(0, 0, x(KNEE), h);
 	/* draw narrow bands last, on top */
 	for (const b of [...BANDS].sort((p, q) => width(q) - width(p))) {
-		g.fillStyle = COLORS[b.cat] + (part(b) ? 'cc' : '55');
-		g.fillRect(x(b.from), 6 + CATS.indexOf(b.cat) * 3.6,
-			   Math.max(1.5, x(b.to) - x(b.from)), 3.2);
+		g.fillStyle = colorOf(b) +
+			(b === over ? '' : part(b) ? 'cc' : '55');
+		g.fillRect(x(b.from), ROWS_AT + CATS.indexOf(b.cat) * ROW,
+			   Math.max(2, x(b.to) - x(b.from)), ROW - .6);
 	}
 	g.textAlign = 'center';
-	g.fillStyle = '#9aa5ae';
-	for (const [f, t] of [[.1, '100 kHz'], [1, '1 MHz'], [10, '10 MHz'],
-			      [100, '100 MHz'], [1000, '1 GHz']])
-		g.fillText(t, x(f), h - 4);
+	g.fillStyle = C.dim;
+	for (const [f, t] of [[.5, '500 kHz'], [10, '10 MHz'],
+			      ...[300, 500, 700].map(f => [f, f + ' MHz']),
+			      ...[1, 1.5, 2, 3, 4, 5, 6].map(
+				      f => [f * 1e3, f + ' GHz'])])
+		if (w > 900 || f < 1 || [300, 1e3, 2e3, 5e3].includes(f))
+			g.fillText(t, x(f), h - 4);
 	g.lineWidth = 1.5;
 	for (const [p, q, ok] of s ? joined(s.ranges) : []) {
-		g.strokeStyle = ok ? '#6fd39a' : '#6fd39a66';
+		g.strokeStyle = ok ? C.sure : C.maybe;
 		g.strokeRect(x(p), 2, x(q) - x(p), h - 20);
+	}
+	if (wideOn()) {
+		const a = x(Math.max(LOW, wide.mid - wide.span / 2));
+
+		g.fillStyle = C.pass;
+		g.fillRect(a, 0, Math.max(3, x(wide.mid + wide.span / 2) - a),
+			   h - 16);
+	}
+	if (mapPart()) {
+		const [a, b] = mapPart().map(x);
+
+		g.fillStyle = C.edge;
+		g.fillRect(a, 0, b - a, h - 16);
 	}
 	g.fillStyle = '#ff4d4d';
 	g.fillRect(x(dial() / 1e3) - 1, 0, 2, h - 16);
 }
 
-$('map').onclick = e => {
-	const f = mapAt(e.offsetX);
+/* Describe what a click or a drag would do, above the map. */
+function mapTip() {
+	const t = $('maptip');
 
-	$('search').value = f.toFixed(f < 10 ? 2 : 0);
-	if (!reach(f))
-		$('reach').checked = false;
-	$('d-chart').open = true;
-	build();
-	$('d-chart').scrollIntoView({block: 'start'});
+	t.hidden = !mapOver;
+	if (!mapOver)
+		return;
+
+	const f = mapAt(mapOver.x), b = mapBand(mapOver), p = mapPart(),
+	      short = v => v < 10 ? v.toFixed(2) : v.toFixed(0);
+
+	t.textContent = p ?
+		`Wide view: ${short(p[0])} to ${short(p[1])} MHz` :
+		b ? `${b.name}, ${num(b.from)} to ${num(b.to)} MHz. ` +
+				(part(b) ? 'Click to tune' : 'Cannot be received') :
+		`${short(f)} MHz. ` + (reach(f) ?
+			'Click to tune, drag to select a part' :
+			'Cannot be received');
+
+	const w = $('left').clientWidth;
+
+	t.style.top = $('map').offsetTop - 28 + 'px';
+	t.style.left = clamp(mapOver.x - t.offsetWidth / 2, 4,
+			     w - t.offsetWidth - 4) + 'px';
+}
+
+/* Tune to a band: its closest channel, or the middle if it is narrow. */
+function goBand(b, f) {
+	const p = part(b);
+
+	if (!p) {
+		say(`${b.name} cannot be received. ${within()}`);
+		return;
+	}
+	const c = closest(b.ch.filter(q => reach(q[0])), f),
+	      w = $('map').clientWidth,
+	      small = (mapPlace(p[1]) - mapPlace(p[0])) * w < 14;
+
+	pick(b, c ?? [small ? (p[0] + p[1]) / 2 : clamp(f, p[0], p[1])]);
+}
+
+const mapXY = e => ({x: e.offsetX, y: e.offsetY});
+
+$('map').onpointerdown = e => {
+	if (!s || e.button)
+		return;
+	e.target.setPointerCapture(e.pointerId);
+	mapDrag = mapOver = mapXY(e);
+	map();
+};
+
+$('map').onpointermove = e => {
+	mapOver = mapXY(e);
+	map();
+	mapTip();
+};
+
+$('map').onpointerleave = $('map').onpointercancel = () => {
+	mapOver = mapDrag = null;
+	map();
+	mapTip();
+};
+
+$('map').onpointerup = e => {
+	const p = mapPart(), start = mapDrag, f = mapAt(e.offsetX),
+	      b = mapBand(mapXY(e));
+
+	mapDrag = null;
+	if (!start)
+		return;
+	if (p) {
+		if (!s.ranges.some(r => r[0] < p[1] && r[1] > p[0]))
+			say(`Cannot be received. ${within()}`);
+		else
+			wideShow((p[0] + p[1]) / 2, p[1] - p[0]);
+	} else if (wideOn()) {
+		look(f, wide.span);
+	} else if (!stuck()) {
+		if (b)
+			goBand(b, f);
+		else if (reach(f))
+			go(Math.round(f) * 1e3);
+		else
+			say(`${f < 10 ? f.toFixed(2) : f.toFixed(0)} MHz cannot be received. ${within()}`);
+	}
+	map();
+	mapTip();
 };
 
 /* Band plan: searchable list of bands and channels */

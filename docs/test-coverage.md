@@ -75,7 +75,7 @@ Every push to `main` and every pull request runs [these tests](https://github.co
 
 The firmware and the zip file of each run can be downloaded at the bottom of its page for 14 days.
 
-**Release:** build the files with the three scripts named in `scripts/update-local.sh`, enter the new version where this script tells you, commit, and push a tag with the same name, for example `v0.5.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
+**Release:** build the files with the three scripts named in `scripts/update-local.sh`, enter the new version where this script tells you, commit, and push a tag with the same name, for example `v0.6.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
 
 ## The self-tests
 
