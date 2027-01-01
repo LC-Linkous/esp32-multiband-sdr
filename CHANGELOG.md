@@ -52,6 +52,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - **Reflash:** if the capture unit of the chip stopped, the board hung until RESET was pressed. It now recovers. Never observed so far.
 - After a change of the frequency, the start of the next reply could be taken for samples: clicks, and no Wi-Fi frames at 5 GHz. Fixed in
   the host program, also for boards with older firmware.
+- **Reflash:** the firmware completes the frame in progress when a command ends the sample stream, instead of cutting it off.
 
 ## Start of the fork, 2026-12-31
 

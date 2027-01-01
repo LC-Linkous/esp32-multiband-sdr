@@ -127,7 +127,7 @@ static __always_inline bool usb_queue(const void *data, size_t size)
  * @data: data to send
  * @n: number of bytes
  *
- * Context: not during capture.
+ * Context: not during capture. With @n 0, only waits for the queue.
  *
  * Return: false if the host has not read any data for 1 s.
  */
@@ -566,6 +566,14 @@ static void IRAM_ATTR stream(bool pulses)
 	portEXIT_CRITICAL(&mux);
 	if (stalled)
 		printf("the capture unit has stopped\n");
+	/*
+	 * Drop complete frames, but send the rest of the one in progress. The
+	 * host would otherwise take the next reply for it. The queue ends with
+	 * a complete frame.
+	 */
+	tx_in = tx_out + (tx_in - tx_out) %
+				 (pulses ? sizeof(piece) : sizeof(frame));
+	say(NULL, 0);
 	tx_in = 0;
 	tx_out = 0;
 }
