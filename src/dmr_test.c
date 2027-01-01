@@ -392,6 +392,18 @@ static bool test_message(double amount, const char *what)
 		      what);
 }
 
+/* A position that is not a number must not reach the packet log. */
+static bool test_no_number(void)
+{
+	static const char rmc[] = "$GPRMC,1,A,nan,N,nan,E";
+	const struct packet_entry *p;
+
+	put_data(0, DMR_RATE_34, true, (const uint8_t *)rmc, strlen(rmc));
+	transmit(20);
+	p = logged("$GPRMC,1,A,nan", "");
+	return report(p && !p->has_place, "position that is not a number");
+}
+
 /* NMEA sentence in confirmed data at rate 3/4. */
 static bool test_gps(void)
 {
@@ -505,6 +517,7 @@ int dmr_test(void)
 	bad += !test_message(20, "text message");
 	bad += !test_message(70, "text message, weak signal");
 	bad += !test_gps();
+	bad += !test_no_number();
 	bad += !test_nmea_bits();
 	bad += !test_lip();
 	bad += !test_repeater();

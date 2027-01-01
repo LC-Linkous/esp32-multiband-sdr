@@ -69,7 +69,8 @@ static void add_info(struct packet_entry *p, const char *s)
 
 static void set_place(struct packet_entry *p, double lat, double lon)
 {
-	if (fabs(lat) > 90 || fabs(lon) > 180)
+	/* Written so that NaN, which sscanf() accepts, is rejected as well. */
+	if (!(fabs(lat) <= 90 && fabs(lon) <= 180))
 		return;
 	p->has_place = true;
 	p->lat = lat;
