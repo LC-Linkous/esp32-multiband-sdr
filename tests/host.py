@@ -161,8 +161,9 @@ def test_swap(folder):
     link("port=" + names[1].replace("/", "%2F"))
     check("swap: second board", wait_for(lambda: used() == names[1]))
     check("swap: same frequency, first board stopped",
+          wait_for(lambda: "X" in a.commands, 2) and not a.job and
           state()["khz"] == 433450 and b.job and b.job[0] == "T" and
-          not a.job and not state()["antennas"], (a.commands, b.commands))
+          not state()["antennas"], (a.commands, b.commands))
     check("swap: other files are refused", link("port=/dev/null") == 400 and
           link("port=" + names[0] + "%00") == 400 and link("on=2") == 400 and
           used() == names[1])

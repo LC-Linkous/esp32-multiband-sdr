@@ -91,6 +91,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The program waits for a board that restarts when its port is opened, instead of giving up after 0.5 s.
 - Windows: after an update of the repository, `flash-board.bat` and `run-sdr.bat` kept using the old files. They now take the new ones.
 - Tests: the check of the `rtl_tcp` rate failed if the computer paused during the measurement, as on GitHub.
+- macOS: when the program closed the port, the command that stops the board could get lost, and the board kept sending.
 
 ## Start of the fork, 2026-12-31
 

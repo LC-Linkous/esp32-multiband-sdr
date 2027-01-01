@@ -884,7 +884,10 @@ static void clean_up(void)
 {
 	if (have_keys)
 		keys_stop();
+	if (board.fd < 0)
+		return;
 	board_stop();
+	board_close();
 }
 
 static int print_usage(void)

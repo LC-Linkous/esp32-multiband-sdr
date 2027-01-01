@@ -243,6 +243,7 @@ int serial_list(const char *port, struct serial_port *list, int max)
 #include <fcntl.h>
 #include <glob.h>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -277,8 +278,19 @@ int serial_open(const char *path)
 	return fd;
 }
 
+/*
+ * macOS discards what has not been sent yet, for example the command that stops
+ * the board. Wait for it, but not for long: the board can be gone.
+ */
 void serial_close(int fd)
 {
+	int i, waiting;
+
+	for (i = 0; i < 20; i++) {
+		if (ioctl(fd, TIOCOUTQ, &waiting) || waiting <= 0)
+			break;
+		usleep(10000);
+	}
 	close(fd);
 }
 
