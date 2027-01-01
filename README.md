@@ -1,11 +1,20 @@
 # esp32-multiband-sdr
 
 [![Tests](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml/badge.svg)](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![Board: XIAO ESP32-C6](https://img.shields.io/badge/board-XIAO%20ESP32--C6-00979d)](#boards)
+[![Firmware: ESP-IDF 6.1](https://img.shields.io/badge/ESP--IDF-6.1-e7352c)](docs/firmware-install.md#build-it-yourself)
+[![Windows, macOS, Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-555)](#2-start-the-program)
+[![Receive only](https://img.shields.io/badge/radio-receive%20only-2e7d32)](#what-you-can-receive)
+[![Based on yet-another-esp32-sdr](https://img.shields.io/badge/based%20on-yet--another--esp32--sdr-6f42c1)](https://github.com/LC-Linkous/yet-another-esp32-sdr)
 
-Turn an unmodified ESP32-C6 board into a software-defined radio. No soldering and no extra parts: new firmware, a USB cable and a web page.
-It tunes from 363 to 7321 MHz, with gaps. **Receive only.**
+**Listen to the radio signals around you with a tiny ESP32-C6 board.** Flash it once, plug it in, and tune, scan and decode on a web page.
+No soldering, no extra parts. It covers 363 to 7321 MHz, with gaps, and **only receives.**
 
-<img src="media/original/tuner.png" width="100%" alt="The web page: receiver controls on the left, spectrum and waterfall of the 2.4 GHz band on the right">
+<p align="center">
+<img src="media/page.png" width="75%" alt="The web page: connection to the board at the top, receiver controls on the left, spectrum and waterfall with six radio channels on the right"><br>
+<sub>The page with a simulated board and made-up signals.</sub>
+</p>
 
 **[What you can receive](#what-you-can-receive)** · **[What you need](#what-you-need)** · **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[About this fork](#about-this-fork)** · **[Documentation](#documentation)**
 
@@ -192,6 +201,20 @@ On the page, press the preset **Xtal 2240**. You should see a steady line and, w
 
 **To swap boards,** unplug one and plug in the other. The program finds it and goes on at the same frequency. With several boards connected, click
 the name of the board and choose.
+
+### Check the board, and send a report
+
+```powershell
+windows\diagnose.bat        # Windows
+```
+```sh
+scripts/diagnose.sh         # macOS and Linux
+```
+Close the program first, or press **Disconnect** on its page. In 2 to 4 minutes, it checks the connection, the receiver, all ranges and the
+antennas, and writes a file `esp32-diagnostics-….txt`. **Please send it** with the
+[form for board reports](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new?template=hardware_report.yml), also if everything works: there
+are few results from real boards so far. It has levels and counts only, no names, no addresses, and nothing that was received.
+[What is checked](docs/test-coverage.md#checks-of-a-real-board)
 
 ### Known issues
 
