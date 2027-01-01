@@ -5,7 +5,7 @@ The firmware samples the receiver of the ESP32-C6 and streams a bandwidth of 100
 
 **This project is receive only:** the firmware does not transmit.
 
-Installation is described in the [main README](../README.md#getting-started), the theory of operation in the
+Installation is described in the [main README](../README.md#quick-start), the theory of operation in the
 [technical report](https://kbeckmann.github.io/esp32-multiband-sdr/docs/findings.html).
 
 ## Command line
