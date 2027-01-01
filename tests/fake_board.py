@@ -6,8 +6,9 @@
     src/run -d PORT web         # with the port it prints
 
 It answers as the firmware does: a constant carrier at 2440 MHz in listen mode,
-a fixed pattern in sweeps. Zoom, Wi-Fi, Bluetooth and ADS-B are accepted, but
-return nothing. See src/firmware/main/protocol.h for the formats.
+a fixed pattern in sweeps, and raw captures of zeros. Zoom, Wi-Fi at 2.4 GHz,
+Bluetooth and ADS-B are accepted, but return nothing. See
+src/firmware/main/protocol.h for the formats.
 """
 import math
 import os
@@ -30,10 +31,17 @@ def lo_ratio(pll, divider):
 
 
 class Board:
-    """@protocol: version to report, 0: like firmware without the command V."""
+    """A board.
 
-    def __init__(self, protocol=PROTOCOL):
+    @protocol: version to report, 0: like firmware without the command V
+    @cut: bytes of the next frame that are sent when a command ends the stream,
+        like the original firmware
+    """
+
+    def __init__(self, protocol=PROTOCOL, cut=0):
         self.protocol = protocol
+        self.cut = cut
+        self.lock = threading.Lock()  # replies and frames do not mix
         self.commands = []
         self.master, self.slave = pty.openpty()
         tty.setraw(self.master)
@@ -65,11 +73,15 @@ class Board:
                 data = os.read(self.master, 4096)
             except OSError:
                 return
-            self.job = None  # any byte stops the operation in progress
-            *lines, rest = (rest + data).split(b"\n")
-            for line in lines:
-                if line:
-                    self._command(line.decode(errors="replace"))
+            with self.lock:
+                streaming = self.job and self.job[0] == "T"
+                self.job = None  # any byte stops the operation in progress
+                if streaming and self.cut:
+                    self._write(self._frame([0] * 240, 0)[:self.cut])
+                *lines, rest = (rest + data).split(b"\n")
+                for line in lines:
+                    if line:
+                        self._command(line.decode(errors="replace"))
 
     def _command(self, line):
         self.commands.append(line)
@@ -78,6 +90,15 @@ class Board:
                                     b"simulated"))
         elif line[0] in "TS":
             self.job = line.split()
+        elif line[0] in "NI":
+            self._write(b"=0\n")
+        elif line == "R80":
+            self._write(b"RAW1" + bytes(4 * 16384))
+
+    @staticmethod
+    def _frame(iq, count):
+        return struct.pack("<4sIBBBB240h", b"SDR1", count & 0xffffffff, 42, 60,
+                           0, 0, *iq)
 
     def _send(self):
         count = 0
@@ -106,8 +127,9 @@ class Board:
                        int(level * math.sin(angle))]
             count += FRAME
             sent += FRAME
-            self._write(struct.pack("<4sIBBBB240h", b"SDR1",
-                                    count & 0xffffffff, 42, 60, 0, 0, *iq))
+            with self.lock:
+                if self.job is job:
+                    self._write(self._frame(iq, count))
             time.sleep(max(0, start + sent / RATE - time.time()))
         return count
 
@@ -116,8 +138,11 @@ class Board:
             first, last = (int(v) for v in part.split("-"))
             for mhz in range(first, last, 20):
                 level = bytes((mhz // 20 + i) % 200 for i in range(256))
-                self._write(struct.pack("<4sHBB", b"SWP1", mhz, 45, 0) +
-                            level)
+                with self.lock:
+                    if self.job is not job:
+                        return
+                    self._write(struct.pack("<4sHBB", b"SWP1", mhz, 45, 0) +
+                                level)
 
 
 if __name__ == "__main__":

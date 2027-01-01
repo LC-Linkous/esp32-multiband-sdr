@@ -34,6 +34,7 @@
 
 #define VERSION_WAIT .5 /* s */
 #define PORTS_MAX 16
+#define CUT_WAIT 1. /* s after a command, see is_cut() */
 
 struct board board = { .fd = -1, .offset = 25, .dc_off = true };
 struct sweep sweep = { .from = 363, .to = 2934, .looks = 6, .mhz = 363 };
@@ -54,6 +55,8 @@ static int wifi_mhz; /* first 5 GHz channel to search for frames, or 0 */
 static uint8_t in[1 << 17];
 static size_t in_len;
 
+static double commanded; /* time of the last command */
+
 /*
  * Commands
  */
@@ -61,6 +64,7 @@ static size_t in_len;
 /* Return: true if all bytes were written. */
 static bool board_send(const char *s, size_t n)
 {
+	commanded = seconds_now();
 	return serial_write(board.fd, s, n);
 }
 
@@ -573,6 +577,32 @@ static void correct_frame(struct frame *f)
 }
 
 /**
+ * is_cut() - check for an incomplete frame
+ * @p: start of a frame of the sample stream
+ * @n: bytes available, including the following frames
+ * @size: size of the frame
+ *
+ * A command ends the stream. Firmware without protocol.h or with its first
+ * version stops in the middle of a frame then, and the reply follows. Its start
+ * would be taken for samples. Only checked after a command, because samples can
+ * contain any value.
+ *
+ * Return: number of bytes until the next frame, 0: nothing found.
+ */
+static size_t is_cut(const uint8_t *p, size_t n, size_t size)
+{
+	size_t i;
+
+	if (seconds_now() - commanded > CUT_WAIT)
+		return 0;
+	for (i = 4; i < size && i + 4 <= n; i++) {
+		if (frame_size(p + i))
+			return i;
+	}
+	return 0;
+}
+
+/**
  * board_read() - wait for the next frame
  * @ms: timeout, ms
  *
@@ -584,7 +614,7 @@ static void correct_frame(struct frame *f)
 struct frame *board_read(int ms)
 {
 	static struct frame f;
-	size_t skip, size;
+	size_t skip, size, cut;
 	bool samples;
 	int n;
 
@@ -595,6 +625,16 @@ struct frame *board_read(int ms)
 			size = frame_size(in + skip);
 			if (size)
 				break;
+		}
+		/* Only these two are sent without waiting for completion. */
+		if (size && (in[skip] == 'A' || in[skip + 1] == 'D')) {
+			cut = is_cut(in + skip, in_len - skip, size);
+			if (cut) {
+				skip += cut;
+				in_len -= skip;
+				memmove(in, in + skip, in_len);
+				continue;
+			}
 		}
 		if (size && in_len - skip >= size) {
 			samples = in[skip] == 'S' && in[skip + 1] == 'D';

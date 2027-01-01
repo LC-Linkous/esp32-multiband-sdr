@@ -7,6 +7,7 @@
 PORT is used for the web page and PORT + 1 for rtl_tcp.
 """
 import array
+import atexit
 import json
 import os
 import socket
@@ -32,9 +33,11 @@ def check(what, ok, detail=""):
 
 
 def start(board, *args, **how):
-    return subprocess.Popen(
+    process = subprocess.Popen(
         [program, "-d", board.port, "-P", str(port), "-T", str(port + 1),
          *args], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, **how)
+    atexit.register(process.kill)  # if a check raises an exception
+    return process
 
 
 def end(process):
@@ -91,6 +94,19 @@ def test_web():
     board.stop()
     check("board disconnected", wait_for(lambda: not state()["board"]))
     end(p)
+
+
+def test_cut():
+    """An incomplete frame must not swallow the reply that follows it."""
+    for cut in 12, 128, 400:
+        board = Board(cut=cut)
+        p = start(board, "-w", "/dev/null", "web", "2440", "cw")
+        if wait_for(lambda: state()["board"]):
+            request("/set?khz=5190000&job=16", True)
+        good = wait_for(lambda: state()["pieces"] > 10, 6)
+        said = end(p)
+        check(f"5 GHz frames after a frame cut at {cut} bytes",
+              good and "disconnected" not in said, said)
 
 
 def rtl_connect():
@@ -183,6 +199,7 @@ def test_recording(folder):
 
 with tempfile.TemporaryDirectory() as tmp:
     test_web()
+    test_cut()
     test_old_firmware()
     test_audio(tmp)
     test_recording(tmp)
