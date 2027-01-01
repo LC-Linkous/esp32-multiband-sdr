@@ -94,6 +94,7 @@ struct options {
  * @sound: the audio device is in use
  * @wav: output file, or NULL
  * @written: number of samples written to @wav
+ * @failed: writing to @wav has failed
  */
 struct radio {
 	double khz;
@@ -112,6 +113,7 @@ struct radio {
 	bool sound;
 	FILE *wav;
 	uint32_t written;
+	bool failed;
 };
 
 static const double steps_khz[] = { .01, .1, 1, 5, 12.5, 100, 1000, 5000 };
@@ -602,14 +604,33 @@ static void make_sound(const struct frame *f)
 			if (radio.wav == stdout)
 				a = pipe_volume(a);
 			s = audio_to_int(a);
-			fwrite(&s, sizeof(s), 1, radio.wav);
-			radio.written++;
+			if (fwrite(&s, sizeof(s), 1, radio.wav) == 1)
+				radio.written++;
 		} else if (radio.sound) {
 			audio_play(a);
 		}
 	}
 	if (radio.sound)
 		audio_follow_clock();
+}
+
+/*
+ * Check for a full disk or a closed pipe. Return: false if the program should
+ * end. With the web page, it continues without sound.
+ */
+static bool check_wav(void)
+{
+	if (!radio.wav || !ferror(radio.wav))
+		return true;
+	fprintf(stderr, "\naudio stopped, cannot write to %s\n",
+		radio.wav == stdout ? "stdout" : opt.wav);
+	radio.failed = true;
+	if (!opt.web)
+		return false;
+	if (radio.wav != stdout)
+		fclose(radio.wav);
+	radio.wav = NULL;
+	return true;
 }
 
 /* Status line in the terminal, updated in place. */
@@ -666,6 +687,8 @@ static bool take_samples(void)
 	if (!board.silent && !board.settling)
 		record_samples(f->iq, true_center(), radio.khz);
 	make_sound(f);
+	if (!check_wav())
+		return false;
 	if (f->load > radio.load_max)
 		radio.load_max = f->load;
 
@@ -733,7 +756,11 @@ static void wav_finish(void)
 		return;
 	rewind(radio.wav);
 	wav_header(radio.wav, radio.written);
-	fclose(radio.wav);
+	if (ferror(radio.wav) | fclose(radio.wav)) {
+		radio.failed = true;
+		fprintf(stderr, "%s: write error\n", opt.wav);
+		return;
+	}
 	fprintf(stderr, "wrote %s, %.1f s\n", opt.wav,
 		(double)radio.written / AUDIO);
 }
@@ -790,7 +817,7 @@ static int run_radio(void)
 	wav_finish();
 	record_finish();
 	fputc('\n', stderr);
-	return radio.gone;
+	return radio.gone || radio.failed;
 }
 
 static int run_tests(void)
@@ -968,6 +995,10 @@ int main(int argc, char **argv)
 	demod_set_mode(opt.mode);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
+#ifndef _WIN32
+	/* Report a closed pipe or connection instead of ending silently. */
+	signal(SIGPIPE, SIG_IGN);
+#endif
 	atexit(clean_up);
 	if (!opt.web && !board_find(opt.port, corrected_dial(), radio.gain)) {
 		fputs("no board found, check the USB connection and the firmware, see docs/firmware-install.md\n",

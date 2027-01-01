@@ -42,6 +42,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - POCSAG: a damaged codeword could split a message in two, both marked as valid, the second with an invented address.
 - `-R FILE -w -` created a file named `-` instead of writing to the standard output.
 - Volume and mute had no effect with `-w -`. WAV files are still written at full level.
+- Errors when writing audio, such as a full disk or a closed pipe, were ignored or ended the program without restoring the terminal.
 
 ## Start of the fork, 2026-12-31
 

@@ -4,7 +4,6 @@
  *
  * Windows has a separate type for sockets, but its values fit into an int.
  */
-#include <signal.h>
 #include <stdio.h>
 
 #include "net.h"
@@ -84,8 +83,6 @@ bool net_receive_all(int fd, void *data, size_t n)
 
 bool net_start(void)
 {
-	/* A closed connection must not terminate the program. */
-	signal(SIGPIPE, SIG_IGN);
 	return true;
 }
 
