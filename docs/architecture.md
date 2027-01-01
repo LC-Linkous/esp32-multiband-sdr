@@ -129,8 +129,8 @@ USB is the only connection. The commands and formats are listed in the [software
 
 ## Current architecture
 
-State of this fork on 31 December 2026. The signal path, from the antenna to the decoders, is that of the original. The fork changed what
-is around it: the connection between board and host, the operating systems, and the handling of errors.
+State of this fork on 1 January 2027. The signal path, from the antenna to the decoders, is that of the original. The fork changed what
+is around it: the start of the firmware, the connection between board and host, the operating systems, and the handling of errors.
 
 ### What changed
 
@@ -139,6 +139,8 @@ is around it: the connection between board and host, the operating systems, and 
 | USB formats | defined twice, in `main.c` and in `board.c`/`board.h` | defined once, in `protocol.h` |
 | Version of the firmware | unknown to the host | reported by the board, checked when it connects |
 | End of a stream | the frame in progress is cut off | the board completes it, and the host recognizes cut frames of older firmware |
+| Start of the firmware | switches USB off and on, then starts the receiver. An error restarts the board again and again | from yet-another-esp32-sdr: USB stays on. After an error, the board answers and names the step |
+| Reset over USB | switched off | possible, so that the board can be flashed without its buttons |
 | Capture unit stops | the board hangs until RESET | the board recovers. In web mode, the host connects again |
 | Operating systems | macOS, Linux untested | Windows, macOS, Linux, in separate files |
 | Sound | macOS, on Linux only through a pipe | all three |
@@ -158,6 +160,12 @@ The [modes](#modes) and the [listen mode](#listen-mode) are unchanged. New:
 
 - **`protocol.h`** holds the formats of `SDR1`, `SWP1`, `ZOM1` and `VER1`, and the number `PROTOCOL`. Both sides include this file. A wrong
   size stops the build.
+- **Start, from [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr):** `lines.c` configures the USB unit without
+  interrupting the connection, and reads the commands. Then the buffers, the antenna and the receiver are started, in this order.
+- **`health.c`, also from there,** keeps the current step of the start in memory that survives a restart. If the previous start crashed, or
+  took more than 9 s, the board does not try again until it is restarted from outside: by its button, its cable or the host. It answers `V`, `M`, `B` and `XW_HEALTH?` only.
+- **Command `XW_HEALTH?`:** the cause of the last restart, temperature, memory, and whether the receiver works, as one line of JSON. The
+  format is that of yet-another-esp32-sdr.
 - **Command `V`:** the board replies with `VER1`: its `PROTOCOL`, the version of the source, and whether it has an antenna switch.
 - **Clean end of a stream:** a command ends listening. The board drops the complete frames that are still queued, but sends the rest of
   the one in progress. The next reply thus starts where the host expects it.
@@ -182,9 +190,11 @@ The decoders and the signal processing are plain C and the same everywhere. They
 **Connecting to a board:**
 
 1. `serial.c` lists the possible ports.
-2. `board.c` opens one, sends `V` and waits up to 0.5 s. Firmware from before this fork does not answer, which is treated as "older".
-3. It tunes and waits up to 2 s for samples. If there are none, the next port is tried.
-4. If the versions differ, the terminal and the page say which side to update.
+2. `board.c` opens one, sends `V` and waits for the reply, 5 times 0.5 s, because opening the port can restart the board. Firmware from before
+   this fork does not answer, which is treated as "older".
+3. It sends `XW_HEALTH?`, if the firmware knows it. If the receiver did not start, the terminal and the page show the reason.
+4. It tunes and waits up to 2 s for samples. If there are none, the next port is tried.
+5. If the versions differ, the terminal and the page say which side to update.
 
 **Threads:**
 
@@ -217,4 +227,14 @@ The commands themselves are not shared: the host writes them as text in `board.c
 ### Code added by this fork
 
 `protocol.h`, `serial.c`, `net.c`, `scripts/` and `tests/` are new files. Parts of the first three are code of the original that moved
-there. No code from other projects was added.
+there.
+
+**From other projects:**
+
+| Files | Source |
+|---|---|
+| `health.c`, `health.h` | [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr), `firmware/sdr-xw/main/common/xw_health.c`, by LC Linkous. GPL-3.0-or-later |
+| `lines.c`, `lines.h`, sequence in `radio_init()` | the same, `common/burst_serial.c` and `families/c5_c6_c61/receiver.c`. These are modified copies of [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS, commit `3ab3b65`. GPL-3.0-or-later |
+
+Taken from commit `145fe7c` of yet-another-esp32-sdr and changed for this project. **Not taken over:** its receiver, which on the C6 covers
+approx. 1950 to 2850 MHz and sends short captures instead of a continuous stream, and its images that transmit.

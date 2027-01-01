@@ -273,7 +273,7 @@ static void send_state(int fd)
 	struct web *w;
 	int i;
 
-	if (!text_alloc(fd, &t, SPECTRUM * 9 + 1300))
+	if (!text_alloc(fd, &t, SPECTRUM * 9 + 1500))
 		return;
 	w = web_copy();
 	if (!w) {
@@ -289,6 +289,7 @@ static void send_state(int fd)
 		 w->lost);
 	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
 		 json_bool(w->match));
+	text_add(&t, ",\"problem\":\"%s\"", w->board ? "" : w->problem);
 	text_add(&t, ",\"antennas\":%s,\"antenna\":%d,\"chosen\":%s",
 		 json_bool(w->antennas), w->set.antenna,
 		 json_bool(w->antenna_set));

@@ -9,6 +9,9 @@ It tunes from 363 to 7321 MHz, with gaps. **Receive only.**
 
 **[What you can receive](#what-you-can-receive)** · **[What you need](#what-you-need)** · **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[About this fork](#about-this-fork)** · **[Documentation](#documentation)**
 
+> **The firmware is based on [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr)** since January 2027: its start, its USB
+> connection and its report of the board's health. The radio part is that of Konrad Beckmann. See [Architecture](docs/architecture.md#code-added-by-this-fork).
+
 > **Status:** early. The original was used on macOS with one board. The changes in this fork have only been tested with a simulated board
 > so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
@@ -124,7 +127,7 @@ It worked if you see `Hash of data verified`.
 
 </details>
 
-**It does not connect?** Hold BOOT, press RESET, release BOOT, then try again. On the XIAO, these are the tiny buttons **B** and **R**. It always needs this when this firmware is already on it, because the firmware switches off the reset over USB. You can also [build the firmware yourself](docs/firmware-install.md#build-it-yourself).
+**It does not connect?** Hold BOOT, press RESET, release BOOT, then try again. On the XIAO, these are the tiny buttons **B** and **R**. This is only needed if the board does not react, or if it still has the version v0.2.0. You can also [build the firmware yourself](docs/firmware-install.md#build-it-yourself).
 
 ### 2. Start the program
 **XIAO:** unplug it and plug it in again. **Boards with two USB ports:** plug a cable into the one marked **USB**, which is used for receiving.
@@ -173,8 +176,14 @@ On macOS and Linux, the first start compiles the program, which takes a moment. 
 On the page, press the preset **Xtal 2240**. You should see a steady line and, with sound, hear a constant tone. It comes from the crystal on the board, so it needs no antenna. Then try a frequency near you.
 
 - **Next time,** only start the program again: `run-sdr.bat` on Windows, `scripts/start.sh` on macOS and Linux. `Ctrl+C` in the terminal stops the program. Flash again only if the program says `The firmware is older than this program`.
-- **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong).
+- **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong), and the [known issues](#known-issues).
 - **No board yet?** `src/run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
+
+### Known issues
+
+- **The frequency changes when I drag something.** Clicking or dragging in the spectrum or the waterfall tunes the receiver. The sections on
+  the left open and close, but cannot be moved. To go back, click the frequency at the top and type it, or press a preset.
+- **Firmware v0.2.0 did not connect to the XIAO.** Use v0.3.0 or later. To replace v0.2.0, hold **B**, press **R**, release **B**, then flash.
 
 ## How it works
 
@@ -200,6 +209,9 @@ undocumented debug facility. It sends them over USB to a program on your compute
 Forked on 31 December 2026 from [kbeckmann/esp32-multiband-sdr](https://github.com/kbeckmann/esp32-multiband-sdr) by Konrad Beckmann, who
 does not maintain the original. **All credit for the radio work is his.** This fork makes it easier to install and builds on it.
 
+**The base of the firmware comes from <https://github.com/LC-Linkous/yet-another-esp32-sdr>,** by LC Linkous, which works on the XIAO.
+That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS.
+
 | | Original | This fork |
 |---|---|---|
 | Frequency ranges, modes, decoders | | the same |
@@ -209,6 +221,7 @@ does not maintain the original. **All credit for the radio work is his.** This f
 | Sound on Linux | through a pipe | direct |
 | Flash | build it with ESP-IDF | ready-made file, in the terminal or the browser. Or build it, also on Windows |
 | Start | `./run web` on macOS and Linux | one command, or a double-click on Windows |
+| Receiver does not start | the board does not answer | the board connects and says why |
 | Firmware too old or too new | not noticed | reported in the terminal and on the page |
 | Seeed XIAO ESP32-C6 | receives very little | supported, with a choice of the antenna |
 | APRS on the map | positions | also objects, items and approximate positions |
@@ -235,5 +248,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Reports from other boards are especially
 ## License
 
 [GPL-3.0](LICENSE), like the original. Third-party material and acknowledgments are listed in
-[the original README](docs/original-project.md#license); contributors in [CONTRIBUTORS.md](CONTRIBUTORS.md). Regulations on radio reception
+[the original README](docs/original-project.md#license) and under [code added by this fork](docs/architecture.md#code-added-by-this-fork); contributors in [CONTRIBUTORS.md](CONTRIBUTORS.md). Regulations on radio reception
 differ between countries. Users are responsible for compliance.

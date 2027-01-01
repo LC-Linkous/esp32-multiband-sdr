@@ -56,6 +56,7 @@ static uint8_t in[1 << 17];
 static size_t in_len;
 
 static double commanded; /* time of the last command */
+static size_t heard; /* bytes received since the port was opened */
 
 /*
  * Commands
@@ -675,6 +676,7 @@ struct frame *board_read(int ms)
 		if (n <= 0)
 			return NULL;
 		in_len += n;
+		heard += n;
 	}
 }
 
@@ -704,6 +706,7 @@ static void ask_version(void)
 		if (n < 0)
 			break;
 		in_len += n;
+		heard += n;
 		for (i = 0; i + sizeof(struct version) <= in_len; i++) {
 			if (!memcmp(in + i, &magic, sizeof(magic)))
 				take_version(in + i);
@@ -736,14 +739,54 @@ static void tell_version(const char *path)
 		      stderr);
 }
 
+/* Report a problem, once. The search is repeated every second. */
+static void __printf(1, 2) tell_problem(const char *fmt, ...)
+{
+	char now[sizeof(board.problem)];
+	va_list args;
+	char *p;
+
+	va_start(args, fmt);
+	vsnprintf(now, sizeof(now), fmt, args);
+	va_end(args);
+	for (p = now; *p; p++) {
+		if (*p == '"' || *p == '\\')
+			*p = '/';
+	}
+	if (!strcmp(now, board.problem))
+		return;
+	strcpy(board.problem, now);
+	fprintf(stderr, "%s\n", now);
+}
+
+/* Nothing works with this board. The reason depends on what it has sent. */
+static void tell_silence(const char *path)
+{
+	if (board.protocol)
+		tell_problem("The board on %s has firmware %s, but sends no samples. Unplug it and plug it in again",
+			     path, board.build);
+	else if (heard)
+		tell_problem("%s sends something else (%u bytes). Is this firmware on the board? Flash it again",
+			     path, (unsigned int)heard);
+	else
+		tell_problem("The board on %s does not answer. Unplug it and plug it in again. If this stays, flash it again",
+			     path);
+}
+
 /* Check whether the device on this port sends samples. */
-static bool try_port(const char *path, double khz, int gain)
+/* @last: no other port follows, so that one problem is reported, not several. */
+static bool try_port(const char *path, double khz, int gain, bool last)
 {
 	const time_t end = time(NULL) + 2;
 
 	board.fd = serial_open(path);
-	if (board.fd < 0)
+	if (board.fd < 0) {
+		/* serial_open() has printed the reason. */
+		snprintf(board.problem, sizeof(board.problem),
+			 "%.60s cannot be opened, see the terminal", path);
 		return false;
+	}
+	heard = 0;
 	ask_version();
 	board_select_antenna();
 	board_retune();
@@ -752,9 +795,12 @@ static bool try_port(const char *path, double khz, int gain)
 	while (time(NULL) <= end && !quit) {
 		if (board_read(500)) {
 			tell_version(path);
+			board.problem[0] = 0;
 			return true;
 		}
 	}
+	if (last)
+		tell_silence(path);
 	board_close();
 	return false;
 }
@@ -774,8 +820,10 @@ bool board_find(const char *port, double khz, int gain)
 	int i, n;
 
 	n = serial_list(port, list, PORTS_MAX);
+	if (!n)
+		tell_problem("No board found at any USB port. Is it plugged in, with a cable that carries data?");
 	for (i = 0; i < n && !found; i++)
-		found = try_port(list[i], khz, gain);
+		found = try_port(list[i], khz, gain, i == n - 1);
 	return found;
 }
 

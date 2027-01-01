@@ -23,12 +23,13 @@
  *		transfer all 802.11 frames of one channel
  *	V	report the version, see struct version
  *	M	report free memory
+ *	XW_HEALTH?
+ *		report the state of the board, see health.c
  *	X	stop. Any received byte stops the operation in progress, the
  *		line itself is ignored
  *
  * Commands for experiments are listed at debug().
  */
-#include "driver/gpio.h"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
 #include "esp_compiler.h"
@@ -38,6 +39,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "antenna.h"
+#include "health.h"
+#include "lines.h"
 #include "nets.h"
 #include "protocol.h"
 #include "pulses.h"
@@ -45,6 +48,7 @@
 #include "soc/usb_serial_jtag_struct.h"
 #include "tuning.h"
 #include "zoom.h"
+#include <assert.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -70,17 +74,6 @@ union txq {
 static union txq *txq;
 static uint32_t tx_in; /* total bytes queued, tx_out: total bytes sent */
 static uint32_t tx_out;
-
-static void *need(size_t n)
-{
-	void *p = calloc(1, n);
-
-	if (!p) {
-		printf("out of memory\n");
-		abort();
-	}
-	return p;
-}
 
 /* Send at most one packet. Does not block. */
 static void IRAM_ATTR usb_pump(void)
@@ -134,6 +127,7 @@ static __always_inline bool usb_queue(const void *data, size_t size)
  */
 static bool say(const void *data, int n)
 {
+	const bool full = n && n % USB_PACKET == 0;
 	const uint8_t *b = data;
 	bool ok;
 
@@ -153,6 +147,16 @@ static bool say(const void *data, int n)
 	}
 	ok = tx_in == tx_out;
 	tx_out = tx_in;
+	if (!ok)
+		health_failed++;
+	/* After a full packet, the host waits for more. An empty one ends it. */
+	for (int i = 0; full && ok && i < 1000; i++) {
+		if (USB_SERIAL_JTAG.ep1_conf.serial_in_ep_data_free) {
+			USB_SERIAL_JTAG.ep1_conf.val = 1;
+			break;
+		}
+		esp_rom_delay_us(10);
+	}
 	return ok;
 }
 
@@ -223,6 +227,7 @@ static void IRAM_ATTR put(int32_t i, int32_t q)
 		return;
 	fill = 0;
 	frame.count = count;
+	health_sent++;
 	if (!usb_queue(&frame, sizeof(frame)))
 		frame.lost++;
 }
@@ -625,13 +630,6 @@ static int16_t *reversed; /* bit-reversed indices */
 
 static void sweep_init(void)
 {
-	fft_re = need(FFT_SIZE * sizeof(*fft_re));
-	fft_im = need(FFT_SIZE * sizeof(*fft_im));
-	turn_re = need(FFT_SIZE / 2 * sizeof(*turn_re));
-	turn_im = need(FFT_SIZE / 2 * sizeof(*turn_im));
-	window = need(FFT_SIZE * sizeof(*window));
-	reversed = need(FFT_SIZE * sizeof(*reversed));
-
 	for (int i = 0; i < FFT_SIZE / 2; i++) {
 		const double a = 2 * M_PI * i / FFT_SIZE;
 
@@ -1206,7 +1204,8 @@ static bool command_version(const char *line)
 	struct version v = {
 		.magic = VERSION_MAGIC,
 		.protocol = PROTOCOL,
-		.features = antenna_found() ? FEATURE_ANTENNA : 0,
+		.features = FEATURE_HEALTH |
+			    (antenna_found() ? FEATURE_ANTENNA : 0),
 	};
 
 	if (strcmp(line, "V"))
@@ -1264,73 +1263,76 @@ static bool command_stream(const char *line)
 	return true;
 }
 
-/*
- * Disconnect from USB and reconnect. A chip reset is too short for a USB hub to
- * detect, and the host would keep using the stale device.
- */
-static void usb_replug(void)
+static bool command_health(const char *line)
 {
-	const gpio_num_t minus = GPIO_NUM_12;
-	const gpio_num_t plus = GPIO_NUM_13;
-	gpio_config_t pins = {
-		.pin_bit_mask = BIT(minus) | BIT(plus),
-		.mode = GPIO_MODE_OUTPUT,
-	};
+	char o[400];
 
-	USB_SERIAL_JTAG.conf0.usb_pad_enable = 0;
-	gpio_config(&pins);
-	gpio_set_level(minus, 0);
-	gpio_set_level(plus, 0);
-	vTaskDelay(pdMS_TO_TICKS(300));
-	pins.mode = GPIO_MODE_DISABLE;
-	gpio_config(&pins);
-	USB_SERIAL_JTAG.conf0.usb_pad_enable = 1;
-	/* Prevent a chip reset when the host opens the port. */
-	USB_SERIAL_JTAG.chip_rst.usb_uart_chip_rst_dis = 1;
+	if (strcmp(line, "XW_HEALTH?"))
+		return false;
+	health_line(o, sizeof(o));
+	say(o, strlen(o));
+	return true;
 }
 
-/* Wait for a line from the host. Excess characters are discarded. */
-static const char *read_line(void)
+/* Allocate the large buffers. Return: false if the memory is not sufficient. */
+static bool buffers_init(void)
 {
-	static char line[1000];
-	size_t n = 0;
+	int16_t *zoom_window = calloc(ZOOM_N, sizeof(*zoom_window));
 
-	for (;;) {
-		char c;
-
-		if (!usb_waiting()) {
-			vTaskDelay(1);
-			continue;
-		}
-		c = USB_SERIAL_JTAG.ep1.rdwr_byte;
-		if (c == '\n')
-			break;
-		if (n < sizeof(line) - 1)
-			line[n++] = c;
-	}
-	line[n] = 0;
-	return line;
-}
-
-void app_main(void)
-{
-	usb_replug();
-	antenna_init();
-	txq = need(sizeof(*txq));
+	zoom_out = calloc(1, sizeof(*zoom_out));
+	zoom_sum = calloc(ZOOM_BINS, sizeof(*zoom_sum));
+	fft_re = calloc(FFT_SIZE, sizeof(*fft_re));
+	fft_im = calloc(FFT_SIZE, sizeof(*fft_im));
+	turn_re = calloc(FFT_SIZE / 2, sizeof(*turn_re));
+	turn_im = calloc(FFT_SIZE / 2, sizeof(*turn_im));
+	window = calloc(FFT_SIZE, sizeof(*window));
+	reversed = calloc(FFT_SIZE, sizeof(*reversed));
+	if (!zoom_window || !zoom_out || !zoom_sum || !fft_re || !fft_im ||
+	    !turn_re || !turn_im || !window || !reversed)
+		return false;
 	filter_init();
 	sweep_init();
-	zoom_init(need(ZOOM_N * sizeof(int16_t)));
-	zoom_out = need(sizeof(*zoom_out));
-	zoom_sum = need(ZOOM_BINS * sizeof(*zoom_sum));
-	radio_init();
+	zoom_init(zoom_window);
+	return true;
+}
+
+/*
+ * Start the receiver. The caller answers the host also if this fails, so that
+ * the reason can be read, see health.c.
+ */
+static esp_err_t receiver_init(void)
+{
+	if (!buffers_init())
+		return ESP_ERR_NO_MEM;
+	antenna_init();
+	return radio_init();
+}
+
+/* The sequence follows yet-another-esp32-sdr, see lines.c. */
+void app_main(void)
+{
+	const bool may_start = health_start();
+	esp_err_t err;
+
+	ESP_ERROR_CHECK(lines_init());
+	txq = calloc(1, sizeof(*txq));
+	assert(txq); /* without it, there are no replies either */
+	if (may_start) {
+		err = receiver_init();
+		if (err)
+			health_error(err);
+	}
+	health_done();
 
 	for (;;) {
-		const char *line = read_line();
+		const char *line = lines_read();
 
+		if (command_version(line) || command_health(line) ||
+		    command_memory(line) || command_antenna(line) ||
+		    !health_ready())
+			continue;
 		if (debug(line) || command_sweep(line) || command_zoom(line) ||
-		    command_networks(line) || command_frames(line) ||
-		    command_version(line) || command_antenna(line) ||
-		    command_memory(line))
+		    command_networks(line) || command_frames(line))
 			continue;
 		command_stream(line);
 	}

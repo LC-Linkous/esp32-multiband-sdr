@@ -1744,7 +1744,7 @@ function statusText() {
 	const load = `CPU ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}`;
 
 	if (!s.board)
-		return 'No receiver. Connect the native USB port of the board.';
+		return 'No receiver. ' + (s.problem || 'Looking for the board...');
 	if (!s.match)
 		return 'The firmware does not match this program. Flash it again, see docs/firmware-install.md';
 	if (+s.job === 1)

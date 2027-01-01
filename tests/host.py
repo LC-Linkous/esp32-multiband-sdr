@@ -109,6 +109,23 @@ def test_cut():
               good and "disconnected" not in said, said)
 
 
+def test_problem():
+    """The program must say why it does not work with a board."""
+    for fault, word in (("silent", "does not answer"),
+                        ("text", "sends something else"),
+                        ("stuck", "sends no samples")):
+        p = start(Board(fault=fault), "-w", "/dev/null", "web")
+        good = wait_for(lambda: word in state()["problem"])
+        seen = state()["problem"] if good else ""
+        time.sleep(4)  # the search is repeated, the message is not
+        said = end(p)
+        check(f"board with a problem: {word}",
+              good and said.count(seen) == 1, said)
+    p = start(Board(), "-w", "/dev/null", "web")
+    check("no problem with a good board", wait_for(
+        lambda: state()["board"] and not state()["problem"]), end(p))
+
+
 def test_antenna():
     board = Board(xiao=True)
     p = start(board, "-w", "/dev/null", "web", "2440", "cw")
@@ -316,6 +333,7 @@ def test_recording(folder):
 with tempfile.TemporaryDirectory() as tmp:
     test_web()
     test_cut()
+    test_problem()
     test_antenna()
     test_occupancy()
     test_slow_clients()

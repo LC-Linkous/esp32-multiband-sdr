@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/cdefs.h>
+#include "esp_err.h"
 #include "soc/soc.h"
 
 /*
@@ -32,7 +33,7 @@
 /* Storage rate: RATE_16M, or RATE_80M for sweeps and experiments. */
 extern uint32_t radio_rate;
 
-void radio_init(void);
+esp_err_t radio_init(void);
 void radio_tune(uint32_t pll_khz, bool divider, int gain);
 void radio_wide(void);
 void radio_hop(uint32_t pll_khz, bool divider);

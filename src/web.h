@@ -80,6 +80,7 @@ enum {
  * @ppm: crystal correction set by an rtl_tcp client, ppm
  * @board: a board is connected
  * @match: its firmware has the protocol version of this program
+ * @problem: why there is no board, see struct board
  * @antennas: the antenna can be selected
  * @antenna_set: it was chosen by the user, see struct board
  * @cpu: CPU load of the board, percent
@@ -105,6 +106,7 @@ struct web {
 	int gain_used;
 	bool board;
 	bool match;
+	char problem[sizeof(((struct board *)0)->problem)];
 	bool antennas;
 	bool antenna_set;
 	int cpu;

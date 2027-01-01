@@ -9,6 +9,11 @@ CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 # Interrupts are disabled during capture, the watchdogs would trigger
 CONFIG_ESP_INT_WDT=n
 CONFIG_ESP_TASK_WDT_EN=n
+# A start that takes longer than 9 s is ended by a restart, see health.c
+CONFIG_BOOTLOADER_WDT_DISABLE_IN_USER_CODE=y
+CONFIG_BOOTLOADER_WDT_TIME_MS=9000
+# As in yet-another-esp32-sdr: commands are polled once per tick
+CONFIG_FREERTOS_HZ=1000
 # 256 kB of SRAM are reserved for samples: minimize the RAM usage of Wi-Fi
 CONFIG_ESP_WIFI_IRAM_OPT=n
 CONFIG_ESP_WIFI_EXTRA_IRAM_OPT=n

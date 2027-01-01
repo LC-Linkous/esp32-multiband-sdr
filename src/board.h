@@ -33,6 +33,7 @@
  * @antenna: ANTENNA_..., selected antenna
  * @antenna_set: @antenna was chosen by the user
  * @antenna_force: use the switch even if the board does not report one
+ * @problem: why no board was found, without quotes and backslashes, or empty
  * @other: board_read() has processed data other than samples
  */
 struct board {
@@ -51,6 +52,7 @@ struct board {
 	int antenna;
 	bool antenna_set;
 	bool antenna_force;
+	char problem[200];
 	bool other;
 };
 

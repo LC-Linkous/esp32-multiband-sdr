@@ -328,11 +328,12 @@ operation in progress. All binary data is little endian.
 | `B <n>` | antenna of the XIAO ESP32-C6: 0 onboard, 1 connector, 2 off | |
 | `V` | version of the firmware, and whether the board has an antenna switch | `VER1` |
 | `M` | free memory | text |
+| `XW_HEALTH?` | cause of the last restart, temperature, memory, state of the receiver | one line: `XW_HEALTH ` and JSON |
 | `X` | stop | |
 
 | Reply | Bytes | Content | Definition |
 |---|---:|---|---|
-| `VER1` | 40 | u16 protocol version, u16 unused, 32 characters of source version | `struct version`, `protocol.h` |
+| `VER1` | 40 | u16 protocol version, u16 features, 32 characters of source version | `struct version`, `protocol.h` |
 | `SDR1` | 492 | u32 sample count, u8 CPU load in %, u8 gain, u8 gaps, u8 lost frames, 120 × (i16 I, i16 Q) | `struct frame`, `protocol.h` |
 | `SWP1` | 264 | u16 MHz, u8 gain, u8 unused, 256 × u8 level in 0.5 dB | `struct sweep_frame`, `protocol.h` |
 | `ZOM1` | 652 | u32 PLL, u8 fine, u8 gain, u16 unused, 640 × u8 level in 0.5 dB; bins of 4.883 kHz, fine: 0.977 kHz | `struct zoom_frame`, `protocol.h` |
@@ -343,6 +344,8 @@ Each reply begins with its name, 4 characters, included in the size.
 
 The host program sends `V` when it opens the port and compares the protocol version with `PROTOCOL` in `protocol.h`. If they differ, it
 prints a message, shows it on the page, and continues. Firmware from before this command does not reply and is reported as older.
+Then it sends `XW_HEALTH?`. The command and its format are from
+[yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr), with `receiver` in addition: `ok`, or why it did not start.
 **Increment `PROTOCOL` with every change after which old and new versions do not work together.**
 
 Commands for experiments:

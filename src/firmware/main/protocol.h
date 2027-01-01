@@ -40,6 +40,7 @@ enum { ANTENNA_ONBOARD, ANTENNA_CONNECTOR, ANTENNA_OFF, ANTENNAS };
 
 /* Flags in struct version. */
 #define FEATURE_ANTENNA 1 /* the board has an antenna switch */
+#define FEATURE_HEALTH 2 /* the command XW_HEALTH? exists, see health.c */
 
 /**
  * struct version - reply to the command V

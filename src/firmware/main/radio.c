@@ -3,6 +3,7 @@
  * Receiver control: PLL, LO divider, gain, low-pass and capture unit. See
  * radio.h for the sources of the register information.
  */
+#include "health.h"
 #include "radio.h"
 #include "esp_attr.h"
 #include "esp_event.h"
@@ -49,32 +50,53 @@ uint32_t radio_rate = RATE_16M;
 static uint32_t owner;
 static uint8_t normal_filter[2];
 
+/* Return from the calling function if @call fails. */
+#define CHECK(call)                       \
+	do {                              \
+		const esp_err_t e = call; \
+		if (e)                    \
+			return e;         \
+	} while (0)
+
 /**
  * radio_init() - start the Wi-Fi driver to power up and calibrate the receiver
  *
- * Promiscuous mode keeps the receiver powered.
+ * Promiscuous mode keeps the receiver powered. The sequence is that of
+ * https://github.com/LC-Linkous/yet-another-esp32-sdr, firmware/sdr-xw,
+ * main/families/c5_c6_c61/receiver.c, app_main().
+ *
+ * Return: error of the step that was last passed to health_step().
  */
-void radio_init(void)
+esp_err_t radio_init(void)
 {
 	const wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+	esp_err_t err;
 
-	if (nvs_flash_init() != ESP_OK) {
-		nvs_flash_erase();
-		ESP_ERROR_CHECK(nvs_flash_init());
+	health_step(STEP_SETTINGS);
+	err = nvs_flash_init();
+	if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
+	    err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+		CHECK(nvs_flash_erase());
+		err = nvs_flash_init();
 	}
-	ESP_ERROR_CHECK(esp_event_loop_create_default());
-	ESP_ERROR_CHECK(esp_wifi_init(&config));
-	ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-	ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_NULL));
-	ESP_ERROR_CHECK(esp_wifi_start());
-	ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
-	ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
+	CHECK(err);
+	health_step(STEP_WIFI);
+	CHECK(esp_event_loop_create_default());
+	CHECK(esp_wifi_init(&config));
+	CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+	CHECK(esp_wifi_set_mode(WIFI_MODE_NULL));
+	CHECK(esp_wifi_start());
+	CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+	CHECK(esp_wifi_set_promiscuous(true));
+	CHECK(esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE));
 
+	health_step(STEP_RADIO);
 	owner = REG_READ(OWNER);
 	for (int i = 0; i < 2; i++)
 		normal_filter[i] = rom_chip_i2c_readReg(FILTER_BLOCK,
 							ANALOG_HOST,
 							FILTER_REG + i);
+	return ESP_OK;
 }
 
 int radio_max_gain(void)

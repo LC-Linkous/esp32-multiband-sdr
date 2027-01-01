@@ -38,13 +38,16 @@ class Board:
     @cut: bytes of the next frame that are sent when a command ends the stream,
         like the original firmware
     @xiao: the board has an antenna switch
+    @fault: "silent", "text": other firmware, "stuck": answers, but no samples
     """
 
-    def __init__(self, protocol=PROTOCOL, cut=0, xiao=False):
+    def __init__(self, protocol=PROTOCOL, cut=0, xiao=False,
+                 fault=None):
         self.protocol = protocol
         self.cut = cut
         self.waiting = False  # a command has arrived
         self.xiao = xiao
+        self.fault = fault
         self.antenna = 0
         self.samples = 0  # sent in listen mode
         self.lock = threading.Lock()  # replies and frames do not mix
@@ -111,6 +114,13 @@ class Board:
 
     def _command(self, line):
         self.commands.append(line)
+        if self.fault == "silent":
+            return
+        if self.fault == "text":
+            self._write(b"what?\r\n")
+            return
+        if self.fault == "stuck" and line[0] == "T":
+            return
         if line == "V" and self.protocol:
             self._write(struct.pack("<4sHH32s", b"VER1", self.protocol,
                                     int(self.xiao), b"simulated"))

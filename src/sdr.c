@@ -296,6 +296,7 @@ static void publish(void)
 	web.set = current_settings();
 	web.board = board.fd >= 0;
 	web.match = board.protocol == PROTOCOL;
+	memcpy(web.problem, board.problem, sizeof(web.problem));
 	web.antennas = board_has_antennas();
 	web.antenna_set = board.antenna_set;
 	web.db = demod_level();

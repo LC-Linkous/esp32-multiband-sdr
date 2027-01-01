@@ -29,6 +29,10 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - `src/firmware/bin`: backups of the last ready-made firmware files, in case there is no recent release.
 - `windows/local`: the Windows program and the flash tool, so that a copy of the repository works without a release. `setup.bat` uses them
   if there is no release, or with `--local`, and shows the full paths.
+- The program says why it finds no board, in the terminal and on the page: none connected, no answer, other firmware, or no samples.
+- **Reflash:** if the receiver does not start, the board still connects and names the step that failed. The program shows it in the terminal
+  and on the page, and the cause of the last restart in the terminal.
+- README: known issues.
 
 ### Changed
 
@@ -39,6 +43,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The images of the original project moved from `docs/` to `media/original/`.
 - README: what can be received, a list of parts and boards, a comparison with the original, and shorter steps for Windows. Architecture: separate sections for the
   original and the current code, with a new block diagram.
+- **Reflash: the base of the firmware now comes from [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr):** its start,
+  its USB connection and its health report. The ranges, modes and decoders are the same as before.
+- **Reflash:** the host can restart the board over USB, so that the XIAO can be flashed again without its buttons.
 
 ### Fixed
 
@@ -71,6 +78,10 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - A second `rtl_tcp` client was accepted, but waited without any message until the first one had disconnected. It is now rejected.
 - DMR messages in the format of a manufacturer were read as standard ones, with invented IDs and positions.
 - Remote ID: flight UUIDs and session IDs, which are binary, were shown as garbled text. They now appear in hexadecimal.
+- **Reflash:** the board did not connect to the XIAO ESP32-C6 test board at all. The firmware no longer switches its USB connection off and on
+  at the start. Not confirmed on a board yet.
+- The program waits for a board that restarts when its port is opened, instead of giving up after 0.5 s.
+- Windows: after an update of the repository, `flash-board.bat` and `run-sdr.bat` kept using the old files. They now take the new ones.
 
 ## Start of the fork, 2026-12-31
 

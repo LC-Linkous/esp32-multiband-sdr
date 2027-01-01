@@ -275,6 +275,7 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 | You see | Try |
 |---|---|
 | XIAO: only very strong signals | the terminal must show `antenna: onboard`, or `U.FL connector` with your own antenna. Otherwise the board was not recognized: start with `-a onboard` or `-a ufl`, and please tell us |
+| `The board on COM... does not answer` | unplug the board and plug it in again, without holding a button. After flashing, it waits for this. If it stays, flash it again |
 | `no board found`, or the page says `No receiver` | connect the native **USB** port as well. On Linux: did you log out after `usermod`? Otherwise name the port: `./run -d COM6 web` |
 | `The firmware is older than this program` | flash again. The program continues, but may not work correctly |
 | `The firmware is newer than this program` | `git pull`, then start again |
