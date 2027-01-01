@@ -22,7 +22,7 @@ Follow the [quick start](../README.md#1-flash-the-board): on Windows with `flash
 **With your own `esptool`,** on any system with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
 ```sh
 python -m pip install esptool
-python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.3.0.bin
+python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.4.0.bin
 ```
 On macOS and Linux, write `python3`. Linux may ask for a virtual environment first. `esptool` 4 and older spell the command `write_flash`.
 
@@ -30,12 +30,12 @@ On macOS and Linux, write `python3`. Linux may ask for a virtual environment fir
 
 **Check the download,** if you like. The result must be the line in `SHA256SUMS.txt` of the release:
 ```sh
-sha256sum esp32-multiband-sdr-esp32c6-v0.3.0.bin      # Linux
-shasum -a 256 esp32-multiband-sdr-esp32c6-v0.3.0.bin  # macOS
-Get-FileHash esp32-multiband-sdr-esp32c6-v0.3.0.bin   # PowerShell, prints capital letters
+sha256sum esp32-multiband-sdr-esp32c6-v0.4.0.bin      # Linux
+shasum -a 256 esp32-multiband-sdr-esp32c6-v0.4.0.bin  # macOS
+Get-FileHash esp32-multiband-sdr-esp32c6-v0.4.0.bin   # PowerShell, prints capital letters
 ```
 
-**Where it comes from:** `scripts/build-firmware.sh v0.3.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
+**Where it comes from:** `scripts/build-firmware.sh v0.4.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
 
 Then [start the program](../README.md#2-start-the-program).
 
@@ -232,7 +232,7 @@ It builds the program the first time. Open <http://localhost:8073> in your brows
 ```
 for gqrx: rtl_tcp=127.0.0.1:1234
 http://localhost:8073
-board on COM6, firmware v0.3.0, antenna: onboard, last restart: usb
+board on COM6, firmware v0.4.0, antenna: onboard, last restart: usb
 ```
 
 **2. Does it receive?** On the page, press the preset **Xtal 2240**. You should hear a constant tone and see a steady line in the spectrum. It is a harmonic of the crystal on the board, so it needs no antenna and no transmitter.
@@ -268,7 +268,7 @@ Start the program again. `scripts/start` rebuilds it, `windows\run-sdr.bat` take
 | `eim` or `git` is not recognized, on Windows | close the window and open a new one |
 | flashing went well, but the program finds no board | with the ready-made file: was the address `0x0`? Then press RESET |
 | the board does not answer | hold BOOT, press RESET, release BOOT, then flash again. Check that it is the UART port. On the XIAO, the buttons are **B** and **R**. Needed if it has the version v0.2.0 |
-| the port is busy | something else uses it: a serial monitor, an IDE, or this program |
+| the port is busy | something else uses it: a serial monitor, an IDE, or this program. Press *Disconnect* on its page |
 
 **Starting**
 
