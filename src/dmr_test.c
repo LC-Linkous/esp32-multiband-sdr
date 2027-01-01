@@ -408,6 +408,25 @@ static bool test_message(double amount, const char *what)
 		      what);
 }
 
+/* Content defined by a manufacturer must not be read as standard content. */
+static bool test_manufacturer(void)
+{
+	uint8_t gps[9] = { 8, 16, 1, 2, 3, 4, 5, 6, 7 };
+	uint8_t own[12] = { 0xbe, 16, 0, 0, 1, 2, 3, 4, 5, 6 };
+	uint8_t standard[12] = { 0xb8, 0, 0, 0, 0, 0, 7, 0, 0, 9 };
+	bool ok;
+
+	put_voice(0, call_lc);
+	put_voice(12, gps);
+	put_checked(24, DMR_CSBK, own, 0xa5a5);
+	put_checked(26, DMR_CSBK, standard, 0xa5a5);
+	transmit(20);
+	ok = logged("Voice call start", "") && !logged("", "position") &&
+	     logged("", "control message 62 of manufacturer 16") &&
+	     logged("", "control message 56, 9 to 7");
+	return report(ok, "messages of a manufacturer");
+}
+
 /* A position that is not a number must not reach the packet log. */
 static bool test_no_number(void)
 {
@@ -535,6 +554,7 @@ int dmr_test(void)
 	bad += !test_gps();
 	bad += !test_no_number();
 	bad += !test_first();
+	bad += !test_manufacturer();
 	bad += !test_nmea_bits();
 	bad += !test_lip();
 	bad += !test_repeater();

@@ -448,12 +448,19 @@ static void read_gps(struct slot *s, const uint8_t *lc)
 	s->call.placed = true;
 }
 
+/*
+ * @lc: byte 0: opcode, byte 1: feature set ID. With an ID other than 0, the
+ * manufacturer defines the content. Calls are an exception: some radios set the
+ * ID of their manufacturer in calls that follow the standard.
+ */
 static void take_lc(struct slot *s, const uint8_t *lc)
 {
 	const int kind = lc[0] & 63;
 
 	if (kind == LC_GROUP || kind == LC_PRIVATE)
 		start_call(s, lc);
+	else if (lc[1])
+		return;
 	else if (kind >= LC_ALIAS && kind <= LC_ALIAS_END)
 		read_alias(s, lc);
 	else if (kind == LC_GPS)
@@ -480,8 +487,14 @@ static void read_control(struct slot *s, const uint8_t *b)
 		.size = sizeof(p.info),
 		.len = strlen(p.info),
 	};
-	text_add(&info, ", control message %d, %d to %d", kind,
-		 b[7] << 16 | b[8] << 8 | b[9], b[4] << 16 | b[5] << 8 | b[6]);
+	if (b[1])
+		/* The content is not defined by the standard. */
+		text_add(&info, ", control message %d of manufacturer %d", kind,
+			 b[1]);
+	else
+		text_add(&info, ", control message %d, %d to %d", kind,
+			 b[7] << 16 | b[8] << 8 | b[9],
+			 b[4] << 16 | b[5] << 8 | b[6]);
 	packet_set_data(&p, b, 12);
 	packet_log_add(&p);
 }
