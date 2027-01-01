@@ -16,3 +16,6 @@
 
 # Exclude the technical report from the language statistics
 docs/** linguist-documentation
+
+# cmd.exe requires CRLF
+*.bat text eol=crlf

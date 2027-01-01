@@ -51,14 +51,14 @@ pacman -S mingw-w64-ucrt-x86_64-gcc
 mkdir C:\esp
 cd C:\esp
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
-cd esp32-multiband-sdr\src\firmware
-idf.py -p COM5 -b 460800 flash
+cd esp32-multiband-sdr
+scripts\flash.bat COM5
 ```
 
-**3. Run.** In the **MSYS2 UCRT64** terminal:
-```sh
-cd /c/esp/esp32-multiband-sdr/src
-./run web
+**3. Run.** In any terminal, or with a double-click on `start.bat` in the folder `scripts`:
+```powershell
+cd C:\esp\esp32-multiband-sdr
+scripts\start.bat
 ```
 
 ### macOS
@@ -71,18 +71,17 @@ git clone -b v6.1 --single-branch --recursive https://github.com/espressif/esp-i
 cd esp-idf && ./install.sh esp32c6
 ```
 
-**2. Flash the firmware.** List the ports, with and without the UART cable. The entry that disappears is the UART port. Use it in place of the example:
+**2. Flash the firmware.** The script finds the UART port, or asks if there are several:
 ```sh
 cd ~
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
-cd esp32-multiband-sdr/src
-ls /dev/cu.usb*
-./flash -p /dev/cu.usbmodem1234
+cd esp32-multiband-sdr
+scripts/flash.sh
 ```
 
 **3. Run.** In the same folder:
 ```sh
-./run web
+scripts/start.sh
 ```
 
 ### Linux
@@ -98,28 +97,27 @@ git clone -b v6.1 --single-branch --recursive https://github.com/espressif/esp-i
 cd esp-idf && ./install.sh esp32c6
 ```
 
-**2. Flash the firmware.** List the ports, with and without the UART cable. The entry that disappears is the UART port. Use it in place of the example:
+**2. Flash the firmware.** The script finds the UART port, or asks if there are several:
 ```sh
 cd ~
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
-cd esp32-multiband-sdr/src
-ls /dev/ttyACM* /dev/ttyUSB*
-./flash -p /dev/ttyUSB0
+cd esp32-multiband-sdr
+scripts/flash.sh
 ```
 
 **3. Run.** In the same folder:
 ```sh
-./run web
+scripts/start.sh
 ```
 
 ### Check that it works
-Flashing worked if the last line was `Done`. The first `./run` compiles the program. If the page does not open by itself, go to <http://localhost:8073>.
+Flashing worked if the last line was `Done`. The first start compiles the program. If the page does not open by itself, go to <http://localhost:8073>.
 
 On the page, press the preset **Xtal 2240**. You should see a steady line and, with sound, hear a constant tone. It comes from the crystal on the board, so it needs no antenna. Then try a frequency near you.
 
 - **Next time,** only step 3 is needed. Flash again only if the program says `The firmware is older than this program`.
 - **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong).
-- **No board yet?** `./run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
+- **No board yet?** `src/run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
 
 > **What is tested:** the original was used on macOS with one board. Windows and Linux have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 

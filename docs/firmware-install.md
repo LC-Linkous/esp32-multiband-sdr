@@ -14,6 +14,8 @@ The first time takes a while, mostly for downloads. After that, a new firmware t
 
 **Two programs, two USB ports.** You flash the *firmware* once, through the port marked **UART**. Then you start the *host program* on your computer, which talks to the board through the other port, marked **USB**. Connect both.
 
+**Shortcuts.** Once the tools are installed, two scripts do the rest: `scripts/flash.sh` finds the port and flashes, `scripts/start.sh` starts the program and opens the page. On Windows they are `scripts\flash.bat` and `scripts\start.bat`, which also work with a double-click. The steps below show what they do.
+
 **Flashing replaces what was on the board.** The hardware is not modified, and you can flash something else later.
 
 ---
