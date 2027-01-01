@@ -125,6 +125,37 @@ def test_occupancy():
     end(p)
 
 
+def test_slow_clients():
+    """Connections that never complete a request must not block the page."""
+    p = start(Board(), "-w", "/dev/null", "web")
+    wait_for(state)
+    slow = []
+    for _ in range(100):
+        slow.append(socket.create_connection(("127.0.0.1", port), timeout=5))
+        slow[-1].sendall(b"GET /state HTTP/1.1\r\n")
+    begin = time.time()
+    while time.time() - begin < 7:
+        for s in slow:
+            try:
+                s.sendall(b"x")
+            except OSError:
+                pass
+        time.sleep(0.5)
+    kept = 0
+    for s in slow:
+        s.settimeout(0.01)
+        try:
+            kept += s.recv(1) != b""
+        except TimeoutError:
+            kept += 1
+        except OSError:
+            pass
+        s.close()
+    check("slow connections are closed", not kept, kept)
+    check("page works after slow connections", wait_for(state, 3))
+    end(p)
+
+
 def rtl_connect():
     s = socket.create_connection(("127.0.0.1", port + 1), timeout=5)
     return s, s.recv(12, socket.MSG_WAITALL)
@@ -217,6 +248,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test_web()
     test_cut()
     test_occupancy()
+    test_slow_clients()
     test_old_firmware()
     test_audio(tmp)
     test_recording(tmp)

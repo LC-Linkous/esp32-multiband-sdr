@@ -12,6 +12,7 @@
 #include <complex.h>
 #include <limits.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +33,8 @@
 
 #define SPECTRUM_MEAN 19 /* FFTs averaged: approx. 10 spectra per second */
 #define FILE_MAX 1048576
+#define CLIENTS_MAX 32 /* simultaneous connections */
+#define REQUEST_TIME 5 /* s, to receive a request */
 
 pthread_mutex_t web_lock = PTHREAD_MUTEX_INITIALIZER;
 struct web web;
@@ -784,15 +787,19 @@ static void answer_request(int fd, char *request)
 	}
 }
 
+static atomic_int clients;
+
 static void *client_thread(void *arg)
 {
+	const double end_time = seconds_now() + REQUEST_TIME;
 	const int fd = (int)(intptr_t)arg;
 	char request[8192] = "";
 	char *end = NULL;
 	size_t n = 0;
 	ssize_t got;
 
-	while (!end && n < sizeof(request) - 1) {
+	/* The timeout of the socket applies to each part of the request. */
+	while (!end && n < sizeof(request) - 1 && seconds_now() < end_time) {
 		got = recv(fd, request + n, sizeof(request) - 1 - n, 0);
 		if (got <= 0)
 			break;
@@ -805,6 +812,7 @@ static void *client_thread(void *arg)
 		answer_request(fd, request);
 	}
 	net_close(fd);
+	clients--;
 	return NULL;
 }
 
@@ -823,10 +831,17 @@ static void *listen_thread(void *arg)
 			usleep(10000);
 			continue;
 		}
-		net_timeout(fd, 2);
-		if (pthread_create(&thread, &attr, client_thread,
-				   (void *)(intptr_t)fd))
+		if (clients >= CLIENTS_MAX) {
 			net_close(fd);
+			continue;
+		}
+		net_timeout(fd, 2);
+		clients++;
+		if (pthread_create(&thread, &attr, client_thread,
+				   (void *)(intptr_t)fd)) {
+			net_close(fd);
+			clients--;
+		}
 	}
 	return NULL;
 }
