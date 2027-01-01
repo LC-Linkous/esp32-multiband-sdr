@@ -27,6 +27,25 @@ src/run -d PORT web              # in another terminal
 
 It sends a constant carrier at 2440 MHz. On Windows, `tests/test.sh` runs in the MSYS2 UCRT64 terminal, without the simulated board.
 
+## On GitHub
+
+Every push to `main` and every pull request runs [these tests](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml) on GitHub's computers, without a board:
+
+| Job | What it does |
+|---|---|
+| Linux, gcc and clang | `tests/test.sh`, and the links between the documents with `tests/links.py` |
+| macOS | `tests/test.sh` |
+| Windows, compiled with MSYS2 | `tests/test.sh`, without the simulated board |
+| Firmware | builds the ready-made firmware file with ESP-IDF 6.1 |
+| Windows package | builds the zip file for Windows |
+| Windows, ready-made package | `windows\setup.bat` with this zip file, then `tests/windows.ps1`: self-tests, flash tool, list of the ports, page |
+
+**What they cannot tell:** whether the firmware runs on a board, whether anything is received, and whether there is sound.
+
+The firmware and the zip file of each run can be downloaded at the bottom of its page for 14 days.
+
+**Release:** enter the new version in `windows/setup.bat`, commit, and push a tag with the same name, for example `v0.1.1`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
+
 ## The self-tests
 
 58 checks:

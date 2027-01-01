@@ -1,5 +1,7 @@
 # esp32-multiband-sdr
 
+[![Tests](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml/badge.svg)](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml)
+
 Turn an unmodified ESP32-C6 board into a software-defined radio. No soldering and no extra parts: new firmware, a USB cable and a web page.
 It tunes from 363 to 7321 MHz, with gaps. **Receive only.**
 

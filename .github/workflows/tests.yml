@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Builds and tests everything that does not need a board. For a tag such as
+# v0.1.0, it also prepares a release as a draft: nothing is public until
+# somebody publishes it.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux, ${{ matrix.cc }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install shellcheck
+        run: command -v shellcheck || sudo apt-get install -y shellcheck
+      - run: sh tests/test.sh
+      - name: Links between the documents
+        run: python3 tests/links.py
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh tests/test.sh
+
+  windows-compile:
+    name: Windows, compiled with MSYS2
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+      - run: sh tests/test.sh
+
+  firmware:
+    name: Firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: espressif/idf:v6.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      # The version is the one in windows/setup.bat, which must match the tag.
+      - name: Build
+        run: |
+          version=$(tr -d '\r' <windows/setup.bat | sed -n 's/^set "version=\(.*\)"$/\1/p')
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but windows/setup.bat has $version"
+            exit 1
+          fi
+          bash scripts/build-firmware.sh "$version"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: build/esp32-multiband-sdr-esp32c6-*.bin
+          if-no-files-found: error
+          retention-days: 14
+
+  package:
+    name: Windows package
+    needs: firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: build
+      - name: Install the cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+      - name: Build
+        run: |
+          version=$(tr -d '\r' <windows/setup.bat | sed -n 's/^set "version=\(.*\)"$/\1/p')
+          bash scripts/build-windows.sh "$version"
+          {
+            echo '```'
+            cat build/SHA256SUMS.txt
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: |
+            build/esp32-multiband-sdr-esp32c6-*.bin
+            build/esp32-multiband-sdr-windows-*.zip
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-package:
+    name: Windows, ready-made package
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: release
+      - name: Set up from the zip file
+        shell: cmd
+        run: for %%f in (release\*.zip) do call windows\setup.bat %%f
+      - name: Test
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows.ps1
+
+  release:
+    name: Draft of the release
+    if: github.ref_type == 'tag'
+    needs: [linux, macos, windows-compile, windows-package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: release
+      - name: Create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Built from this tag by GitHub Actions. Installation: see the quick start in the README. State here what was tested on a board."

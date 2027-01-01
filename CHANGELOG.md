@@ -22,6 +22,8 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - A ready-made firmware file, to flash in the terminal or the browser without ESP-IDF, and the script that builds it.
 - A ready-made Windows package, to flash the board and run the program without installing anything, and the script that builds it.
 - `windows/`: scripts to set up, flash and start inside a copy of the repository on Windows, without installing tools.
+- GitHub runs the tests on Linux, macOS and Windows with every change, builds the firmware and the Windows package, and prepares releases
+  as drafts.
 
 ### Changed
 
