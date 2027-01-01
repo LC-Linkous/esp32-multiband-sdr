@@ -119,7 +119,7 @@ On the page, press the preset **Xtal 2240**. You should see a steady line and, w
 
 - **Next time,** only step 3 is needed. Flash again only if the program says `The firmware is older than this program`.
 - **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong).
-- **No board yet?** `./run --test` checks the program without one.
+- **No board yet?** `./run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
 
 > **What is tested:** the original was used on macOS with one board. Windows and Linux have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 

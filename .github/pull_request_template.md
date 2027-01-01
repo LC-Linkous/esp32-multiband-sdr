@@ -4,7 +4,7 @@
 
 ## Tested
 
-- [ ] `./run --test` ends with "all passed"
+- [ ] `tests/test.sh` ends with "all passed"
 - [ ] Firmware builds, if `src/firmware` changed
 - [ ] On a board: <!-- board, frequency, what you saw. Or "not tested on a board" -->
 - [ ] `CHANGELOG.md` updated, if the change is noticeable

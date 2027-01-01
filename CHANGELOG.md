@@ -16,6 +16,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The host program runs on Windows without WSL, with sound. Tested with a simulated board only.
 - `.gitattributes`: LF line endings on all systems.
 - Sound on Linux, through `aplay` from `alsa-utils`. A pipe is no longer required.
+- `tests/`: a test script, and a simulated board to test the program and try the page without hardware.
 
 ### Changed
 

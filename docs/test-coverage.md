@@ -1,33 +1,51 @@
 # Test coverage
 
-State of the tests at the start of this fork: code of commit `e201b8a`, measured on 31 December 2026 with gcc 13.3 on Ubuntu 24.04.
-
 ## Running the tests
 
 ```sh
-cd src
-./run --test
+tests/test.sh
 ```
 
-Requires no board and takes approx. 20 s. The exit status is 0 and the last line `all passed` if there is no error. The tests generate
-signals, add noise and compare the decoded result.
+Requires no board and takes approx. two minutes. The last line is `all passed`, and the exit status 0, if there is no error. Tests whose
+tools are missing are skipped with a message: `python3` for the simulated board, `curl` and `node` for the web server and the page,
+`shellcheck` for the scripts.
 
-## What is tested
+| File | Content |
+|---|---|
+| `tests/test.sh` | builds the program, also with sanitizers, and runs everything below |
+| `src/run --test` | the self-tests of the demodulators and decoders, with synthetic signals. Approx. 20 s |
+| `tests/tuning.c` | the table in `tuning.h` against the model in [Oscillator theory](oscillator-theory.md) |
+| `tests/host.py` | the host program with a simulated board: page, sweep, `rtl_tcp`, versions, audio, recordings |
+| `tests/fake_board.py` | the simulated board. Also useful by itself, to try the page without hardware |
 
-49 checks, all passed:
+To work without hardware, on macOS or Linux:
+
+```sh
+python3 tests/fake_board.py      # prints its port and keeps running
+src/run -d PORT web              # in another terminal
+```
+
+It sends a constant carrier at 2440 MHz. On Windows, `tests/test.sh` runs in the MSYS2 UCRT64 terminal, without the simulated board.
+
+## The self-tests
+
+53 checks:
 
 | Area | Checks | Content |
 |---|---:|---|
 | Demodulator | 12 | tone, level and SNR in AM, FM, NFM, USB, LSB, CW; rejection of the adjacent channel or opposite sideband |
 | ADS-B | 5 | noise only, messages at 24, 16 and 13 dB SNR, decoded fields |
 | Generic FSK | 5 | four packet formats, false packets in noise |
-| POCSAG | 6 | three baud rates with bit errors, numeric and tone-only messages, noise only |
-| DMR | 9 | calls, text, positions, weak signal, repeater, noise only, deinterleaver for voice |
-| APRS | 6 | plain, timed, compressed and Mic-E positions, message, noise only |
+| POCSAG | 7 | three baud rates with bit errors, numeric and tone-only messages, damaged codeword, noise only |
+| DMR | 11 | calls, text, positions, invalid position, weak signal, repeater, noise only, deinterleaver for voice |
+| APRS | 7 | plain, timed, compressed and Mic-E positions, weather data, message, noise only |
 | 802.11 | 5 | block ack, VHT header, truncated beacon, frame of the chip, noise only |
 | Remote ID | 1 | synthetic packets |
 
-## Line coverage
+## Line coverage of the self-tests
+
+Measured at the start of this fork, commit `e201b8a`, on 31 December 2026 with gcc 13.3 on Ubuntu 24.04. `tests/host.py` is not included: it
+covers a large part of the files at the end of the table.
 
 | File | Lines | Covered |
 |---|---:|---:|
@@ -71,20 +89,18 @@ gcov -n sdr-*.gcda
 
 ## What is not tested
 
-- **Web server, USB link, network scan, recording, `rtl_tcp` server and audio files:** 0 %. These parts read data from the network, the
-  board and files.
-- **The firmware**, except `pulses.h`, which the host tests share. `zoom.h` could be tested in the same way. `main.c`, `radio.c` and
-  `nets.c` need a board.
-- **The table in `tuning.h`.** An error in an LO ratio or in the IF is not detected: the tests still pass.
-- **The dispatcher in `decoders.c`:** the tests call each decoder directly.
-- **The web page and the band plan.**
+- **The firmware**, except `pulses.h`, which the self-tests share, and the table in `tuning.h`. `zoom.h` could be tested in the same way.
+  `main.c`, `radio.c` and `nets.c` need a board.
+- **Zoom, Wi-Fi, Bluetooth and ADS-B over USB.** The simulated board does not send them.
+- **The behavior of the web page**, except the syntax of its script.
 - **Real signals.** There are no recordings in the repository. What was received off the air is listed in [Decoders](decoders.md#overview).
+
+Known weakness: in simulations, approx. 1 % of DMR calls lose the name or more, also without much noise. In the original as well. The cause
+is not known.
 
 ## Next steps, by value
 
-1. Smoke test of the web server without a board: files, JSON, rejection of foreign requests.
-2. A simulated board on a pseudo terminal. It covers `board.c`, `rtl_tcp.c`, recording and most of `sdr.c`.
-3. Consistency of `tuning.h`: `HOPS` is the sum of all sections, each n is possible with its divider bit, PLL within limits.
-4. Write a synthetic signal to a recording, replay it with `-R`, compare the message.
-5. Feed random and damaged packets to `netscan.c` and `wifi.c`, built with `-fsanitize=address,undefined`.
-6. A short list of manual checks with a board: Xtal 2240, one retune across each range limit, a sweep, a recording.
+1. Write a synthetic signal to a recording, replay it with `-R`, compare the message.
+2. Extend the simulated board by zoom, Wi-Fi and Bluetooth packets, and raw captures.
+3. Feed random and damaged packets to `netscan.c` and `wifi.c`, built with `-fsanitize=address,undefined`.
+4. A short list of manual checks with a board: Xtal 2240, one retune across each range limit, a sweep, a recording.

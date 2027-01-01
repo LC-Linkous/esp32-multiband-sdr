@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Simulated board on a pseudo terminal, for macOS and Linux.
+
+    python3 tests/fake_board.py
+    src/run -d PORT web         # with the port it prints
+
+It answers as the firmware does: a constant carrier at 2440 MHz in listen mode,
+a fixed pattern in sweeps. Zoom, Wi-Fi, Bluetooth and ADS-B are accepted, but
+return nothing. See src/firmware/main/protocol.h for the formats.
+"""
+import math
+import os
+import pty
+import struct
+import threading
+import time
+import tty
+
+PROTOCOL = 1  # as in protocol.h
+FRAME = 120  # samples
+RATE = 100000  # samples per second
+CARRIER = 2440e6  # Hz
+AMPLITUDE = 3000
+
+
+def lo_ratio(pll, divider):
+    """The main ratio only: 5/6 or 6/6 of the PLL."""
+    return pll * 1e3 * (5 if divider else 6) / 6
+
+
+class Board:
+    """@protocol: version to report, 0: like firmware without the command V."""
+
+    def __init__(self, protocol=PROTOCOL):
+        self.protocol = protocol
+        self.commands = []
+        self.master, self.slave = pty.openpty()
+        tty.setraw(self.master)
+        tty.setraw(self.slave)
+        self.port = os.ttyname(self.slave)
+        self.job = None
+        self.stopped = False
+        for job in (self._read, self._send):
+            threading.Thread(target=job, daemon=True).start()
+
+    def stop(self):
+        """Like disconnecting the cable."""
+        self.stopped = True
+        time.sleep(0.1)
+        os.close(self.master)
+        os.close(self.slave)
+
+    def _write(self, data):
+        try:
+            while data:
+                data = data[os.write(self.master, data):]
+        except OSError:
+            self.stopped = True
+
+    def _read(self):
+        rest = b""
+        while not self.stopped:
+            try:
+                data = os.read(self.master, 4096)
+            except OSError:
+                return
+            self.job = None  # any byte stops the operation in progress
+            *lines, rest = (rest + data).split(b"\n")
+            for line in lines:
+                if line:
+                    self._command(line.decode(errors="replace"))
+
+    def _command(self, line):
+        self.commands.append(line)
+        if line == "V" and self.protocol:
+            self._write(struct.pack("<4sHH32s", b"VER1", self.protocol, 0,
+                                    b"simulated"))
+        elif line[0] in "TS":
+            self.job = line.split()
+
+    def _send(self):
+        count = 0
+        while not self.stopped:
+            job = self.job
+            if not job:
+                time.sleep(0.005)
+            elif job[0] == "T":
+                count = self._stream(job, count)
+            else:
+                self._sweep(job)
+                time.sleep(0.05)
+
+    def _stream(self, job, count):
+        # The samples are centered 4 MHz above the LO.
+        center = lo_ratio(int(job[1]), int(job[2])) + 4e6
+        turn = (CARRIER - center) / RATE
+        level = AMPLITUDE if abs(turn) < 0.5 else 0
+        start = time.time()
+        sent = 0
+        while self.job is job and not self.stopped:
+            iq = []
+            for i in range(count, count + FRAME):
+                angle = 2 * math.pi * ((turn * i) % 1)
+                iq += [int(level * math.cos(angle)),
+                       int(level * math.sin(angle))]
+            count += FRAME
+            sent += FRAME
+            self._write(struct.pack("<4sIBBBB240h", b"SDR1",
+                                    count & 0xffffffff, 42, 60, 0, 0, *iq))
+            time.sleep(max(0, start + sent / RATE - time.time()))
+        return count
+
+    def _sweep(self, job):
+        for part in job[3:]:
+            first, last = (int(v) for v in part.split("-"))
+            for mhz in range(first, last, 20):
+                level = bytes((mhz // 20 + i) % 200 for i in range(256))
+                self._write(struct.pack("<4sHBB", b"SWP1", mhz, 45, 0) +
+                            level)
+
+
+if __name__ == "__main__":
+    board = Board()
+    print("simulated board on", board.port)
+    print("start:  src/run -d", board.port, "web")
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print()

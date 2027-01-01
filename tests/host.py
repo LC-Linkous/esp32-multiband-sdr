@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Test the host program with a simulated board. Started by test.sh:
+
+    python3 tests/host.py PROGRAM PORT
+
+PORT is used for the web page and PORT + 1 for rtl_tcp.
+"""
+import array
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+from fake_board import PROTOCOL, Board
+
+program, port = sys.argv[1], int(sys.argv[2])
+failed = 0
+
+
+def check(what, ok, detail=""):
+    global failed
+    print("ok  " if ok else "FAIL", what, *([] if ok else [detail]),
+          flush=True)
+    failed += not ok
+
+
+def start(board, *args, **how):
+    return subprocess.Popen(
+        [program, "-d", board.port, "-P", str(port), "-T", str(port + 1),
+         *args], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, **how)
+
+
+def end(process):
+    process.terminate()
+    return process.communicate(timeout=10)[1].decode()
+
+
+def request(path, post=False):
+    r = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}", method="POST" if post else "GET",
+        headers={"X-Sdr": "1"} if post else {})
+    with urllib.request.urlopen(r, timeout=5) as f:
+        return f.read()
+
+
+def state():
+    return json.loads(request("/state"))
+
+
+def wait_for(condition, seconds=10):
+    """Poll, because a busy computer can be slow."""
+    limit = time.time() + seconds
+    while time.time() < limit:
+        try:
+            if condition():
+                return True
+        except (OSError, urllib.error.URLError):
+            pass
+        time.sleep(0.1)
+    return False
+
+
+def test_web():
+    board = Board()
+    p = start(board, "-w", "/dev/null", "web", "2440", "cw")
+    found = wait_for(lambda: state()["board"] and state()["db"] > 40)
+    check("board found, carrier received", found)
+    if not found:
+        print(end(p))
+        return
+    check("firmware version matches", state()["match"])
+
+    request("/set?khz=433450&mode=nfm", True)
+    check("tune from the page", wait_for(
+        lambda: board.commands[-1].startswith("T 2576")), board.commands)
+    request("/set?scan=1&from=2400&to=2483", True)
+    check("sweep", wait_for(
+        lambda: json.loads(request("/sweep"))["n"] > 2
+        and max(json.loads(request("/sweep"))["level"]) == 199))
+
+    request("/set?khz=2440000&mode=cw", True)
+    test_rtl()
+
+    board.stop()
+    check("board disconnected", wait_for(lambda: not state()["board"]))
+    end(p)
+
+
+def rtl_connect():
+    s = socket.create_connection(("127.0.0.1", port + 1), timeout=5)
+    return s, s.recv(12, socket.MSG_WAITALL)
+
+
+def test_rtl():
+    s, hello = rtl_connect()
+    check("rtl_tcp: greeting", hello[:4] == b"RTL0", hello)
+    s.sendall(struct.pack(">BIBI", 2, 250000, 1, 433450000))
+    check("rtl_tcp: tune", wait_for(lambda: state()["khz"] == 433450))
+    n = 0
+    begin = time.time()
+    while time.time() - begin < 2:
+        n += len(s.recv(65536))
+    check("rtl_tcp: sample rate", 200000 < n / 4 < 350000, n / 4)
+    s.close()
+
+    # A web page must not be able to send commands, at any alignment.
+    s, _ = rtl_connect()
+    s.sendall(b"POST / HTTP/1.1\r\n" + b"".join(
+        b"x" * i + struct.pack(">BI", 1, 446000000) for i in range(5)))
+    time.sleep(0.5)
+    s.close()
+    check("rtl_tcp: requests of web pages are ignored",
+          state()["khz"] == 433450, state()["khz"])
+
+
+def test_old_firmware():
+    for version, word in ((0, "older"), (PROTOCOL + 1, "newer")):
+        p = start(Board(version), "-w", "/dev/null", "-t", "2", "2440")
+        said = p.communicate(timeout=20)[1].decode()
+        check(f"{word} firmware is reported", f"is {word} than" in said, said)
+
+
+def sound(data):
+    return array.array("h", data[44:44 + (len(data) - 44) // 2 * 2])
+
+
+def test_audio(folder):
+    wav = os.path.join(folder, "a.wav")
+    p = start(Board(), "-w", wav, "-t", "2", "2440", "cw")
+    p.communicate(timeout=20)
+    with open(wav, "rb") as f:
+        data = f.read()
+    size = struct.unpack("<I", data[40:44])[0]
+    check("WAV file", p.returncode == 0 and size == len(data) - 44
+          and max(sound(data)) > 1000, (p.returncode, size, len(data)))
+
+    peak = []
+    for volume in "100", "10":
+        p = start(Board(), "-v", volume, "-w", "-", "-t", "2", "2440", "cw",
+                  stdout=subprocess.PIPE)
+        peak.append(max(sound(p.communicate(timeout=20)[0])))
+    check("volume applies to a pipe", 8 < peak[0] / peak[1] < 12, peak)
+
+    board = Board()
+    p = start(board, "-w", "-", "2440", stdout=subprocess.PIPE)
+    p.stdout.read(4000)
+    p.stdout.close()
+    said = p.stderr.read().decode()
+    check("closed pipe is reported", p.wait(10) == 1 and "cannot write" in said
+          and wait_for(lambda: "X" in board.commands, 2), said)
+
+
+def test_recording(folder):
+    path = os.path.join(folder, "a.rec")
+    p = start(Board(), "-w", "/dev/null", "-r", path, "-t", "2", "2440")
+    p.communicate(timeout=20)
+    size = os.path.getsize(path)
+    r = subprocess.run([program, "-R", path, "-w", "-"], capture_output=True,
+                       cwd=folder, timeout=60)
+    check("record and replay", size > 300000 and r.returncode == 0
+          and r.stdout[:4] == b"RIFF" and b"packets" in r.stderr,
+          (size, r.stderr))
+    check("-w - does not create a file",
+          not os.path.exists(os.path.join(folder, "-")))
+
+    # A start that fails must not touch an existing recording.
+    with socket.socket() as busy:
+        busy.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        busy.bind(("127.0.0.1", port))
+        busy.listen()
+        p = start(Board(), "-w", "/dev/null", "-r", path, "web")
+        p.communicate(timeout=20)
+    check("a failed start keeps the recording",
+          p.returncode == 1 and os.path.getsize(path) == size)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    test_web()
+    test_old_firmware()
+    test_audio(tmp)
+    test_recording(tmp)
+sys.exit(failed > 0)
