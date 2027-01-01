@@ -87,6 +87,32 @@ static void add_location(struct text *t, const uint8_t *d,
 		text_add(t, " to %d degrees", way);
 }
 
+/* Types 1 and 2 are text, the others are binary. */
+static void add_basic_id(struct text *t, const uint8_t *d)
+{
+	static const struct {
+		const char *name;
+		int bytes; /* 0: text */
+	} types[] = {
+		{ "ID", 0 },
+		{ "serial number", 0 },
+		{ "registration", 0 },
+		{ "flight UUID", 16 },
+		{ "session ID", 20 },
+	};
+	const unsigned int type = d[1] >> 4;
+	int i;
+
+	if (type >= ARRAY_SIZE(types) || !types[type].bytes) {
+		add_id(t, types[type < ARRAY_SIZE(types) ? type : 0].name,
+		       d + 2);
+		return;
+	}
+	text_add(t, "; %s ", types[type].name);
+	for (i = 0; i < types[type].bytes; i++)
+		text_add(t, "%02x", d[2 + i]);
+}
+
 /*
  * The operator position is only added to the text. The position fields of the
  * log entry are reserved for the drone.
@@ -109,7 +135,7 @@ static void add_message(struct text *t, const uint8_t *d,
 {
 	switch (d[0] >> 4) {
 	case BASIC_ID:
-		add_id(t, d[1] >> 4 == 1 ? "serial number" : "ID", d + 2);
+		add_basic_id(t, d);
 		break;
 	case LOCATION:
 		add_location(t, d, out);
@@ -340,9 +366,26 @@ static bool test_ble(void)
 	return !remote_id_packet((uint8_t *)&p, &e);
 }
 
+/* Binary IDs contain zero bytes. */
+static bool test_binary(void)
+{
+	static const uint8_t id[MESSAGE] = {
+		0x02, 0x32, 0x55, 0x0e, 0x84, 0, 0xe2, 0x9b, 0x41, 0xd4,
+		0xa7, 0x16, 0x44, 0x66, 0x55, 0x44, 0, 0,
+	};
+	struct packet p = { .kind = PACKET_BLE, .len = 6 + 31 };
+	struct packet_entry e;
+
+	memcpy(p.data + 6, "\x1e\x16\xfa\xff\x0d\1", 6);
+	memcpy(p.data + 12, id, MESSAGE);
+	return remote_id_packet((uint8_t *)&p, &e) &&
+	       strstr(e.text, "flight UUID 550e8400e29b41d4a716446655440000");
+}
+
 int remote_id_test(void)
 {
-	const bool ok = test_wifi(false) && test_wifi(true) && test_ble();
+	const bool ok = test_wifi(false) && test_wifi(true) && test_ble() &&
+			test_binary();
 
 	printf("%s Remote ID\n", ok ? "ok  " : "FAIL");
 	return !ok;

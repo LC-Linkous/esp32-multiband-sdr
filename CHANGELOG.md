@@ -58,6 +58,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The web server accepted any number of connections, and waited for each request without a limit. Now up to 32, and 5 s.
 - A second `rtl_tcp` client was accepted, but waited without any message until the first one had disconnected. It is now rejected.
 - DMR messages in the format of a manufacturer were read as standard ones, with invented IDs and positions.
+- Remote ID: flight UUIDs and session IDs, which are binary, were shown as garbled text. They now appear in hexadecimal.
 
 ## Start of the fork, 2026-12-31
 
