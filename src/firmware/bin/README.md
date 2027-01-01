@@ -4,7 +4,9 @@
 
 | Version | Date | Tested on a board |
 |---|---|---|
-| [v0.2.0](v0.2.0) | 31 December 2026 | not yet |
+| [v0.3.0](v0.3.0) | 1 January 2027 | not yet |
+
+Version v0.2.0 is not here any more: it did not connect to the XIAO ESP32-C6.
 
 The same file is for all boards, and goes to address `0x0`. How to flash it: [quick start](../../../README.md#1-flash-the-board).
 
