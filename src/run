@@ -47,6 +47,8 @@ build() {
 		set -- -DHAVE_MBELIB -I"$here/mbelib/include" \
 			"$here/mbelib/lib/libmbe-neo.a" "$@"
 	fi
+	version=$(git -C "$here" describe --always --dirty 2>/dev/null) &&
+		set -- "-DVERSION=\"$version\"" "$@"
 	$cc -O2 -Wall -o "$app" "$here"/*.c "$@"
 }
 

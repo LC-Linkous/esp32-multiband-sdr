@@ -132,6 +132,76 @@ def test_problem():
         lambda: state()["board"] and not state()["problem"]), end(p))
 
 
+def test_swap(folder):
+    """Two boards at once: change between them, disconnect, unplug one."""
+    class Both:
+        port = os.path.join(folder, "board*")
+
+    a, b = Board(xiao=True), Board()
+    names = [os.path.join(folder, "board1"), os.path.join(folder, "board2")]
+    for board, name in zip((a, b), names):
+        os.symlink(board.port, name)
+
+    def used():
+        now = state()
+        return now["board"] and now["port"]
+
+    def link(what):
+        try:
+            return request("/link?" + what, True)
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    p = start(Both, "-w", "/dev/null", "web", "433.45")
+    check("swap: first board", wait_for(lambda: used() == names[0]))
+    found = json.loads(request("/boards"))["boards"]
+    check("swap: list of the boards", [i["port"] for i in found] == names and
+          [i["used"] for i in found] == [True, False], found)
+
+    link("port=" + names[1].replace("/", "%2F"))
+    check("swap: second board", wait_for(lambda: used() == names[1]))
+    check("swap: same frequency, first board stopped",
+          state()["khz"] == 433450 and b.job and b.job[0] == "T" and
+          not a.job and not state()["antennas"], (a.commands, b.commands))
+    check("swap: other files are refused", link("port=/dev/null") == 400 and
+          link("port=" + names[0] + "%00") == 400 and link("on=2") == 400 and
+          used() == names[1])
+
+    link("on=0")
+    good = wait_for(lambda: state()["parked"] and not state()["board"])
+    time.sleep(2.5)  # the search is repeated every second
+    check("swap: disconnected until asked", good and not state()["board"]
+          and not b.job, state()["port"])
+    link("on=1")
+    check("swap: connected again", wait_for(used))
+
+    link("port=" + names[1])
+    wait_for(lambda: used() == names[1])
+    os.remove(names[1])
+    b.stop()
+    check("swap: the other board takes over when one is unplugged",
+          wait_for(lambda: used() == names[0]))
+    a.stop()
+    os.remove(names[0])
+    wait_for(lambda: not state()["board"])
+    c = Board()
+    os.symlink(c.port, names[1])
+    check("swap: a board that is plugged in later",
+          wait_for(lambda: used() == names[1]))
+
+    c.fault = "silent"  # from the next connection on
+    link("on=0")
+    wait_for(lambda: state()["parked"])
+    link("on=1")
+    time.sleep(0.5)
+    begin = time.time()
+    link("on=0")
+    wait_for(lambda: state()["parked"])
+    check("swap: a search can be cancelled", time.time() - begin < 1.5,
+          time.time() - begin)
+    end(p)
+
+
 def test_antenna():
     board = Board(xiao=True)
     p = start(board, "-w", "/dev/null", "web", "2440", "cw")
@@ -344,6 +414,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test_web()
     test_cut()
     test_problem()
+    test_swap(tmp)
     test_antenna()
     test_occupancy()
     test_slow_clients()

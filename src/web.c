@@ -31,6 +31,10 @@
 #include "packets.h"
 #include "web.h"
 
+#ifndef VERSION
+#define VERSION "built from source"
+#endif
+
 #define SPECTRUM_MEAN 19 /* FFTs averaged: approx. 10 spectra per second */
 #define FILE_MAX 1048576
 #define CLIENTS_MAX 32 /* simultaneous connections */
@@ -273,7 +277,7 @@ static void send_state(int fd)
 	struct web *w;
 	int i;
 
-	if (!text_alloc(fd, &t, SPECTRUM * 9 + 1500))
+	if (!text_alloc(fd, &t, SPECTRUM * 9 + 2500))
 		return;
 	w = web_copy();
 	if (!w) {
@@ -290,6 +294,11 @@ static void send_state(int fd)
 	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
 		 json_bool(w->match));
 	text_add(&t, ",\"problem\":\"%s\"", w->board ? "" : w->problem);
+	text_add(&t, ",\"parked\":%s,\"port\":\"", json_bool(w->parked));
+	text_add_quoted(&t, w->port.path);
+	text_add(&t, "\",\"id\":\"%s\",\"build\":\"", w->port.id);
+	text_add_quoted(&t, w->build);
+	text_add(&t, "\",\"version\":\"%s\"", VERSION);
 	text_add(&t, ",\"antennas\":%s,\"antenna\":%d,\"chosen\":%s",
 		 json_bool(w->antennas), w->set.antenna,
 		 json_bool(w->antenna_set));
@@ -739,10 +748,99 @@ static bool host_ok(int fd, const char *request)
 	return web_everyone && host_is_own(fd, request);
 }
 
+/* GET /boards: the ports with a board, whether in use or not. */
+static void send_boards(int fd)
+{
+	struct serial_port list[PORTS_MAX];
+	char used[SERIAL_PATH] = "";
+	struct text t;
+	int i, n;
+
+	if (!text_alloc(fd, &t, sizeof(list) * 2 + 1000))
+		return;
+	pthread_mutex_lock(&web_lock);
+	if (web.board)
+		memcpy(used, web.port.path, sizeof(used));
+	pthread_mutex_unlock(&web_lock);
+	n = serial_list(board.search, list, PORTS_MAX);
+
+	text_add(&t, "{\"boards\":[");
+	for (i = 0; i < n; i++) {
+		text_add(&t, "%s{\"port\":\"", i ? "," : "");
+		text_add_quoted(&t, list[i].path);
+		text_add(&t, "\",\"id\":\"%s\",\"used\":%s}", list[i].id,
+			 json_bool(!strcmp(list[i].path, used)));
+	}
+	text_add(&t, "]}");
+	answer_json(fd, &t);
+	free(t.buf);
+}
+
+/* Replace %XX in a query parameter. Return: false if it is invalid. */
+static bool unescape(char *s)
+{
+	char *to = s;
+	int v, n;
+
+	for (; *s; s++) {
+		if (*s != '%') {
+			*to++ = *s;
+			continue;
+		}
+		n = 0;
+		if (sscanf(s + 1, "%2x%n", (unsigned int *)&v, &n) != 1 ||
+		    n != 2 || v < ' ')
+			return false;
+		*to++ = v;
+		s += 2;
+	}
+	*to = 0;
+	return true;
+}
+
+/**
+ * take_link() - POST /link: connect or disconnect
+ * @args: "on=0": disconnect, "on=1": connect to any board, "port=PORT": connect
+ *	to this one
+ *
+ * Only ports of the list are accepted, no other file can be opened.
+ *
+ * Return: false if the parameter is invalid.
+ */
+static bool take_link(char *args)
+{
+	struct serial_port list[PORTS_MAX];
+	const bool off = !strcmp(args, "on=0");
+	char port[SERIAL_PATH] = "";
+	int i, n;
+
+	if (!strncmp(args, "port=", 5)) {
+		if (!unescape(args + 5))
+			return false;
+		n = serial_list(board.search, list, PORTS_MAX);
+		for (i = 0; i < n && !*port; i++) {
+			if (!strcmp(list[i].path, args + 5))
+				memcpy(port, list[i].path, sizeof(port));
+		}
+		if (!*port)
+			return false;
+	} else if (!off && strcmp(args, "on=1")) {
+		return false;
+	}
+	pthread_mutex_lock(&web_lock);
+	web.link = off ? LINK_OFF : LINK_ON;
+	memcpy(web.want, port, sizeof(web.want));
+	board_cancel = true;
+	pthread_mutex_unlock(&web_lock);
+	return true;
+}
+
 static void answer_get(int fd, const char *path, const char *args)
 {
 	if (!strcmp(path, "/state"))
 		send_state(fd);
+	else if (!strcmp(path, "/boards"))
+		send_boards(fd);
 	else if (!strcmp(path, "/sweep"))
 		send_sweep(fd);
 	else if (!strcmp(path, "/aircraft"))
@@ -776,12 +874,14 @@ static void answer_request(int fd, char *request)
 
 	if (!known) {
 		answer_text(fd, "403 Forbidden");
-	} else if (!strcmp(path, "/set")) {
+	} else if (!strcmp(path, "/set") || !strcmp(path, "/link")) {
+		const bool set = !strcmp(path, "/set");
+
 		if (!post)
 			answer_text(fd, "405 Method Not Allowed");
 		else if (!ours)
 			answer_text(fd, "403 Forbidden");
-		else if (args && take_orders(args))
+		else if (args && (set ? take_orders(args) : take_link(args)))
 			answer_text(fd, "200 OK");
 		else
 			answer_text(fd, "400 Bad Request");

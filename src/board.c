@@ -35,11 +35,12 @@
 #define VERSION_WAIT .5 /* s, then the request is repeated */
 #define VERSION_TRIES 5 /* opening the port can restart the board */
 #define HEALTH "XW_HEALTH {" /* start of the reply to XW_HEALTH? */
-#define PORTS_MAX 16
 #define CUT_WAIT 1. /* s after a command, see is_cut() */
 
 struct board board = { .fd = -1, .offset = 25, .dc_off = true };
 struct sweep sweep = { .from = 363, .to = 2934, .looks = 6, .mhz = 363 };
+
+atomic_bool board_cancel;
 
 /* Last tuning sent, PLL in kHz * 2 + divider bit. 0: must be sent again. */
 static long last_tuning;
@@ -686,6 +687,11 @@ struct frame *board_read(int ms)
  * USB port
  */
 
+static bool stopped(void)
+{
+	return quit || board_cancel;
+}
+
 static void ask_version_once(void)
 {
 	const double end = seconds_now() + VERSION_WAIT;
@@ -695,7 +701,7 @@ static void ask_version_once(void)
 
 	in_len = 0;
 	board_send("\nV\n", 3);
-	while (!board.protocol && seconds_now() < end && !quit) {
+	while (!board.protocol && seconds_now() < end && !stopped()) {
 		n = serial_read(board.fd, in + in_len, sizeof(in) - in_len, 50);
 		if (n < 0)
 			break;
@@ -724,7 +730,7 @@ static void ask_version(void)
 	board.protocol = 0;
 	board.build[0] = 0;
 	board.features = 0;
-	for (i = 0; i < VERSION_TRIES && !board.protocol && !quit; i++)
+	for (i = 0; i < VERSION_TRIES && !board.protocol && !stopped(); i++)
 		ask_version_once();
 }
 
@@ -752,7 +758,7 @@ static void ask_health(void)
 		return;
 	in_len = 0;
 	board_send("\nXW_HEALTH?\n", 12);
-	while (seconds_now() < end && !quit && in_len < 4096) {
+	while (seconds_now() < end && !stopped() && in_len < 4096) {
 		n = serial_read(board.fd, in + in_len, sizeof(in) - in_len - 1,
 				50);
 		if (n < 0)
@@ -838,10 +844,13 @@ static void tell_silence(const char *path)
 
 /* Check whether the device on this port sends samples. */
 /* @last: no other port follows, so that one problem is reported, not several. */
-static bool try_port(const char *path, double khz, int gain, bool last)
+static bool try_port(const struct serial_port *port, double khz, int gain,
+		     bool last)
 {
+	const char *path = port->path;
 	time_t end;
 
+	board.port = *port;
 	board.fd = serial_open(path);
 	if (board.fd < 0) {
 		/* serial_open() has printed the reason. */
@@ -857,14 +866,14 @@ static bool try_port(const char *path, double khz, int gain, bool last)
 	board_tune(khz, gain);
 	in_len = 0;
 	end = time(NULL) + 2;
-	while (time(NULL) <= end && !quit) {
+	while (time(NULL) <= end && !stopped()) {
 		if (board_read(500)) {
 			tell_version(path);
 			board.problem[0] = 0;
 			return true;
 		}
 	}
-	if (last && !quit)
+	if (last && !stopped())
 		tell_silence(path);
 	board_close();
 	return false;
@@ -872,23 +881,31 @@ static bool try_port(const char *path, double khz, int gain, bool last)
 
 /**
  * board_find() - search for the board and start it
- * @port: port, NULL: search, see serial_list()
+ * @only: port to use if it still exists, or NULL
  * @khz: initial frequency, kHz
  * @gain: see board_tune()
  *
  * Return: true if a board was found.
  */
-bool board_find(const char *port, double khz, int gain)
+bool board_find(const char *only, double khz, int gain)
 {
-	static char list[PORTS_MAX][SERIAL_PATH];
+	static struct serial_port list[PORTS_MAX];
 	bool found = false;
 	int i, n;
 
-	n = serial_list(port, list, PORTS_MAX);
-	if (!n)
+	n = serial_list(board.search, list, PORTS_MAX);
+	for (i = 0; only && i < n; i++) {
+		if (!strcmp(list[i].path, only)) {
+			list[0] = list[i];
+			n = 1;
+		}
+	}
+	if (!n) {
+		board.port.path[0] = 0;
 		tell_problem("No board found at any USB port. Is it plugged in, with a cable that carries data?");
-	for (i = 0; i < n && !found; i++)
-		found = try_port(list[i], khz, gain, i == n - 1);
+	}
+	for (i = 0; i < n && !found && !stopped(); i++)
+		found = try_port(&list[i], khz, gain, i == n - 1);
 	return found;
 }
 

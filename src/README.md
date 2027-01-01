@@ -32,7 +32,7 @@ Installation is described in the [main README](../README.md#quick-start), the th
 | `-R FILE` | decode such a recording, no board required; with `-w`: write the DMR voice in it | |
 | `-t SEC` | stop after this time | |
 | `-v PCT` | volume | 70 |
-| `-d PORT` | USB port | detected |
+| `-d PORT` | USB port. The page then offers only this one. On macOS and Linux, a pattern such as `/dev/ttyACM*` is possible | detected |
 | `-P N` | port of the web page | 8073 |
 | `-T N` | port of the `rtl_tcp` server | 1234 |
 | `-A` | accept connections from the network, **without a password** | this computer only |

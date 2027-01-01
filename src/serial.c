@@ -2,6 +2,7 @@
 /*
  * Access to the USB serial port, for macOS, Linux and Windows.
  */
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -20,9 +21,23 @@ static void complain(const char *path, const char *why)
 	fprintf(stderr, "%s\n", now);
 }
 
+/* Accept a serial number of letters, digits and colons only, otherwise "". */
+static void take_id(char *to, size_t size, const char *from)
+{
+	size_t n = strcspn(from, "\r\n");
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		if (!isalnum((unsigned char)from[i]) && from[i] != ':')
+			n = 0;
+	}
+	snprintf(to, size, "%.*s", (int)(n < size ? n : 0), from);
+}
+
 #ifdef _WIN32
 
 #include <windows.h>
+#include <cfgmgr32.h>
 #include <initguid.h>
 #include <devguid.h>
 #include <setupapi.h>
@@ -161,15 +176,37 @@ static bool port_name(HDEVINFO all, SP_DEVINFO_DATA *dev, char *name)
 	return ok && !strncmp(name, "COM", 3);
 }
 
+/*
+ * Read the serial number. The port is one of two functions of the USB device,
+ * which is its parent. Windows makes up a text with "&" if there is no number.
+ */
+static void port_id(DEVINST dev, char *id, size_t size)
+{
+	char name[MAX_DEVICE_ID_LEN];
+	const char *last;
+	DEVINST parent;
+
+	*id = 0;
+	if (CM_Get_Parent(&parent, dev, 0) != CR_SUCCESS ||
+	    CM_Get_Device_IDA(parent, name, sizeof(name), 0) != CR_SUCCESS ||
+	    !strstr(name, BOARD_ID))
+		return;
+	last = strrchr(name, '\\');
+	if (last)
+		take_id(id, size, last + 1);
+}
+
 /**
  * serial_list() - find the ports to try
  * @port: name given by the user, or NULL to search
  * @list: result
  * @max: capacity of @list
  *
+ * Context: any thread.
+ *
  * Return: number of ports.
  */
-int serial_list(const char *port, char list[][SERIAL_PATH], int max)
+int serial_list(const char *port, struct serial_port *list, int max)
 {
 	SP_DEVINFO_DATA dev = { .cbSize = sizeof(dev) };
 	char id[1024];
@@ -177,7 +214,8 @@ int serial_list(const char *port, char list[][SERIAL_PATH], int max)
 	int i, n = 0;
 
 	if (port) {
-		snprintf(list[0], SERIAL_PATH, "%s", port);
+		snprintf(list[0].path, SERIAL_PATH, "%s", port);
+		list[0].id[0] = 0;
 		return 1;
 	}
 	all = SetupDiGetClassDevsA(&GUID_DEVCLASS_PORTS, NULL, NULL,
@@ -190,8 +228,10 @@ int serial_list(const char *port, char list[][SERIAL_PATH], int max)
 						      SPDRP_HARDWAREID, NULL,
 						      (BYTE *)id,
 						      sizeof(id) - 2, NULL) &&
-		    strstr(id, BOARD_ID) && port_name(all, &dev, list[n]))
+		    strstr(id, BOARD_ID) && port_name(all, &dev, list[n].path)) {
+			port_id(dev.DevInst, list[n].id, sizeof(list[n].id));
 			n++;
+		}
 	}
 	SetupDiDestroyDeviceInfoList(all);
 	return n;
@@ -299,8 +339,9 @@ static bool may_be_board(const char *path)
  * @port can be a glob pattern. NULL: all USB serial ports that may be a board.
  * macOS does not provide the USB ID in the file system.
  */
-int serial_list(const char *port, char list[][SERIAL_PATH], int max)
+int serial_list(const char *port, struct serial_port *list, int max)
 {
+	char id[64];
 	glob_t g = { 0 };
 	size_t i;
 	int n = 0;
@@ -312,8 +353,15 @@ int serial_list(const char *port, char list[][SERIAL_PATH], int max)
 		glob("/dev/ttyACM*", g.gl_pathc ? GLOB_APPEND : 0, NULL, &g);
 	}
 	for (i = 0; n < max && i < g.gl_pathc; i++) {
-		if (port || may_be_board(g.gl_pathv[i]))
-			snprintf(list[n++], SERIAL_PATH, "%s", g.gl_pathv[i]);
+		if (!port && !may_be_board(g.gl_pathv[i]))
+			continue;
+		snprintf(list[n].path, SERIAL_PATH, "%s", g.gl_pathv[i]);
+		list[n].id[0] = 0;
+		if (strchr(list[n].path, '/') &&
+		    usb_id(strrchr(list[n].path, '/') + 1, "serial", id,
+			   sizeof(id)))
+			take_id(list[n].id, sizeof(list[n].id), id);
+		n++;
 	}
 	globfree(&g);
 	return n;

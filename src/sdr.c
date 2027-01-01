@@ -53,7 +53,6 @@
  * @web: serve the web page
  * @adsb: ADS-B in the terminal
  * @seconds: run time, s, 0: unlimited
- * @port: USB port, NULL: detect
  * @wav: write audio to this WAV file instead of the audio device, "-": stdout
  * @record: write raw I/Q samples to this file
  * @play: decode this recording, without a board
@@ -67,7 +66,6 @@ struct options {
 	bool web;
 	bool adsb;
 	double seconds;
-	const char *port;
 	const char *wav;
 	const char *record;
 	const char *play;
@@ -86,6 +84,8 @@ struct options {
  * @searched: time of the last search for the board, s after @start, -1: none
  * @told: time of the last publish(), s after @start
  * @shown: time of the last terminal update, s after @start
+ * @wanted: port selected on the page, empty: any
+ * @parked: disconnected on the page, until it connects again
  * @silent: consecutive read timeouts
  * @gone: terminated because the board was disconnected
  * @expect: expected sample count of the next frame, 0: unknown
@@ -105,6 +105,8 @@ struct radio {
 	double searched;
 	double told;
 	double shown;
+	char wanted[SERIAL_PATH];
+	bool parked;
 	int silent;
 	bool gone;
 	uint32_t expect;
@@ -295,6 +297,9 @@ static void publish(void)
 {
 	web.set = current_settings();
 	web.board = board.fd >= 0;
+	web.parked = radio.parked;
+	web.port = board.port;
+	memcpy(web.build, board.build, sizeof(web.build));
 	web.match = board.protocol == PROTOCOL;
 	memcpy(web.problem, board.problem, sizeof(web.problem));
 	web.antennas = board_has_antennas();
@@ -319,11 +324,36 @@ static void publish(void)
 	}
 }
 
+/* Connect or disconnect, as requested by the page. */
+static void apply_link(void)
+{
+	const bool same = !*web.want || !strcmp(web.want, board.port.path);
+
+	if (!web.link)
+		return;
+	board_cancel = false;
+	radio.parked = web.link == LINK_OFF;
+	memcpy(radio.wanted, web.want, sizeof(radio.wanted));
+	if (board.fd >= 0 && (radio.parked || !same)) {
+		board_stop();
+		board_close();
+	}
+	if (board.fd < 0) {
+		board.port.path[0] = 0;
+		board.problem[0] = 0;
+	}
+	radio.searched = -1;
+	web.link = LINK_NONE;
+	/* Before the search, which takes a while. */
+	publish();
+}
+
 static void serve_page(double now)
 {
 	unsigned int changed;
 
 	pthread_mutex_lock(&web_lock);
+	apply_link();
 	changed = web.changed;
 	web.changed = 0;
 	apply_sound(&web.set, changed);
@@ -340,7 +370,8 @@ static void serve_page(double now)
 /* The web page also runs without a board, the search is repeated every 1 s. */
 static void look_for_board(void)
 {
-	if (board_find(opt.port, corrected_dial(), radio.gain)) {
+	if (board_find(*radio.wanted ? radio.wanted : NULL, corrected_dial(),
+		       radio.gain)) {
 		radio.expect = 0;
 		radio.silent = 0;
 		if (sweep.on || board.job)
@@ -814,7 +845,7 @@ static int run_radio(void)
 		if (opt.web) {
 			now = seconds_now() - radio.start;
 			serve_page(now);
-			if (board.fd < 0 &&
+			if (board.fd < 0 && !radio.parked &&
 			    (radio.searched < 0 || now - radio.searched > 1)) {
 				look_for_board();
 				continue;
@@ -952,7 +983,7 @@ static bool take_value(char option, const char *value)
 		audio.volume = number(name, value, 0, 200, false) / 100;
 		return true;
 	case 'd':
-		opt.port = value;
+		board.search = value;
 		return true;
 	case 'P':
 		opt.web_port = number(name, value, 1, 65535, true);
@@ -1042,7 +1073,7 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN);
 #endif
 	atexit(clean_up);
-	if (!opt.web && !board_find(opt.port, corrected_dial(), radio.gain)) {
+	if (!opt.web && !board_find(NULL, corrected_dial(), radio.gain)) {
 		fputs("no board found, check the USB connection and the firmware, see docs/firmware-install.md\n",
 		      stderr);
 		return 1;

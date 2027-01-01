@@ -11,8 +11,10 @@
 
 #include "firmware/main/protocol.h"
 #include "firmware/main/tuning.h"
+#include "serial.h"
 #include "util.h"
 
+#define PORTS_MAX 16
 #define IF_KHZ 4000 /* offset of the wanted signal from the LO */
 
 /**
@@ -28,6 +30,8 @@
  * @settling: remaining frames in which a jump of the count is not a loss
  * @pieces: 802.11 frames received by the chip, or raw captures searched
  * @protocol: version reported by the firmware, 0: none, it is too old to do so
+ * @search: port or pattern given by the user, NULL: search all ports
+ * @port: the port in use, or the last one tried, empty if there is none
  * @build: source version of the firmware, empty if unknown
  * @features: FEATURE_... of the board
  * @restart: reason of the last restart of the board, empty if unknown
@@ -49,6 +53,8 @@ struct board {
 	int settling;
 	unsigned int pieces;
 	int protocol;
+	const char *search;
+	struct serial_port port;
 	char build[32];
 	int features;
 	char restart[24];
@@ -90,9 +96,10 @@ struct sweep {
 extern struct board board;
 extern struct sweep sweep;
 extern atomic_bool quit;
+extern atomic_bool board_cancel; /* end a search in progress */
 
 bool in_range(double khz);
-bool board_find(const char *port, double khz, int gain);
+bool board_find(const char *only, double khz, int gain);
 void board_close(void);
 void board_stop(void);
 struct frame *board_read(int ms);

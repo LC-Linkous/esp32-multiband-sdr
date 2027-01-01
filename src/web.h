@@ -73,11 +73,19 @@ enum {
 	SET_ANTENNA = 1 << 13,
 };
 
+/* Requests to connect, see struct web. */
+enum { LINK_NONE, LINK_ON, LINK_OFF };
+
 /**
  * struct web - state shared between the main loop and the server threads
  * @set: settings, pending or in use
  * @changed: SET_... flags of the pending settings
  * @ppm: crystal correction set by an rtl_tcp client, ppm
+ * @link: LINK_..., pending request to connect or to disconnect
+ * @want: port for LINK_ON, empty: any
+ * @parked: disconnected by the user, no board is searched
+ * @port: see struct board
+ * @build: version of the firmware
  * @board: a board is connected
  * @match: its firmware has the protocol version of this program
  * @problem: why there is no board, see struct board
@@ -104,6 +112,11 @@ struct web {
 	double ppm;
 	unsigned int pieces;
 	int gain_used;
+	int link;
+	char want[SERIAL_PATH];
+	bool parked;
+	struct serial_port port;
+	char build[sizeof(((struct board *)0)->build)];
 	bool board;
 	bool match;
 	char problem[sizeof(((struct board *)0)->problem)];
