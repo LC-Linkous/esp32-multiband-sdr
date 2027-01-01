@@ -15,7 +15,7 @@ tools are missing are skipped with a message: `python3` for the simulated board,
 | `tests/test.sh` | builds the program, also with sanitizers, and runs everything below |
 | `src/run --test` | the self-tests of the demodulators and decoders, with synthetic signals. Approx. 20 s |
 | `tests/tuning.c` | the table in `tuning.h` against the model in [Oscillator theory](oscillator-theory.md) |
-| `tests/host.py` | the host program with a simulated board: page, sweep, `rtl_tcp`, versions, audio, recordings |
+| `tests/host.py` | the host program with a simulated board: page, sweep, retuning, channel occupancy, slow connections, `rtl_tcp`, versions, audio, recordings |
 | `tests/fake_board.py` | the simulated board. Also useful by itself, to try the page without hardware |
 
 To work without hardware, on macOS or Linux:
@@ -29,7 +29,7 @@ It sends a constant carrier at 2440 MHz. On Windows, `tests/test.sh` runs in the
 
 ## The self-tests
 
-53 checks:
+58 checks:
 
 | Area | Checks | Content |
 |---|---:|---|
@@ -37,8 +37,8 @@ It sends a constant carrier at 2440 MHz. On Windows, `tests/test.sh` runs in the
 | ADS-B | 5 | noise only, messages at 24, 16 and 13 dB SNR, decoded fields |
 | Generic FSK | 5 | four packet formats, false packets in noise |
 | POCSAG | 7 | three baud rates with bit errors, numeric and tone-only messages, damaged codeword, noise only |
-| DMR | 11 | calls, text, positions, invalid position, weak signal, repeater, noise only, deinterleaver for voice |
-| APRS | 7 | plain, timed, compressed and Mic-E positions, weather data, message, noise only |
+| DMR | 12 | calls, text, positions, invalid position, messages of a manufacturer, weak signal, repeater, noise only, deinterleaver for voice |
+| APRS | 11 | plain, timed, approximate, compressed and Mic-E positions, objects, items, weather data, message, noise only |
 | 802.11 | 5 | block ack, VHT header, truncated beacon, frame of the chip, noise only |
 | Remote ID | 1 | synthetic packets |
 
