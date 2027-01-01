@@ -6,6 +6,7 @@
 #define _UTIL_H
 
 #include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -40,6 +41,7 @@ int utf8_valid(const uint8_t *s, int n);
 double seconds_now(void);
 double unix_time(void);
 double from_minutes(double v);
+bool read_number(const char *s, double lo, double hi, double *out);
 
 static inline double clamp(double v, double lo, double hi)
 {

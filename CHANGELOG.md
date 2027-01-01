@@ -43,6 +43,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - `-R FILE -w -` created a file named `-` instead of writing to the standard output.
 - Volume and mute had no effect with `-w -`. WAV files are still written at full level.
 - Errors when writing audio, such as a full disk or a closed pipe, were ignored or ended the program without restoring the terminal.
+- Invalid option values, such as `-g foo` or `-P 80x`, were accepted as 0 or in part. The program now names the option and the valid range.
 
 ## Start of the fork, 2026-12-31
 

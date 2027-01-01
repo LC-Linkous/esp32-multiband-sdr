@@ -508,15 +508,6 @@ static const struct order orders[] = {
 	{ "fine", 0, AS_SWITCH, 0, 1, PLACE(fine) },
 };
 
-/* Return: false unless @s is a number from @lo to @hi. Rejects NaN. */
-static bool read_number(const char *s, double lo, double hi, double *out)
-{
-	char *end;
-
-	*out = strtod(s, &end);
-	return end != s && !*end && *out >= lo && *out <= hi;
-}
-
 /* Parse the value of a parameter. Return: false if it is invalid. */
 static bool read_order(const struct order *o, const char *value,
 		       struct settings *s)

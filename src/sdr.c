@@ -875,18 +875,35 @@ static int print_usage(void)
 	return 2;
 }
 
+/* Parse the number of an option. Exits if it is invalid. */
+static double number(const char *name, const char *value, double lo, double hi,
+		     bool whole)
+{
+	double v;
+
+	if (read_number(value, lo, hi, &v) && (!whole || v == floor(v)))
+		return v;
+	fprintf(stderr, "%s %s: expected a %snumber from %g to %g\n", name,
+		value, whole ? "whole " : "", lo, hi);
+	exit(2);
+}
+
 /* Parse an option with a value. Return: false if the option is unknown. */
 static bool take_value(char option, const char *value)
 {
+	const char name[] = { '-', option, 0 };
+
 	switch (option) {
 	case 'g':
-		radio.gain = strcmp(value, "auto") ? atoi(value) : -1;
+		radio.gain = -1;
+		if (strcmp(value, "auto"))
+			radio.gain = number(name, value, 0, GAIN_MAX, true);
 		return true;
 	case 'p':
-		radio.ppm = atof(value);
+		radio.ppm = number(name, value, -200, 200, false);
 		return true;
 	case 'o':
-		board.offset = clamp(atof(value), -45, 45);
+		board.offset = number(name, value, -45, 45, false);
 		return true;
 	case 'w':
 		opt.wav = value;
@@ -898,19 +915,19 @@ static bool take_value(char option, const char *value)
 		opt.play = value;
 		return true;
 	case 't':
-		opt.seconds = atof(value);
+		opt.seconds = number(name, value, 0, 1e9, false);
 		return true;
 	case 'v':
-		audio.volume = atof(value) / 100;
+		audio.volume = number(name, value, 0, 200, false) / 100;
 		return true;
 	case 'd':
 		opt.port = value;
 		return true;
 	case 'P':
-		opt.web_port = atoi(value);
+		opt.web_port = number(name, value, 1, 65535, true);
 		return true;
 	case 'T':
-		opt.rtl_port = atoi(value);
+		opt.rtl_port = number(name, value, 1, 65535, true);
 		return true;
 	default:
 		return false;
@@ -926,7 +943,8 @@ static bool take_word(const char *word)
 		opt.adsb = true;
 		opt.mhz = ADSB_KHZ / 1e3;
 	} else if (*word >= '0' && *word <= '9') {
-		opt.mhz = atof(word);
+		opt.mhz = number("frequency in MHz", word, 0, DIAL_MAX / 1e3,
+				 false);
 	} else {
 		opt.mode = mode_by_name(word);
 		return opt.mode < MODES;
@@ -955,12 +973,7 @@ static bool take_arguments(int argc, char **argv)
 	return true;
 }
 
-static bool is_port(int port)
-{
-	return port >= 1 && port <= 65535;
-}
-
-/* Set defaults and check ranges. Return: false if a value is invalid. */
+/* Set defaults. Return: false if the frequency is not in any range. */
 static bool check_options(void)
 {
 	if (opt.web && !opt.mhz) {
@@ -971,9 +984,7 @@ static bool check_options(void)
 	if (opt.mode < 0)
 		opt.mode = AM;
 	radio.khz = opt.mhz * 1e3;
-	return in_range(radio.khz) && radio.gain >= -1 &&
-	       radio.gain <= GAIN_MAX && is_port(opt.web_port) &&
-	       is_port(opt.rtl_port);
+	return in_range(radio.khz);
 }
 
 int main(int argc, char **argv)

@@ -4,6 +4,7 @@
  */
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -100,4 +101,13 @@ double from_minutes(double v)
 	const double degrees = floor(v / 100);
 
 	return degrees + (v - degrees * 100) / 60;
+}
+
+/* Return: false unless @s is a number from @lo to @hi. Rejects NaN. */
+bool read_number(const char *s, double lo, double hi, double *out)
+{
+	char *end;
+
+	*out = strtod(s, &end);
+	return end != s && !*end && *out >= lo && *out <= hi;
 }
