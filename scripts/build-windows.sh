@@ -4,8 +4,8 @@
 # Build the ready-made Windows program of a release, on Linux:
 #
 #	sudo apt install gcc-mingw-w64-x86-64 python3 curl
-#	scripts/build-firmware.sh v0.4.0
-#	scripts/build-windows.sh v0.4.0
+#	scripts/build-firmware.sh v0.5.0
+#	scripts/build-windows.sh v0.5.0
 #
 # The result is a zip file in the folder build, with everything needed to flash
 # the board and to run the program. It requires no installation. To flash, it
@@ -15,7 +15,7 @@ set -e
 
 version=${1-}
 if [ $# != 1 ] || ! [[ $version =~ ^v[0-9][0-9A-Za-z.-]*$ ]]; then
-	echo "usage: scripts/build-windows.sh VERSION, for example v0.4.0" >&2
+	echo "usage: scripts/build-windows.sh VERSION, for example v0.5.0" >&2
 	exit 2
 fi
 
@@ -72,7 +72,7 @@ cp src/index.html src/bands.js "$dir"
 # Text files for Windows: CRLF line endings.
 sed 's/$/\r/' LICENSE >"$dir/LICENSE.txt"
 sed 's/$/\r/' "$notices" >"$dir/LICENSE-mingw-w64.txt"
-for script in flash-board.bat run-sdr.bat; do
+for script in flash-board.bat run-sdr.bat diagnose.bat; do
 	sed 's/\r$//; s/$/\r/' "windows/$script" >"$dir/$script"
 done
 sed 's/$/\r/' >"$dir/README.txt" <<EOF
@@ -83,6 +83,8 @@ esp32-multiband-sdr $version for Windows 10 and 11, 64 bit. Receive only.
    two USB ports, use the one marked UART.
 3. Double-click run-sdr.bat. The page opens in your browser. If the board has
    two USB ports, use the one marked USB.
+
+To check the board and write a report to send: diagnose.bat.
 
 Instructions, source code and help:
 https://github.com/LC-Linkous/esp32-multiband-sdr

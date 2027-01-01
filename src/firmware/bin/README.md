@@ -4,6 +4,7 @@
 
 | Version | Date | Tested on a board |
 |---|---|---|
+| [v0.5.0](v0.5.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 | [v0.4.0](v0.4.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 | [v0.3.0](v0.3.0) | 1 January 2027 | not yet |
 

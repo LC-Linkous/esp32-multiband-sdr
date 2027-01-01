@@ -13,7 +13,7 @@ rem flash-board.bat and run-sdr.bat do the same as --local if the files are miss
 rem or older than this repository.
 
 setlocal
-set "version=v0.4.0"
+set "version=v0.5.0"
 set "name=esp32-multiband-sdr-windows-%version%.zip"
 set "url=https://github.com/LC-Linkous/esp32-multiband-sdr/releases/download/%version%/%name%"
 set "status=1"
