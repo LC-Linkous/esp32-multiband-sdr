@@ -229,7 +229,9 @@ Open the section **Record** at the left:
 | **Record raw signal** | everything in the received 100 kHz, as [SigMF](https://sigmf.org) archive. For decoding again, or for other SDR programs | 24 MB per minute |
 | **Picture**, **Spectrum**, **Packets** | what is shown now, as PNG or CSV. Your browser saves these | small |
 
-Recordings are in the folder `recordings`, next to the program: `windows\recordings` or `src/recordings`. The page lists them for download. A red
+Recordings are in the folder `recordings`, next to the program: `windows\recordings` or `src/recordings`. To use another folder, enter its full path
+under **Folder** and press **Use**. In the Windows Explorer, a right click on the folder and *Copy as path* gives you the path. The choice is kept,
+and **Default** undoes it. The page lists the recordings for download. A red
 mark at the top shows that a recording is running, also if you close the page. In the wide view and during scans, it pauses. To decode a raw
 recording again: `windows\sdr.exe -R FILE`, or `src/run -R FILE`.
 
@@ -251,6 +253,8 @@ are few results from real boards so far. It has levels and counts only, no names
 
 ### Known issues
 
+- **The sound goes on after I close the page.** The program plays it, not the page, so that you can listen without the page. Press **Mute**, or
+  close the program.
 - **The frequency changes when I drag something.** Clicking or dragging in the spectrum or the waterfall tunes the receiver. The sections on
   the left open and close, but cannot be moved. Press **Back** to return to the previous frequency, and **Lock** to keep it.
 - **Firmware v0.2.0 did not connect to the XIAO.** Use v0.3.0 or later. To replace v0.2.0, hold **B**, press **R**, release **B**, then flash.
@@ -312,9 +316,11 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | Controls at the left | button *Tuner* | *Hide controls* and *Show controls*. Only two sections are open at the start |
 | Type a frequency | in MHz | with or without a unit: `446.00625`, `1.09 GHz`, `433920 kHz` |
 | Accidental tuning | | *Lock* against it, *Back* to the previous frequency |
-| Presets | built in | also your own, with names |
+| Presets | built in | also your own, with names, in a separate group |
+| Sound | volume and mute | grouped, with the line *Now listening to*, or the reason why there is no sound |
+| Frequencies that the chip cannot tune to | empty in the wide view | shaded and labeled |
 | Overview of all bands at the bottom | a click opens the band plan | a click tunes to the band, dragging opens a part in the wide view. The bands that can be received have more room |
-| Record sound or the raw signal | options of the command line | buttons on the page, with a list of the files |
+| Record sound or the raw signal | options of the command line | buttons on the page, with a list of the files, in a folder of your choice |
 | Format of raw recordings | its own | also [SigMF](https://sigmf.org), which other programs can read |
 | Save a picture, the spectrum or the packets | no | yes, as PNG and CSV |
 | Status line | numbers | words, with the numbers in a tooltip |

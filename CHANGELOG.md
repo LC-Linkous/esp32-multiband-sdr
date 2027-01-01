@@ -49,6 +49,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Bands at the bottom of the page: a click tunes, dragging opens that part in the wide view. Before, a click opened the band plan.
 - Frequencies can be typed with a unit, and the unit is shown.
 - README: list of the differences of the page, badges for the status and for board reports.
+- Recordings: another folder can be chosen on the page. The choice is kept.
+- The page says which frequency you are listening to, or why there is no sound. This is in one group with the mute button and the volume.
+- The wide view labels the parts that the chip cannot tune to. Before, they were empty without a reason.
 
 ### Changed
 
@@ -67,6 +70,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - README: new badges, tag line and screenshot.
 - The button *Tuner* is now *Hide controls* and *Show controls*, at the left. Its name did not say that it hides the controls.
 - Bands at the bottom of the page: what the board can receive has more room, the part below 300 MHz less.
+- Saved and built-in presets are separate groups with a label.
 
 ### Fixed
 
