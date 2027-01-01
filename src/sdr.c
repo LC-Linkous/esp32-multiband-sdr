@@ -9,6 +9,7 @@
  * samples from the board and generates audio. The web server, the rtl_tcp
  * server and the audio device run in separate threads.
  */
+#include <ctype.h>
 #include <math.h>
 #include <pthread.h>
 #include <signal.h>
@@ -298,6 +299,10 @@ static void order_board(unsigned int changed)
 /* Copy the current state to @web. */
 static void publish(void)
 {
+	int i;
+
+	for (i = 0; i < KEEPS; i++)
+		web.keep[i] = keep_status(i);
 	web.set = current_settings();
 	web.board = board.fd >= 0;
 	web.parked = radio.parked;
@@ -324,6 +329,27 @@ static void publish(void)
 	if (sweep.on) {
 		web.sweeps = sweep.count;
 		memcpy(web.wide, sweep.level, sizeof(web.wide));
+	}
+}
+
+/* Start and stop recordings, as requested by the page. */
+static void apply_record(void)
+{
+	char mode[8];
+	int i, k;
+
+	snprintf(mode, sizeof(mode), "%s", mode_names[demod.mode]);
+	for (k = 0; mode[k]; k++)
+		mode[k] = tolower((unsigned char)mode[k]);
+	for (i = 0; i < KEEPS; i++) {
+		if (!web.record[i])
+			continue;
+		if (web.record[i] == RECORD_START)
+			keep_start(i, web_recordings(), radio.khz, mode);
+		else
+			keep_stop(i);
+		web.record[i] = 0;
+		radio.told = -1;
 	}
 }
 
@@ -357,6 +383,7 @@ static void serve_page(double now)
 
 	pthread_mutex_lock(&web_lock);
 	apply_link();
+	apply_record();
 	changed = web.changed;
 	web.changed = 0;
 	apply_sound(&web.set, changed);
@@ -646,6 +673,7 @@ static void make_sound(const struct frame *f)
 			continue;
 		/* Decoded DMR voice, if any, replaces the demodulated audio. */
 		voice_sample(&a);
+		keep_sound(audio_to_int(a));
 		if (radio.wav) {
 			if (radio.wav == stdout)
 				a = pipe_volume(a);
@@ -730,9 +758,12 @@ static bool take_samples(void)
 	count_lost(f);
 	if (opt.web)
 		feed_page(f);
-	if (!board.silent && !board.settling)
+	if (!board.silent && !board.settling) {
 		record_samples(f->iq, true_center(), radio.khz);
+		keep_iq(f->iq, FRAME, true_center(), radio.khz);
+	}
 	make_sound(f);
+	keep_check();
 	if (!check_wav())
 		return false;
 	if (f->load > radio.load_max)
@@ -860,6 +891,8 @@ static int run_radio(void)
 	}
 	wav_finish();
 	record_finish();
+	keep_stop(KEEP_SOUND);
+	keep_stop(KEEP_IQ);
 	fputc('\n', stderr);
 	return radio.gone || radio.failed;
 }
@@ -882,6 +915,22 @@ static void on_signal(int number)
 {
 	quit = true;
 }
+
+#ifdef _WIN32
+/*
+ * The window is closed, or the user logs off. Windows ends the program when this
+ * function returns, or after 5 s. Until then, the main loop can complete files
+ * and stop the board. It ends the program before the time is over.
+ */
+static BOOL WINAPI on_close(DWORD event)
+{
+	if (event == CTRL_C_EVENT)
+		return FALSE;
+	quit = true;
+	Sleep(4500);
+	return TRUE;
+}
+#endif
 
 static void clean_up(void)
 {
@@ -1078,7 +1127,9 @@ int main(int argc, char **argv)
 	demod_set_mode(opt.mode);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
-#ifndef _WIN32
+#ifdef _WIN32
+	SetConsoleCtrlHandler(on_close, TRUE);
+#else
 	/* Report a closed pipe or connection instead of ending silently. */
 	signal(SIGPIPE, SIG_IGN);
 #endif

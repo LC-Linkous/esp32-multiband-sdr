@@ -2,11 +2,16 @@
 /*
  * Recording of raw I/Q samples, and decoding of such recordings.
  *
+ * Recordings made on the page are SigMF archives, see keep.c. They can be decoded
+ * as well.
+ *
  * Permits repeated decoding of a signal without receiver and transmitter. The
  * data rate is 413 kB/s.
  */
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio.h"
@@ -78,6 +83,132 @@ void record_finish(void)
 		(double)pieces * RECORD_SAMPLES / FS);
 }
 
+/**
+ * struct source - recording that is being decoded
+ * @file: the file, at the next samples
+ * @sigmf: SigMF archive, otherwise blocks of struct piece
+ * @left: number of samples that follow, SigMF only
+ * @at: index of the next sample
+ * @meta: description, contains the frequencies
+ * @next: position in @meta after the last tuning that was read
+ * @next_at: index of the sample from which that tuning applies
+ * @middle: its center frequency, kHz
+ * @dial: its tuned frequency, kHz
+ */
+struct source {
+	FILE *file;
+	bool sigmf;
+	unsigned long long left;
+	unsigned long long at;
+	char *meta;
+	const char *next;
+	unsigned long long next_at;
+	double middle;
+	double dial;
+};
+
+/* Number that follows a name in the JSON. Return: false if there is none. */
+static bool number_after(const char *p, const char *end, const char *name,
+			 double *to)
+{
+	p = strstr(p, name);
+	if (!p || (end && p > end))
+		return false;
+	p += strlen(name);
+	p += strspn(p, " \t\r\n:");
+	*to = strtod(p, NULL);
+	return true;
+}
+
+/* Read the next tuning from the description. */
+static void next_tuning(struct source *s)
+{
+	static const char start[] = "\"core:sample_start\"";
+	const char *p = s->next ? strstr(s->next, start) : NULL, *end;
+	double v;
+
+	s->next_at = -1;
+	s->next = NULL;
+	if (!p)
+		return;
+	end = strchr(p, '}');
+	if (number_after(p, end, start, &v))
+		s->next_at = v;
+	if (number_after(p, end, "\"core:frequency\"", &v))
+		s->middle = s->dial = v / 1e3;
+	if (number_after(p, end, "\"esp32mb:dial\"", &v))
+		s->dial = v / 1e3;
+	s->next = end;
+}
+
+#define TAR_BLOCK 512
+
+/* Find both files of the archive. Return: false if it is not usable. */
+static bool open_sigmf(struct source *s)
+{
+	char h[TAR_BLOCK + 1] = "";
+	unsigned long long size, blocks;
+	long data = -1, n;
+	double rate = 0;
+
+	rewind(s->file);
+	while (fread(h, TAR_BLOCK, 1, s->file) == 1 && h[0]) {
+		h[99] = 0;
+		size = strtoull(h + 124, NULL, 8);
+		blocks = (size + TAR_BLOCK - 1) / TAR_BLOCK;
+		if (strstr(h, ".sigmf-data")) {
+			data = ftell(s->file);
+			s->left = size / 4;
+		} else if (strstr(h, ".sigmf-meta") && !s->meta &&
+			   size < 50000000) {
+			s->meta = calloc(1, size + 1);
+			n = ftell(s->file);
+			if (!s->meta ||
+			    fread(s->meta, 1, size, s->file) != size)
+				return false;
+			fseek(s->file, n, SEEK_SET);
+		}
+		if (blocks > LONG_MAX / TAR_BLOCK ||
+		    fseek(s->file, blocks * TAR_BLOCK, SEEK_CUR))
+			return false;
+	}
+	if (data < 0 || !s->meta || !strstr(s->meta, "\"ci16_le\"") ||
+	    !number_after(s->meta, NULL, "\"core:sample_rate\"", &rate) ||
+	    rate != FS)
+		return false;
+	s->next = s->meta;
+	next_tuning(s);
+	s->sigmf = true;
+	return !fseek(s->file, data, SEEK_SET);
+}
+
+static bool open_source(struct source *s)
+{
+	char magic[sizeof(MAGIC)] = "";
+
+	if (fread(magic, strlen(MAGIC), 1, s->file) != 1)
+		return false;
+	return !strcmp(magic, MAGIC) || open_sigmf(s);
+}
+
+/* Return: false at the end of the recording. */
+static bool read_piece(struct source *s, struct piece *p)
+{
+	if (!s->sigmf)
+		return fread(p, sizeof(*p), 1, s->file) == 1;
+	if (s->left < RECORD_SAMPLES ||
+	    fread(p->iq, sizeof(p->iq), 1, s->file) != 1)
+		return false;
+	while (s->next_at <= s->at) {
+		p->middle = s->middle;
+		p->dial = s->dial;
+		next_tuning(s);
+	}
+	s->at += RECORD_SAMPLES;
+	s->left -= RECORD_SAMPLES;
+	return true;
+}
+
 static void print_packet(FILE *out, const struct packet_entry *p,
 			 double seconds)
 {
@@ -108,7 +239,7 @@ static void print_packet(FILE *out, const struct packet_entry *p,
 int record_play(const char *path, const char *wav)
 {
 	const int16_t silence[RECORD_SAMPLES][2] = { { 0 } };
-	char magic[sizeof(MAGIC)] = "";
+	struct source source = { 0 };
 	unsigned int shown = 0;
 	struct piece p = { 0 };
 	FILE *f = fopen(path, "rb");
@@ -124,7 +255,8 @@ int record_play(const char *path, const char *wav)
 		fprintf(stderr, "%s: %s\n", path, strerror(errno));
 		return 1;
 	}
-	if (fread(magic, strlen(MAGIC), 1, f) != 1 || strcmp(magic, MAGIC)) {
+	source.file = f;
+	if (!open_source(&source)) {
 		fprintf(stderr, "%s is not a recording\n", path);
 		fclose(f);
 		return 1;
@@ -140,7 +272,7 @@ int record_play(const char *path, const char *wav)
 	}
 	/* Append 2 s of zero samples to terminate calls and packets. */
 	for (n = 0; rest; n++) {
-		if (fread(&p, sizeof(p), 1, f) != 1) {
+		if (!read_piece(&source, &p)) {
 			memcpy(p.iq, silence, sizeof(p.iq));
 			rest--;
 		}
@@ -155,6 +287,7 @@ int record_play(const char *path, const char *wav)
 				     (double)n * RECORD_SAMPLES / FS);
 	}
 	fclose(f);
+	free(source.meta);
 	if (sound) {
 		if (!pipe) {
 			rewind(sound);

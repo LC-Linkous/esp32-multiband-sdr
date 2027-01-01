@@ -11,6 +11,9 @@
 # Optional library for DMR voice
 /src/mbelib
 
+# Recordings made on the page
+/src/recordings/
+
 # Reports of the diagnostics
 esp32-diagnostics-*.txt
 

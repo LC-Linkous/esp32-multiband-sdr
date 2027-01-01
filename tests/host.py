@@ -15,6 +15,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tarfile
+import wave
 import time
 import urllib.error
 import urllib.request
@@ -130,6 +132,86 @@ def test_problem():
     p = start(Board(), "-w", "/dev/null", "web")
     check("no problem with a good board", wait_for(
         lambda: state()["board"] and not state()["problem"]), end(p))
+
+
+def test_page_recording(folder):
+    """Record on the page, download, read the file, and decode it again."""
+    def record(what):
+        request("/record?" + what, True)
+
+    def rec(i):
+        return state()["rec"][i]
+
+    saved = os.path.join(os.path.dirname(os.path.abspath(program)),
+                         "recordings")
+    before = set(os.listdir(saved)) if os.path.isdir(saved) else set()
+    board = Board()
+    p = start(board, "-w", "/dev/null", "web", "2440", "cw")
+    wait_for(lambda: state()["board"])
+    record("iq=1")
+    record("sound=1")
+    good = wait_for(lambda: rec(0)["seconds"] > 1 and rec(1)["seconds"] > 1)
+    request("/set?khz=2440010", True)
+    at = rec(1)["seconds"]
+    good = good and wait_for(lambda: rec(1)["seconds"] > at + 0.5)
+    record("iq=0")
+    record("sound=0")
+    good = good and wait_for(lambda: not rec(0)["on"] and not rec(1)["on"])
+    check("recording: sound and samples", good, state()["rec"])
+    sound, iq = rec(0)["name"], rec(1)["name"]
+    names = {f["name"] for f in json.loads(request("/recordings"))["files"]}
+    check("recording: list", {sound, iq} <= names and not names & {"."}, names)
+
+    def load(name):
+        url = f"http://127.0.0.1:{port}/recording?" + name
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return r.read()
+
+    path = os.path.join(folder, "page.wav")
+    with open(path, "wb") as f:
+        f.write(load(sound))
+    with wave.open(path) as w:
+        check("recording: WAV file", w.getframerate() == 48000 and
+              w.getnframes() > 48000 * 0.9 and
+              any(w.readframes(w.getnframes())), w.getparams())
+
+    path = os.path.join(folder, "page.sigmf")
+    with open(path, "wb") as f:
+        f.write(load(iq))
+    with tarfile.open(path) as t:
+        inside = {n.split(".")[-1]: t.extractfile(n).read()
+                  for n in t.getnames()}
+    meta = json.loads(inside["sigmf-meta"])
+    places = meta["captures"]
+    check("recording: SigMF file",
+          len(inside["sigmf-data"]) == round(rec(1)["bytes"]) and
+          meta["global"]["core:datatype"] == "ci16_le" and
+          [round(c["esp32mb:dial"]) for c in places] ==
+          [2440000000, 2440010000] and places[0]["core:sample_start"] == 0
+          and 0 < places[1]["core:sample_start"], meta)
+    r = subprocess.run([program, "-R", path], capture_output=True, text=True,
+                       timeout=60)
+    check("recording: decoded again", r.returncode == 0 and
+          "packets" in r.stderr, r.stderr)
+
+    def refused(name):
+        try:
+            load(name)
+        except urllib.error.HTTPError as e:
+            return e.code == 404
+        return False
+
+    check("recording: no other files", all(refused(n) for n in (
+        "../index.html", "index.html", "iq-/../../sdr.wav", "", "iq-..wav",
+        "iq-%2e%2e%2fa.wav")))
+    record("iq=1")
+    wait_for(lambda: rec(1)["seconds"] > 0.3)
+    last = os.path.join(saved, rec(1)["name"])
+    end(p)
+    check("recording: complete at the end of the program",
+          tarfile.is_tarfile(last) and len(tarfile.open(last).getnames()) == 2)
+    for name in set(os.listdir(saved)) - before:
+        os.remove(os.path.join(saved, name))
 
 
 def test_swap(folder):
@@ -456,6 +538,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test_web()
     test_cut()
     test_problem()
+    test_page_recording(tmp)
     test_swap(tmp)
     test_antenna()
     test_occupancy()

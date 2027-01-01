@@ -148,7 +148,7 @@ is around it: the start of the firmware, the connection between board and host, 
 | `rtl_tcp` | a second client waits | a second client is rejected |
 | Tests | self-tests in the program | also a simulated board, see [Test coverage](test-coverage.md) |
 
-None of this has run on a real board or on macOS yet, see [Tested](firmware-install.md#tested).
+Most of this has not run on a real board yet, and nothing on macOS, see [Tested](firmware-install.md#tested).
 
 ### The full system now
 
@@ -180,6 +180,7 @@ Two files separate the operating systems from the rest:
 
 | File | Job | Windows | macOS | Linux |
 |---|---|---|---|---|
+| `keep.c` | recordings started on the page: WAV and SigMF |
 | `serial.c` | find, open, read and write the USB port, read the serial number (not on macOS) | by USB ID | tries every `/dev/cu.usbmodem*` | by USB ID |
 | `net.c` | sockets | Winsock | BSD sockets | BSD sockets |
 | `audio.c` | sound output | waveOut | AudioToolbox | the program `aplay` |
@@ -195,6 +196,11 @@ The decoders and the signal processing are plain C and the same everywhere. They
 3. It sends `XW_HEALTH?`, if the firmware knows it. If the receiver did not start, the terminal and the page show the reason.
 4. It tunes and waits up to 2 s for samples. If there are none, the next port is tried.
 5. If the versions differ, the terminal and the page say which side to update.
+
+**Recordings:** the page sends `/record`. The main loop writes the files in `keep.c`, in the folder `recordings` next to the program, so that
+they continue while the page is closed. Raw samples become a SigMF archive: a tar file with the samples first, then their description with every
+change of the frequency. The page gets the list from `/recordings` and the files from `/recording`. Only names that the program itself gives are
+accepted. `-R` reads both formats, see `record.c`.
 
 **Changing the board:** the page asks for `/boards`, the ports with their serial numbers, and sends `/link` with one of them, or to disconnect.
 The main loop then closes the port and searches again. A port that the user has chosen has priority as long as it exists. After *Disconnect*,

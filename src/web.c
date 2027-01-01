@@ -9,7 +9,11 @@
  * Host header must match (DNS rebinding), and POST /set requires the header
  * X-Sdr, which other origins cannot send without CORS permission.
  */
+/* Sizes of files over 2 GB, also on Windows. */
+#define _FILE_OFFSET_BITS 64
+
 #include <complex.h>
+#include <dirent.h>
 #include <limits.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -18,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #ifdef __APPLE__
@@ -191,32 +196,45 @@ void spectrum_feed(const int16_t iq[][2], int n)
  * Responses
  */
 
-static void answer(int fd, const char *status, const char *type,
-		   const char *body, size_t n)
+/* Send the header. @extra: further lines. Return: false on error. */
+static bool answer_head(int fd, const char *status, const char *type,
+			unsigned long long n, const char *extra)
 {
-	char buf[400];
+	char buf[600];
 	struct text h = { .buf = buf, .size = sizeof(buf) };
-	int sent;
 
 	text_add(&h, "HTTP/1.1 %s\r\n", status);
 	text_add(&h, "Content-Type: %s\r\n", type);
-	text_add(&h, "Content-Length: %zu\r\n", n);
+	text_add(&h, "Content-Length: %llu\r\n", n);
+	text_add(&h, "%s", extra);
 	text_add(&h, "Cache-Control: no-store\r\n");
 	text_add(&h, "Connection: close\r\n");
 	text_add(&h, "X-Content-Type-Options: nosniff\r\n");
 	text_add(&h, "Content-Security-Policy: ");
 	text_add(&h, "default-src 'self' 'unsafe-inline'; img-src data:; ");
 	text_add(&h, "frame-ancestors 'none'\r\n\r\n");
-	if (net_send(fd, buf, h.len) != (int)h.len)
-		return;
+	return net_send(fd, buf, h.len) == (int)h.len;
+}
+
+static bool send_all(int fd, const char *body, size_t n)
+{
+	int sent;
 
 	while (n) {
 		sent = net_send(fd, body, n);
 		if (sent <= 0)
-			return;
+			return false;
 		body += sent;
 		n -= sent;
 	}
+	return true;
+}
+
+static void answer(int fd, const char *status, const char *type,
+		   const char *body, size_t n)
+{
+	if (answer_head(fd, status, type, n, ""))
+		send_all(fd, body, n);
 }
 
 static void answer_text(int fd, const char *status)
@@ -273,7 +291,7 @@ static void send_state(int fd)
 	struct web *w;
 	int i;
 
-	if (!text_alloc(fd, &t, SPECTRUM * 9 + 2500))
+	if (!text_alloc(fd, &t, SPECTRUM * 9 + 3500))
 		return;
 	w = web_copy();
 	if (!w) {
@@ -290,6 +308,17 @@ static void send_state(int fd)
 	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
 		 json_bool(w->match));
 	text_add(&t, ",\"problem\":\"%s\"", w->board ? "" : w->problem);
+	text_add(&t, ",\"rec\":[");
+	for (i = 0; i < KEEPS; i++) {
+		text_add(&t, "%s{\"on\":%s,\"seconds\":%.1f,\"bytes\":%.0f",
+			 i ? "," : "", json_bool(w->keep[i].on),
+			 w->keep[i].seconds, w->keep[i].bytes);
+		text_add(&t, ",\"name\":\"%s\",\"problem\":\"",
+			 w->keep[i].name);
+		text_add_quoted(&t, w->keep[i].problem);
+		text_add(&t, "\"}");
+	}
+	text_add(&t, "]");
 	text_add(&t, ",\"parked\":%s,\"port\":\"", json_bool(w->parked));
 	text_add_quoted(&t, w->port.path);
 	text_add(&t, "\",\"id\":\"%s\",\"build\":\"", w->port.id);
@@ -831,12 +860,134 @@ static bool take_link(char *args)
 	return true;
 }
 
+/* Folder of the recordings. */
+const char *web_recordings(void)
+{
+	static char dir[PATH_MAX + 32];
+
+	snprintf(dir, sizeof(dir), "%s/recordings", page_dir);
+	return dir;
+}
+
+/* Only names as given by keep_start(): nothing else can be read. */
+static bool is_recording(const char *name)
+{
+	const char *end = strrchr(name, '.');
+
+	return (!strncmp(name, "iq-", 3) || !strncmp(name, "sound-", 6)) &&
+	       name[strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+				 "abcdefghijklmnopqrstuvwxyz0123456789.-")] ==
+		       0 &&
+	       !strstr(name, "..") && end && strlen(name) < 80 &&
+	       (!strcmp(end, ".sigmf") || !strcmp(end, ".wav"));
+}
+
+static bool recording_size(const char *name, unsigned long long *size)
+{
+	char path[PATH_MAX + 120];
+	struct stat st;
+
+	snprintf(path, sizeof(path), "%s/%s", web_recordings(), name);
+	if (stat(path, &st) || !S_ISREG(st.st_mode))
+		return false;
+	*size = st.st_size;
+	return true;
+}
+
+/* GET /recordings: the folder and its files. */
+static void send_recordings(int fd)
+{
+	unsigned long long size;
+	const char *comma = "";
+	struct dirent *e;
+	struct text t;
+	DIR *dir;
+
+	if (!text_alloc(fd, &t, 200000))
+		return;
+	text_add(&t, "{\"folder\":\"");
+	text_add_quoted(&t, web_recordings());
+	text_add(&t, "\",\"files\":[");
+	dir = opendir(web_recordings());
+	while (dir && (e = readdir(dir)) && t.len < t.size - 1000) {
+		if (!is_recording(e->d_name) ||
+		    !recording_size(e->d_name, &size))
+			continue;
+		text_add(&t, "%s{\"name\":\"%s\",\"bytes\":%llu}", comma,
+			 e->d_name, size);
+		comma = ",";
+	}
+	if (dir)
+		closedir(dir);
+	text_add(&t, "]}");
+	answer_json(fd, &t);
+	free(t.buf);
+}
+
+/* GET /recording?NAME: download. */
+static void send_recording(int fd, const char *name)
+{
+	char path[PATH_MAX + 120], extra[200], buf[65536];
+	unsigned long long size;
+	size_t n;
+	FILE *f;
+
+	if (!name || !is_recording(name) || !recording_size(name, &size)) {
+		answer_text(fd, "404 Not Found");
+		return;
+	}
+	snprintf(path, sizeof(path), "%s/%s", web_recordings(), name);
+	f = fopen(path, "rb");
+	if (!f) {
+		answer_text(fd, "404 Not Found");
+		return;
+	}
+	snprintf(extra, sizeof(extra),
+		 "Content-Disposition: attachment; filename=\"%s\"\r\n", name);
+	if (answer_head(fd, "200 OK", "application/octet-stream", size,
+			extra)) {
+		/* The file can grow in the meantime: send @size bytes. */
+		while (size) {
+			n = fread(buf, 1,
+				  size < sizeof(buf) ? size : sizeof(buf), f);
+			if (!n || !send_all(fd, buf, n))
+				break;
+			size -= n;
+		}
+	}
+	fclose(f);
+}
+
+/* POST /record?sound=1, sound=0, iq=1 or iq=0. */
+static bool take_record(const char *args)
+{
+	const char *const names[KEEPS] = { "sound=", "iq=" };
+	size_t n;
+	int i;
+
+	for (i = 0; i < KEEPS; i++) {
+		n = strlen(names[i]);
+		if (strncmp(args, names[i], n) ||
+		    (strcmp(args + n, "0") && strcmp(args + n, "1")))
+			continue;
+		pthread_mutex_lock(&web_lock);
+		web.record[i] = args[n] == '1' ? RECORD_START : RECORD_STOP;
+		pthread_mutex_unlock(&web_lock);
+		return true;
+	}
+	return false;
+}
+
 static void answer_get(int fd, const char *path, const char *args)
 {
 	if (!strcmp(path, "/state"))
 		send_state(fd);
 	else if (!strcmp(path, "/boards"))
 		send_boards(fd);
+	else if (!strcmp(path, "/recordings"))
+		send_recordings(fd);
+	else if (!strcmp(path, "/recording"))
+		send_recording(fd, args);
 	else if (!strcmp(path, "/sweep"))
 		send_sweep(fd);
 	else if (!strcmp(path, "/aircraft"))
@@ -870,14 +1021,19 @@ static void answer_request(int fd, char *request)
 
 	if (!known) {
 		answer_text(fd, "403 Forbidden");
-	} else if (!strcmp(path, "/set") || !strcmp(path, "/link")) {
-		const bool set = !strcmp(path, "/set");
+	} else if (!strcmp(path, "/set") || !strcmp(path, "/link") ||
+		   !strcmp(path, "/record")) {
+		const bool good =
+			!post || !ours || !args ? false :
+			!strcmp(path, "/set")	? take_orders(args) :
+			!strcmp(path, "/link")	? take_link(args) :
+						  take_record(args);
 
 		if (!post)
 			answer_text(fd, "405 Method Not Allowed");
 		else if (!ours)
 			answer_text(fd, "403 Forbidden");
-		else if (args && (set ? take_orders(args) : take_link(args)))
+		else if (good)
 			answer_text(fd, "200 OK");
 		else
 			answer_text(fd, "400 Bad Request");

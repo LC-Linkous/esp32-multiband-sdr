@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "board.h"
+#include "keep.h"
 
 #define SPECTRUM 512 /* bins over 100 kHz */
 
@@ -73,6 +74,9 @@ enum {
 	SET_ANTENNA = 1 << 13,
 };
 
+/* Requests to start and stop recordings, bits in @record of struct web. */
+enum { RECORD_START = 1, RECORD_STOP = 2 };
+
 /* Requests to connect, see struct web. */
 enum { LINK_NONE, LINK_ON, LINK_OFF };
 
@@ -81,6 +85,8 @@ enum { LINK_NONE, LINK_ON, LINK_OFF };
  * @set: settings, pending or in use
  * @changed: SET_... flags of the pending settings
  * @ppm: crystal correction set by an rtl_tcp client, ppm
+ * @record: RECORD_..., pending request for each kind of recording
+ * @keep: recordings
  * @link: LINK_..., pending request to connect or to disconnect
  * @want: port for LINK_ON, empty: any
  * @parked: disconnected by the user, no board is searched
@@ -112,6 +118,8 @@ struct web {
 	double ppm;
 	unsigned int pieces;
 	int gain_used;
+	int record[KEEPS];
+	struct keep_status keep[KEEPS];
 	int link;
 	char want[SERIAL_PATH];
 	bool parked;
@@ -143,6 +151,7 @@ struct web {
 extern pthread_mutex_t web_lock;
 extern struct web web;
 
+const char *web_recordings(void);
 bool web_start(int port, bool everyone);
 void spectrum_reset(void);
 void spectrum_feed(const int16_t iq[][2], int n);
