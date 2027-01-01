@@ -38,6 +38,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Every error in the script of the page was shown as "No connection to the host program". Errors now appear with their text, and in the
   browser console.
 - DMR text messages lost their first character if it was, for example, a curly quote, a dash or a letter such as č.
+- Raw data of APRS weather stations was taken for a compressed position and shown at a wrong place.
 
 ## Start of the fork, 2026-12-31
 

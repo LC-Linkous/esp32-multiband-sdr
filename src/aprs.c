@@ -168,6 +168,10 @@ static bool read_packed_place(struct packet_entry *p, const char *s)
 
 	if (strlen(s) < 10)
 		return false;
+	/* Symbol table or overlay. Weather stations also send "!" and data. */
+	if (*s != '/' && *s != '\\' && !(*s >= 'A' && *s <= 'Z') &&
+	    !(*s >= 'a' && *s <= 'j'))
+		return false;
 	for (i = 1; i < 9; i++) {
 		if (s[i] < 33 || s[i] > 123)
 			return false;
@@ -582,6 +586,8 @@ int aprs_test(void)
 		{ "@291200z5920.50S/01803.25W>", 1.8, 30, -59.341667,
 		  -18.054167, NULL, NULL },
 		{ "=/5L!!<*e7>7P[ packed", .6, 30, 49.5, -72.75, NULL, NULL },
+		/* Raw data of a weather station, not a position. */
+		{ "!!006B00CD0000025D000A2A3D", 1, 20, 0, 0, NULL, NULL },
 		{ ":N0CALL   :Hello, \"~~~~\"{1", 1, 40, 0, 0, NULL, NULL },
 		/* Mic-E, a real packet known from Dire Wolf. */
 		{ "'cZ\177l#H>/]", 1, 20, 42.4315, -71.04983, "ECCU8Y", "]" },
