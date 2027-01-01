@@ -13,6 +13,7 @@ src/firmware/main/protocol.h for the formats.
 import math
 import os
 import pty
+import select
 import struct
 import threading
 import time
@@ -42,6 +43,7 @@ class Board:
     def __init__(self, protocol=PROTOCOL, cut=0, xiao=False):
         self.protocol = protocol
         self.cut = cut
+        self.waiting = False  # a command has arrived
         self.xiao = xiao
         self.antenna = 0
         self.samples = 0  # sent in listen mode
@@ -50,6 +52,7 @@ class Board:
         self.master, self.slave = pty.openpty()
         tty.setraw(self.master)
         tty.setraw(self.slave)
+        os.set_blocking(self.master, False)
         self.port = os.ttyname(self.slave)
         self.job = None
         self.stopped = False
@@ -64,20 +67,39 @@ class Board:
         os.close(self.slave)
 
     def _write(self, data):
+        """Like the board, give up if a command waits and nobody reads.
+
+        The program does not read any more when it stops the board. The buffer
+        of a pseudo terminal is then full at once, 1 kB on macOS.
+        """
+        last = time.time()
         try:
-            while data:
-                data = data[os.write(self.master, data):]
-        except OSError:
+            while data and not self.stopped:
+                if select.select([], [self.master], [], 0.05)[1]:
+                    try:
+                        data = data[os.write(self.master, data):]
+                        last = time.time()
+                    except BlockingIOError:
+                        time.sleep(0.001)
+                if self.waiting and time.time() - last > 0.2:
+                    return
+        except (OSError, ValueError):
             self.stopped = True
 
     def _read(self):
         rest = b""
         while not self.stopped:
             try:
+                if not select.select([self.master], [], [], 0.1)[0]:
+                    continue
                 data = os.read(self.master, 4096)
-            except OSError:
+            except BlockingIOError:
+                continue
+            except (OSError, ValueError):
                 return
+            self.waiting = True
             with self.lock:
+                self.waiting = False
                 streaming = self.job and self.job[0] == "T"
                 self.job = None  # any byte stops the operation in progress
                 if streaming and self.cut:

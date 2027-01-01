@@ -288,14 +288,17 @@ def test_audio(folder):
 
 def test_recording(folder):
     path = os.path.join(folder, "a.rec")
-    p = start(Board(), "-w", "/dev/null", "-r", path, "-t", "2", "2440")
+    board = Board()
+    p = start(board, "-w", "/dev/null", "-r", path, "-t", "2", "2440")
     p.communicate(timeout=20)
     size = os.path.getsize(path)
+    # 4 bytes per sample. Some remain in the buffers at the end.
+    least = max(board.samples * 4 * 0.6, 5000)
     r = subprocess.run([program, "-R", path, "-w", "-"], capture_output=True,
                        cwd=folder, timeout=60)
-    check("record and replay", size > 300000 and r.returncode == 0
+    check("record and replay", size > least and r.returncode == 0
           and r.stdout[:4] == b"RIFF" and b"packets" in r.stderr,
-          (size, r.stderr))
+          (size, least, r.stderr))
     check("-w - does not create a file",
           not os.path.exists(os.path.join(folder, "-")))
 
