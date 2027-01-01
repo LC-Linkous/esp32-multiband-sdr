@@ -20,3 +20,7 @@
 
 # Python
 __pycache__/
+
+# Put there by windows/setup.bat
+/windows/*
+!/windows/*.bat

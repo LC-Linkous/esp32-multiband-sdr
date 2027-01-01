@@ -19,7 +19,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - `tests/`: a test script, and a simulated board to test the program and try the page without hardware.
 - `scripts/`: flash the firmware and start the program with one command on Windows, macOS and Linux.
 - APRS: objects, items and positions with omitted digits appear on the map.
-- A ready-made firmware file, to flash in the browser without ESP-IDF, and the script that builds it.
+- A ready-made firmware file, to flash in the terminal or the browser without ESP-IDF, and the script that builds it.
+- A ready-made Windows package, to flash the board and run the program without installing anything, and the script that builds it.
+- `windows/`: scripts to set up, flash and start inside a copy of the repository on Windows, without installing tools.
 
 ### Changed
 

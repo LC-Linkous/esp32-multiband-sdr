@@ -20,6 +20,9 @@ cd /d "%~dp0..\src"
 if not exist "%MSYS2_ROOT%\usr\bin\bash.exe" goto no_msys
 if not exist "%MSYS2_ROOT%\ucrt64\bin\gcc.exe" goto no_compiler
 
+echo Close this window or press Ctrl+C to stop.
+echo This may take a moment. A window will open in your default browser.
+echo.
 rem CHERE_INVOKING: stay in this folder.
 set "MSYSTEM=UCRT64"
 set "CHERE_INVOKING=1"

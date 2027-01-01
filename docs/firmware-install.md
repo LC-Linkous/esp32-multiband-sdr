@@ -13,9 +13,9 @@ Two ways:
 
 For ESP32-C6 boards with two USB ports and at least 4 MB of flash. Other ESP32 chips do not work.
 
-**In the browser:** follow the [quick start](../README.md#1-flash-the-board).
+Follow the [quick start](../README.md#1-flash-the-board): on Windows with `flash-board.bat`, on macOS and Linux with `esptool`, or in the browser.
 
-**On the command line,** with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
+**With your own `esptool`,** on any system with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
 ```sh
 python -m pip install esptool
 python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.1.0.bin
@@ -34,6 +34,26 @@ Get-FileHash esp32-multiband-sdr-esp32c6-v0.1.0.bin   # PowerShell, prints capit
 **Where it comes from:** `scripts/build-firmware.sh v0.1.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
 
 Then [start the program](../README.md#2-start-the-program).
+
+---
+
+## Compile the program on Windows
+
+Only needed if you want to change the host program. Otherwise use the [ready-made one](../README.md#windows). You do not need ESP-IDF for this.
+
+1. Install [Git](https://git-scm.com/download/win), and [MSYS2](https://www.msys2.org/) in the folder `C:\msys64` it suggests.
+2. In PowerShell, install the compiler:
+   ```powershell
+   C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm mingw-w64-ucrt-x86_64-gcc"
+   ```
+3. Download this project and start it. It compiles the program whenever the source has changed:
+   ```powershell
+   git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+   cd esp32-multiband-sdr
+   scripts\start.bat
+   ```
+
+The zip file of a release is built by `scripts/build-windows.sh`, on Linux.
 
 ---
 
@@ -65,6 +85,8 @@ winget install Espressif.EIM-CLI
 winget install MSYS2.MSYS2
 ```
 **Close the window and open a new one,** so that it finds them. In VS Code, close and reopen VS Code itself.
+
+**`winget` is not recognized?** Some computers do not have it. Use the normal installers instead: [Git](https://git-scm.com/download/win), [Espressif's installation manager](https://dl.espressif.com/dl/eim/) (the command line version, called CLI) and [MSYS2](https://www.msys2.org/), in the folder `C:\msys64` it suggests.
 
 **2. Install ESP-IDF and the compiler, once.** The first command downloads a lot and takes the longest:
 ```powershell
@@ -269,6 +291,7 @@ On Windows and Linux, the program recognizes the board by its USB ID. On macOS, 
 | Page, sweep and `rtl_tcp` with a simulated board | yes, under Wine | not yet | yes |
 | Sound | yes, under Wine | by the original project | yes, with a virtual sound card |
 | Ready-made file, flashed on a board | **not yet** | **not yet** | **not yet** |
+| Ready-made program | yes, under Wine | none | none |
 | Firmware builds | not yet | by the original project | yes, ESP-IDF 6.1 |
 | **With a real board** | **not yet** | by the original project | **not yet** |
 

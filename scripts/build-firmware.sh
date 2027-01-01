@@ -46,11 +46,12 @@ idf.py -B "$work" -DSDKCONFIG="$work/sdkconfig" \
 cd "$work"
 python -m esptool --chip esp32c6 merge-bin -o "$out/$name" @flash_args
 
+# Together with the files of build-windows.sh, if there are any.
 cd "$out"
 if command -v sha256sum >/dev/null; then
-	sha256sum "$name" >SHA256SUMS.txt
+	sha256sum esp32-multiband-sdr-*-"$version".* >SHA256SUMS.txt
 else
-	shasum -a 256 "$name" >SHA256SUMS.txt
+	shasum -a 256 esp32-multiband-sdr-*-"$version".* >SHA256SUMS.txt
 fi
 echo
 echo "build/$name, for address 0x0"

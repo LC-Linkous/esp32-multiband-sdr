@@ -33,7 +33,7 @@ or nearby signals only.
 |---:|---|---|
 | 1 | ESP32-C6 board | see [Boards](#boards) |
 | 2 | USB cable, USB-C on the board's side | must carry data, some cables only charge. One is enough if you move it to the other port after flashing |
-| 1 | computer with Windows, macOS or Linux | and Chrome or Edge, for flashing |
+| 1 | computer with Windows, macOS or Linux | and a web browser |
 
 No soldering and no other parts. An antenna is only needed for boards with an antenna connector.
 
@@ -55,38 +55,58 @@ The original project was developed with one ESP32-C6 board (chip revision v0.2),
 Two steps: put the firmware on the board, once, then start the program on your computer. You do not need ESP-IDF or other ESP32 tools.
 
 ### 1. Flash the board
-In **Chrome or Edge**, on any system. Flashing replaces what was on the board.
+Only needed once, and again for a new version. Flashing replaces what was on the board.
 
-1. Download `esp32-multiband-sdr-esp32c6-….bin` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
-2. Plug a USB cable into the port marked **UART**. On Linux, first do the part about `dialout` [below](#linux).
-3. Open <https://espressif.github.io/esptool-js/>, press **Connect** and choose the board. Its name usually contains `CP210x` or `CH343`.
-4. **Change *Flash Address* from `0x1000` to `0x0`.** Set *Flash Size* to `keep` if the page offers it. Choose the file and press **Program**.
-5. When it is done, press **Disconnect**. Plug a cable into the port marked **USB**. This is the one used for receiving.
+**Plug a USB cable into the port marked UART.** Then choose one way:
 
-Does it not connect? Hold BOOT, press RESET, release BOOT, then try again. Other ways are in the [installation guide](docs/firmware-install.md): with `esptool` on the command line, or [building the firmware yourself](docs/firmware-install.md#build-it-yourself).
+**Windows**
+1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). It contains everything, there is nothing to install.
+2. Right-click it and choose *Extract All*.
+3. Double-click **`flash-board.bat`**, and type the port it asks for, such as `COM5`. In a terminal: `.\flash-board.bat COM5`.
+
+It worked if it ends with `Done`.
+
+**macOS and Linux, in the terminal**
+
+Download `esp32-multiband-sdr-esp32c6-….bin` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). On Linux, first do the part about `dialout` [below](#linux). Connect only the UART port, so that `esptool` finds it by itself:
+```sh
+python3 -m venv ~/esptool-env
+~/esptool-env/bin/pip install esptool
+~/esptool-env/bin/esptool --chip esp32c6 write-flash 0x0 ~/Downloads/esp32-multiband-sdr-esp32c6-*.bin
+```
+It worked if you see `Hash of data verified`.
+
+<details>
+<summary><b>Any system, in the browser</b> (Chrome or Edge)</summary>
+
+1. Download the `.bin` file from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
+2. Open <https://espressif.github.io/esptool-js/>, press **Connect** and choose the board. Its name usually contains `CP210x` or `CH343`.
+3. **Change *Flash Address* from `0x1000` to `0x0`.** Set *Flash Size* to `keep` if the page offers it.
+4. Choose the file and press **Program**. When it is done, press **Disconnect**.
+
+</details>
+
+**It does not connect?** Hold BOOT, press RESET, release BOOT, then try again. You can also [build the firmware yourself](docs/firmware-install.md#build-it-yourself).
 
 ### 2. Start the program
+**Plug a cable into the port marked USB.** This is the one used for receiving.
+
 Go to your system: **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#linux)**
 
 #### Windows
-Windows 10 or 11, 64 bit. No WSL needed. Everything happens in one **PowerShell** window.
+Windows 10 or 11, 64 bit. No WSL needed. In the folder from step 1, double-click **`run-sdr.bat`**. This may take a moment, then a window opens in your default browser.
 
-> **Suggested: use the terminal in [VS Code](https://code.visualstudio.com/)** (*Terminal* > *New Terminal*). You see the files next to it, and the commands are the same. No extensions needed.
-
-Install the tools, once:
+**In an IDE or a terminal:** you can do all of this inside a copy of the repository, for example in the terminal of VS Code. You only need [Git](https://git-scm.com/download/win):
 ```powershell
-winget install Git.Git
-winget install MSYS2.MSYS2
-C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm mingw-w64-ucrt-x86_64-gcc"
-```
-**Close the window and open a new one,** so that it finds `git`. In VS Code, close and reopen VS Code itself. Then download this project and start it:
-```powershell
-mkdir C:\esp
-cd C:\esp
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
 cd esp32-multiband-sdr
-scripts\start.bat
+windows\setup.bat          # once: downloads the program, the firmware and the flash tool
+windows\flash-board.bat    # once: cable in the port marked UART
+windows\run-sdr.bat        # cable in the port marked USB
 ```
+If you already have the zip file, `windows\setup.bat` takes its name and downloads nothing.
+
+> **Note: this is a ready-made program.** It is the source in `src`, compiled for you, so that you do not need a compiler. It is not signed, so Windows may warn about an unknown publisher: choose *More info* > *Run anyway*. The folder also contains `esptool.exe` by Espressif, which writes the firmware. Some antivirus programs report it by mistake. To check the download, compare it with `SHA256SUMS.txt` of the release. You can also [compile the program yourself](docs/firmware-install.md#compile-the-program-on-windows), for example to change it: `run-sdr.bat` does not use your changes in `src`, `scripts\start.bat` does.
 
 #### macOS
 ```sh
@@ -115,11 +135,11 @@ scripts/start.sh
 ```
 
 ### 3. Check that it works
-The first start compiles the program, which takes a moment. The terminal then shows `board on` and the name of the port. If the page does not open by itself, go to <http://localhost:8073>.
+On macOS and Linux, the first start compiles the program, which takes a moment. The terminal then shows `board on` and the name of the port. If the page does not open by itself, go to <http://localhost:8073>.
 
 On the page, press the preset **Xtal 2240**. You should see a steady line and, with sound, hear a constant tone. It comes from the crystal on the board, so it needs no antenna. Then try a frequency near you.
 
-- **Next time,** only run `scripts\start.bat` or `scripts/start.sh` again. `Ctrl+C` in the terminal stops the program. Flash again only if the program says `The firmware is older than this program`.
+- **Next time,** only start the program again: `run-sdr.bat` on Windows, `scripts/start.sh` on macOS and Linux. `Ctrl+C` in the terminal stops the program. Flash again only if the program says `The firmware is older than this program`.
 - **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong).
 - **No board yet?** `src/run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
 
@@ -150,12 +170,12 @@ does not maintain the original. **All credit for the radio work is his.** This f
 | | Original | This fork |
 |---|---|---|
 | Frequency ranges, modes, decoders | | the same |
-| Windows | no | yes, without WSL |
+| Windows | no | yes, as a ready-made program, without WSL |
 | macOS | yes | yes, changes not tested yet |
 | Linux | in the code, untested | yes |
 | Sound on Linux | through a pipe | direct |
-| Flash | build it with ESP-IDF | ready-made file, in the browser. Or build it, also on Windows |
-| Start | `./run web` on macOS and Linux | one command on all three |
+| Flash | build it with ESP-IDF | ready-made file, in the terminal or the browser. Or build it, also on Windows |
+| Start | `./run web` on macOS and Linux | one command, or a double-click on Windows |
 | Firmware too old or too new | not noticed | reported in the terminal and on the page |
 | APRS on the map | positions | also objects, items and approximate positions |
 | Tests without a board | self-tests | also a simulated board |
