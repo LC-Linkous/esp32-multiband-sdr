@@ -109,6 +109,7 @@ enum { LINK_NONE, LINK_ON, LINK_OFF };
  * @pieces: see struct board
  * @gain_used: gain index in use, also with automatic gain
  * @tcp: an rtl_tcp client is connected
+ * @sound_problem: why there is no audio output, NULL: there is one
  * @silent: the tuned frequency is outside all ranges
  * @wide: levels of the sweep, see struct sweep
  */
@@ -142,6 +143,7 @@ struct web {
 	bool tcp;
 	bool silent;
 	uint8_t wide[HOPS * HOP_LEVELS];
+	const char *sound_problem;
 };
 
 /*

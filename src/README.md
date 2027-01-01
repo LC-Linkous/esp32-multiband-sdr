@@ -40,7 +40,7 @@ Installation is described in the [main README](../README.md#quick-start), the th
 Keys in the terminal: left and right tune, up and down change the step, `a` `f` `n` `u` `l` `c` select the mode, `+` `-` volume,
 `m` mute, `[` `]` gain, `s` squelch, `q` quit.
 
-On Linux, audio output requires the program `aplay` from the package `alsa-utils`. Without audio output, `web` continues silently, and
+On Linux, audio output requires the program `pacat` from the package `pulseaudio-utils`, or `aplay` from `alsa-utils`. Without audio output, `web` continues silently, and
 the terminal mode requires `-w`. On Windows, the keys work in a console, for example PowerShell, but not in the MSYS2 terminal.
 
 ## User interface

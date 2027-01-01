@@ -486,6 +486,10 @@ footer {
 	color: var(--dim);
 }
 
+#hear.bad {
+	color: var(--bad);
+}
+
 #hear.on {
 	color: var(--good);
 }
@@ -1476,7 +1480,7 @@ details.off summary b {
 	<div id="sound" role="group" aria-label="Sound">
 		<button id="mute" title="Mute (M)">Mute</button>
 		<div>
-			<span id="hear" title="The program plays the sound, not this page: it goes on when you close the page"></span>
+			<span id="hear" title="The program plays the sound, not this page. The volume of the browser has no effect, and it goes on when you close the page"></span>
 			<div class="level">
 				<input id="vol" type="range" min="0" max="200" aria-label="Volume" title="Volume">
 				<output id="volv"></output>
@@ -2725,12 +2729,15 @@ function showHear() {
 		   +s.scan || +s.job ? 'No sound in this view' :
 		   !reach(s.khz / 1e3) ? 'No sound: cannot tune here' :
 		   s.silent ? 'No sound: no samples' :
+		   s.deaf ? 'No sound: ' + s.deaf :
+		   s.tcp ? 'No sound: rtl_tcp is in use' :
 		   +s.mute ? 'Muted' :
 		   !+s.vol ? 'No sound: the volume is 0' : '';
 
 	$('hear').textContent = no ||
 		`Now listening to ${mhzText(s.khz)} MHz`;
 	$('hear').classList.toggle('on', !no);
+	$('hear').classList.toggle('bad', !!s.deaf);
 	$('mute').textContent = +s.mute ? 'Unmute' : 'Mute';
 }
 

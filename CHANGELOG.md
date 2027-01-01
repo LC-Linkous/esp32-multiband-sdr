@@ -56,7 +56,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
   with the present firmware. Tested with a simulated board only.
 - Register search: result of the first real board, no new ratio, and a table of what the registers do.
 - The program writes the firmware to the board itself: `src/run flash`, and `windows\flash-board.bat`. `esptool` and Python are no longer needed.
-  Compared with esptool v5.7.0 on a simulated bootloader: the same commands. Not tested on a real board yet.
+  Compared with esptool v5.7.0 on a simulated bootloader: the same commands. Tested with a XIAO on Linux.
 
 ### Changed
 
@@ -115,6 +115,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Tests: the check of the `rtl_tcp` rate failed if the computer paused during the measurement, as on GitHub.
 - macOS: when the program closed the port, the command that stops the board could get lost, and the board kept sending.
 - Windows: closing the window of the program now ends it properly: recordings are completed and the board stops sending.
+- The page said *Now listening* also if there was no audio output. It now says why there is none.
+- Linux: the sound goes through PipeWire or PulseAudio if possible, so that it uses the output and the volume of the desktop. It also starts later, if
+  there was no output at the start.
 
 ## Start of the fork, 2026-12-31
 

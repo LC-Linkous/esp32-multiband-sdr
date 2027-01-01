@@ -328,6 +328,7 @@ static void publish(void)
 	web.silent = board.silent;
 	web.pieces = board.pieces;
 	web.tcp = rtl_connected;
+	web.sound_problem = radio.wav ? "it goes to a file" : audio.problem;
 	if (board_tuned())
 		web.center = true_center();
 	if (board.job == JOB_AIR) {
@@ -695,7 +696,7 @@ static void make_sound(const struct frame *f)
 			audio_play(a);
 		}
 	}
-	if (radio.sound)
+	if (radio.sound && !audio.problem)
 		audio_follow_clock();
 }
 
@@ -856,17 +857,16 @@ static void wav_finish(void)
 /* Return: false if there is no audio output, but it is required. */
 static bool sound_start(void)
 {
-	radio.sound = audio_start();
-	if (radio.sound)
+	radio.sound = audio_start(opt.web);
+	if (!radio.sound && !audio.problem)
+		audio.problem = "no sound device is active";
+	if (!audio.problem)
 		return true;
 	if (!opt.web) {
 		fputs("audio output not available, use -w\n", stderr);
 		return false;
 	}
-	fputs("audio output not available, continuing without\n", stderr);
-#ifdef __linux__
-	fputs("for sound, install alsa-utils\n", stderr);
-#endif
+	fprintf(stderr, "no sound: %s. Continuing without\n", audio.problem);
 	return true;
 }
 

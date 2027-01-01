@@ -253,6 +253,9 @@ are few results from real boards so far. It has levels and counts only, no names
 
 ### Known issues
 
+- **I hear nothing.** The line next to **Mute** says why. The program plays the sound, not the browser, so the volume of the browser has no effect.
+  On Linux, it needs `alsa-utils` or `pulseaudio-utils`, and the terminal shows `sound: through …`. If the page says *Now listening*, check which
+  output your system uses: the sound goes to the default one.
 - **The sound goes on after I close the page.** The program plays it, not the page, so that you can listen without the page. Press **Mute**, or
   close the program.
 - **The frequency changes when I drag something.** Clicking or dragging in the spectrum or the waterfall tunes the receiver. The sections on
@@ -292,7 +295,7 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | Windows | no | yes, as a ready-made program, without WSL |
 | macOS | yes | yes, changes not tested yet |
 | Linux | in the code, untested | yes |
-| Sound on Linux | through a pipe | direct |
+| Sound on Linux | through a pipe | direct, through PipeWire, PulseAudio or ALSA |
 | Flash | build it with ESP-IDF | ready-made file, in the terminal or the browser. Or build it, also on Windows |
 | Start | `./run web` on macOS and Linux | one command, or a double-click on Windows |
 | Receiver does not start | the board does not answer | the board connects and says why |

@@ -329,6 +329,8 @@ static void send_state(int fd)
 		 json_bool(w->antennas), w->set.antenna,
 		 json_bool(w->antenna_set));
 	text_add(&t, ",\"center\":%.3f", w->center);
+	text_add(&t, ",\"deaf\":\"%s\"",
+		 w->sound_problem ? w->sound_problem : "");
 	text_add(&t, ",\"silent\":%s,\"tcp\":%d", json_bool(w->silent), w->tcp);
 	text_add(&t, ",\"pieces\":%u,\"gained\":%d", w->pieces, w->gain_used);
 	text_add(&t, ",\"sweeps\":%u,\"hop\":%d", w->sweeps, w->hop + HOP / 2);

@@ -15,16 +15,18 @@
  * @volume: linear gain, 1: unity
  * @muted: output silence, processing continues
  * @holes: number of buffer underruns
+ * @problem: why there is no output, for the user. NULL: there is one
  */
 struct audio {
 	float volume;
 	bool muted;
 	atomic_uint holes;
+	const char *_Atomic problem;
 };
 
 extern struct audio audio;
 
-bool audio_start(void);
+bool audio_start(bool keep_trying);
 void audio_play(float sample);
 void audio_follow_clock(void);
 /* Length for output to a pipe, where the header cannot be updated later. */

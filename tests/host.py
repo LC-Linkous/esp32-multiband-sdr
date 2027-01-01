@@ -649,6 +649,37 @@ def test_audio(folder):
           and wait_for(lambda: "X" in board.commands, 2), said)
 
 
+def test_player(folder):
+    """Linux: the page says why there is no sound, and it can come later."""
+    if not sys.platform.startswith("linux"):
+        return
+    bin_ = os.path.join(folder, "bin")
+    heard = os.path.join(folder, "heard")
+    os.mkdir(bin_)
+
+    def put(name, script):
+        path = os.path.join(bin_, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\n" + script + "\n")
+        os.chmod(path, 0o755)
+
+    p = start(Board(), "web", "2440", "cw", env={"PATH": bin_})
+    wait_for(lambda: state()["board"])
+    check("sound: no player", state()["deaf"] == "install alsa-utils",
+          state()["deaf"])
+    put("pacat", "exit 1")  # no server
+    check("sound: no device", wait_for(
+        lambda: "no sound device" in state()["deaf"]), state()["deaf"])
+    put("aplay", f"exec /bin/cat >{heard}")
+    good = wait_for(lambda: state()["deaf"] == "")
+    time.sleep(1.5)
+    said = end(p)
+    with open(heard, "rb") as f:
+        peak = max(array.array("h", f.read()[:96000]))
+    check("sound: begins when it is possible", good and peak > 1000
+          and "through aplay" in said, (peak, said))
+
+
 def test_recording(folder):
     path = os.path.join(folder, "a.rec")
     board = Board()
@@ -691,5 +722,6 @@ with tempfile.TemporaryDirectory() as tmp:
     test_flash(tmp)
     test_registers(tmp)
     test_audio(tmp)
+    test_player(tmp)
     test_recording(tmp)
 sys.exit(failed > 0)

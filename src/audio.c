@@ -117,7 +117,7 @@ static void fill_buffer(void *user, AudioQueueRef queue,
 	AudioQueueEnqueueBuffer(queue, buf, 0, NULL);
 }
 
-bool audio_start(void)
+bool audio_start(bool keep_trying)
 {
 	const AudioStreamBasicDescription format = {
 		.mSampleRate = AUDIO,
@@ -177,7 +177,7 @@ static void *audio_thread(void *arg)
 	return arg;
 }
 
-bool audio_start(void)
+bool audio_start(bool keep_trying)
 {
 	const WAVEFORMATEX format = {
 		.wFormatTag = WAVE_FORMAT_PCM,
@@ -200,18 +200,29 @@ bool audio_start(void)
 #else
 
 /*
- * Linux: aplay from alsa-utils plays the sound. This requires no library to
- * build, and works with PipeWire and PulseAudio as well.
+ * Linux: another program plays the sound. This requires no library to build.
+ * pacat talks to PipeWire and PulseAudio, and uses the output and the volume of
+ * the desktop. aplay also works without them, but without a plugin for them, it
+ * can take a different output, for example a monitor.
  */
-#define PLAYER                                                          \
-	"exec aplay -q -t raw -f S16_LE -c 1 -r 48000 --buffer-time=200000 " \
-	"- 2>/dev/null"
 #define CHUNK 480 /* 10 ms */
 #define PIPE_SIZE 4096 /* bytes, 43 ms. The default would be 0.7 s */
+#define TRY_AGAIN 3 /* s */
 
 #ifndef F_SETPIPE_SZ
 #define F_SETPIPE_SZ 1031
 #endif
+
+static const struct player {
+	const char *name;
+	const char *command;
+} players[] = {
+	{ "pacat", "exec pacat --playback --raw --format=s16le --channels=1 "
+		   "--rate=48000 --latency-msec=150 "
+		   "--client-name=esp32-multiband-sdr 2>/dev/null" },
+	{ "aplay", "exec aplay -q -t raw -f S16_LE -c 1 -r 48000 "
+		   "--buffer-time=200000 - 2>/dev/null" },
+};
 
 static FILE *player;
 
@@ -223,35 +234,84 @@ static bool play_chunk(void)
 	return fwrite(data, sizeof(data), 1, player) == 1;
 }
 
-/* Writing blocks while the pipe is full, which sets the pace. */
-static void *audio_thread(void *arg)
+/* Return: false if the program is missing, or ends at once. */
+static bool start_player(const struct player *p, bool *exists)
 {
-	while (play_chunk())
-		;
-	if (!quit)
-		fputs("\naudio output ended\n", stderr);
-	return arg;
-}
+	char test[60];
 
-bool audio_start(void)
-{
-	pthread_t thread;
-
-	static_assert(AUDIO == 48000, "see PLAYER");
-	if (system("command -v aplay >/dev/null 2>&1"))
+	snprintf(test, sizeof(test), "command -v %s >/dev/null 2>&1", p->name);
+	if (system(test))
 		return false;
-	player = popen(PLAYER, "w");
+	*exists = true;
+	player = popen(p->command, "w");
 	if (!player)
 		return false;
 	setvbuf(player, NULL, _IONBF, 0);
 	fcntl(fileno(player), F_SETPIPE_SZ, PIPE_SIZE);
-	/* Without a sound device, aplay ends at once, which closes the pipe. */
-	if (!play_chunk())
+	/* Without a sound device, it ends, which closes the pipe. */
+	if (play_chunk()) {
+		usleep(300000);
+		if (play_chunk())
+			return true;
+	}
+	pclose(player);
+	player = NULL;
+	return false;
+}
+
+/* Try all players, the one after @last first. Return: its index, or -1. */
+static int find_player(int last)
+{
+	const int n = ARRAY_SIZE(players);
+	bool exists = false;
+	int i, k;
+
+	for (i = 1; i <= n; i++) {
+		k = (last + i) % n;
+		if (start_player(&players[k], &exists)) {
+			audio.problem = NULL;
+			fprintf(stderr, "sound: through %s, to the default output of the system\n",
+				players[k].name);
+			return k;
+		}
+	}
+	audio.problem = exists ? "no sound device is active" :
+				 "install alsa-utils";
+	return -1;
+}
+
+/* Writing blocks while the pipe is full, which sets the pace. */
+static void *audio_thread(void *arg)
+{
+	int now = player ? (int)(intptr_t)arg : -1;
+
+	while (!quit) {
+		if (player) {
+			while (play_chunk())
+				;
+			pclose(player);
+			player = NULL;
+			if (quit)
+				break;
+			fputs("\nsound output ended, trying again\n", stderr);
+		} else {
+			sleep(TRY_AGAIN);
+		}
+		now = find_player(now);
+	}
+	return NULL;
+}
+
+bool audio_start(bool keep_trying)
+{
+	const int first = find_player(-1);
+	pthread_t thread;
+
+	static_assert(AUDIO == 48000, "see players");
+	if (first < 0 && !keep_trying)
 		return false;
-	usleep(300000);
-	if (!play_chunk())
-		return false;
-	return !pthread_create(&thread, NULL, audio_thread, NULL);
+	return !pthread_create(&thread, NULL, audio_thread,
+			       (void *)(intptr_t)first);
 }
 
 #endif
