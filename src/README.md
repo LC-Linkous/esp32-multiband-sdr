@@ -35,7 +35,7 @@ Installation is described in the [main README](../README.md#quick-start), the th
 | `-d PORT` | USB port. The page then offers only this one. On macOS and Linux, a pattern such as `/dev/ttyACM*` is possible | detected |
 | `-P N` | port of the web page | 8073 |
 | `-T N` | port of the `rtl_tcp` server | 1234 |
-| `-A` | accept connections from the network, **without a password**. Everybody in the network can then also start and download recordings | this computer only |
+| `-A` | accept connections from the network, **without a password**. Everybody in the network can then also start and download recordings, but not choose their folder | this computer only |
 
 Keys in the terminal: left and right tune, up and down change the step, `a` `f` `n` `u` `l` `c` select the mode, `+` `-` volume,
 `m` mute, `[` `]` gain, `s` squelch, `q` quit.
@@ -303,6 +303,7 @@ Kernel coding style, checked with `checkpatch.pl --strict`.
 | `adsb.c` | Mode S and ADS-B |
 | `packets.c`, `record.c` | packet log; raw recordings |
 | `keep.c` | recordings started on the page |
+| `folder.c` | the folder for them |
 | `diagnose.c` | checks of a real board, report |
 | `web.c`, `rtl_tcp.c` | web server; `rtl_tcp` server |
 | `serial.c`, `net.c` | USB port and sockets, for Windows, macOS and Linux |

@@ -32,6 +32,7 @@
 #include "decoders.h"
 #include "demod.h"
 #include "diagnose.h"
+#include "folder.h"
 #include "netscan.h"
 #include "packets.h"
 #include "record.h"
@@ -335,7 +336,7 @@ static void publish(void)
 /* Start and stop recordings, as requested by the page. */
 static void apply_record(void)
 {
-	char mode[8];
+	char mode[8], dir[FOLDER_MAX];
 	int i, k;
 
 	snprintf(mode, sizeof(mode), "%s", mode_names[demod.mode]);
@@ -344,10 +345,12 @@ static void apply_record(void)
 	for (i = 0; i < KEEPS; i++) {
 		if (!web.record[i])
 			continue;
-		if (web.record[i] == RECORD_START)
-			keep_start(i, web_recordings(), radio.khz, mode);
-		else
+		if (web.record[i] == RECORD_START) {
+			folder_get(dir);
+			keep_start(i, dir, radio.khz, mode);
+		} else {
 			keep_stop(i);
+		}
 		web.record[i] = 0;
 		radio.told = -1;
 	}

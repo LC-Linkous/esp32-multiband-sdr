@@ -31,6 +31,7 @@
 
 #include "adsb.h"
 #include "demod.h"
+#include "folder.h"
 #include "net.h"
 #include "netscan.h"
 #include "packets.h"
@@ -860,15 +861,6 @@ static bool take_link(char *args)
 	return true;
 }
 
-/* Folder of the recordings. */
-const char *web_recordings(void)
-{
-	static char dir[PATH_MAX + 32];
-
-	snprintf(dir, sizeof(dir), "%s/recordings", page_dir);
-	return dir;
-}
-
 /* Only names as given by keep_start(): nothing else can be read. */
 static bool is_recording(const char *name)
 {
@@ -884,31 +876,83 @@ static bool is_recording(const char *name)
 
 static bool recording_size(const char *name, unsigned long long *size)
 {
-	char path[PATH_MAX + 120];
+	char dir[FOLDER_MAX], path[FOLDER_MAX + 120];
 	struct stat st;
 
-	snprintf(path, sizeof(path), "%s/%s", web_recordings(), name);
+	folder_get(dir);
+	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	if (stat(path, &st) || !S_ISREG(st.st_mode))
 		return false;
 	*size = st.st_size;
 	return true;
 }
 
+/* Return: true if the browser runs on this computer. */
+static bool is_local(int fd)
+{
+	struct sockaddr_in peer;
+	socklen_t len = sizeof(peer);
+
+	return !getpeername(fd, (struct sockaddr *)&peer, &len) &&
+	       ntohl(peer.sin_addr.s_addr) >> 24 == 127;
+}
+
+/**
+ * take_folder() - POST /folder?path=PATH: choose the folder of the recordings
+ * @fd: connection, for the answer
+ * @args: path= and the absolute path, escaped. Empty: the default
+ *
+ * Only from this computer: with -A, others could write to any folder. The names
+ * of the files are always given by the program.
+ */
+static void take_folder(int fd, char *args)
+{
+	char why[300];
+	bool busy = false;
+	int i;
+
+	if (!is_local(fd)) {
+		answer_text(fd, "403 Forbidden");
+		return;
+	}
+	if (!args || strncmp(args, "path=", 5) || !unescape(args + 5)) {
+		answer_text(fd, "400 Bad Request");
+		return;
+	}
+	pthread_mutex_lock(&web_lock);
+	for (i = 0; i < KEEPS; i++)
+		busy |= web.keep[i].on || web.record[i];
+	pthread_mutex_unlock(&web_lock);
+	if (busy)
+		snprintf(why, sizeof(why), "Stop the recording first.");
+	else if (folder_set(args + 5, why, sizeof(why)))
+		*why = 0;
+	if (*why)
+		answer(fd, "400 Bad Request", "text/plain", why, strlen(why));
+	else
+		answer_text(fd, "200 OK");
+}
+
 /* GET /recordings: the folder and its files. */
 static void send_recordings(int fd)
 {
+	char folder[FOLDER_MAX];
 	unsigned long long size;
 	const char *comma = "";
 	struct dirent *e;
+	bool is_standard;
 	struct text t;
 	DIR *dir;
 
 	if (!text_alloc(fd, &t, 200000))
 		return;
+	is_standard = folder_shown(folder);
 	text_add(&t, "{\"folder\":\"");
-	text_add_quoted(&t, web_recordings());
-	text_add(&t, "\",\"files\":[");
-	dir = opendir(web_recordings());
+	text_add_quoted(&t, folder);
+	text_add(&t, "\",\"standard\":%s,\"local\":%s,\"files\":[",
+		 json_bool(is_standard), json_bool(is_local(fd)));
+	folder_get(folder);
+	dir = opendir(folder);
 	while (dir && (e = readdir(dir)) && t.len < t.size - 1000) {
 		if (!is_recording(e->d_name) ||
 		    !recording_size(e->d_name, &size))
@@ -927,7 +971,7 @@ static void send_recordings(int fd)
 /* GET /recording?NAME: download. */
 static void send_recording(int fd, const char *name)
 {
-	char path[PATH_MAX + 120], extra[200], buf[65536];
+	char dir[FOLDER_MAX], path[FOLDER_MAX + 120], extra[200], buf[65536];
 	unsigned long long size;
 	size_t n;
 	FILE *f;
@@ -936,7 +980,8 @@ static void send_recording(int fd, const char *name)
 		answer_text(fd, "404 Not Found");
 		return;
 	}
-	snprintf(path, sizeof(path), "%s/%s", web_recordings(), name);
+	folder_get(dir);
+	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	f = fopen(path, "rb");
 	if (!f) {
 		answer_text(fd, "404 Not Found");
@@ -1022,9 +1067,10 @@ static void answer_request(int fd, char *request)
 	if (!known) {
 		answer_text(fd, "403 Forbidden");
 	} else if (!strcmp(path, "/set") || !strcmp(path, "/link") ||
-		   !strcmp(path, "/record")) {
+		   !strcmp(path, "/record") || !strcmp(path, "/folder")) {
+		const bool folder = !strcmp(path, "/folder");
 		const bool good =
-			!post || !ours || !args ? false :
+			!post || !ours || !args || folder ? false :
 			!strcmp(path, "/set")	? take_orders(args) :
 			!strcmp(path, "/link")	? take_link(args) :
 						  take_record(args);
@@ -1033,6 +1079,8 @@ static void answer_request(int fd, char *request)
 			answer_text(fd, "405 Method Not Allowed");
 		else if (!ours)
 			answer_text(fd, "403 Forbidden");
+		else if (folder)
+			take_folder(fd, args);
 		else if (good)
 			answer_text(fd, "200 OK");
 		else
@@ -1156,6 +1204,7 @@ bool web_start(int port, bool everyone)
 		fputs("web page: no network\n", stderr);
 		return false;
 	}
+	folder_init(page_dir);
 	fd = listen_on(port, everyone, 32);
 	if (fd < 0)
 		return false;

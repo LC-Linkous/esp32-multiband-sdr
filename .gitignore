@@ -13,6 +13,7 @@
 
 # Recordings made on the page
 /src/recordings/
+/src/recordings-folder.txt
 
 # Reports of the diagnostics
 esp32-diagnostics-*.txt

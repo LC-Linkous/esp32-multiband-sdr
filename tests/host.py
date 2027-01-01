@@ -19,6 +19,7 @@ import tarfile
 import wave
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from fake_board import PROTOCOL, RATE, Board
@@ -212,6 +213,67 @@ def test_page_recording(folder):
           tarfile.is_tarfile(last) and len(tarfile.open(last).getnames()) == 2)
     for name in set(os.listdir(saved)) - before:
         os.remove(os.path.join(saved, name))
+
+
+def test_folder(folder):
+    """Choose the folder of the recordings. It is kept after a restart."""
+    def choose(path):
+        """Return the reason why it is refused, or an empty text."""
+        try:
+            request("/folder?path=" + urllib.parse.quote(path), True)
+            return ""
+        except urllib.error.HTTPError as e:
+            return e.read().decode()
+
+    def now():
+        return json.loads(request("/recordings"))
+
+    def record(on):
+        request(f"/record?sound={on}", True)
+        return wait_for(lambda: state()["rec"][0]["on"] == bool(on))
+
+    there = os.path.join(folder, 'my "r\u00e4dio" files')
+    note = os.path.join(os.path.dirname(os.path.abspath(program)),
+                        "recordings-folder.txt")
+    kept = None
+    if os.path.exists(note):
+        with open(note, encoding="utf-8") as f:
+            kept = f.read()
+        os.remove(note)
+    try:
+        p = start(Board(), "-w", "/dev/null", "web")
+        wait_for(lambda: state()["board"])
+        first = now()
+        check("folder: default", first["standard"] and first["local"]
+              and first["folder"].endswith("recordings"), first)
+        plain = os.path.join(folder, "a file")
+        with open(plain, "w", encoding="utf-8"):
+            pass
+        for path, word in (("recordings", "full path"),
+                           (os.path.join(folder, "no", "such"), "found"),
+                           (plain, "not a folder"), ("/" + "x" * 2000, "long")):
+            check(f"folder refused: {word}", word in choose(path)
+                  and now() == first, choose(path))
+        why = choose(there)
+        check("folder: created and used", not why and now()["folder"] == there
+              and not now()["standard"] and os.listdir(there) == [], why)
+        record(1)
+        check("folder: not during a recording", "Stop" in choose(""))
+        record(0)
+        name = state()["rec"][0]["name"]
+        check("folder: has the recording", os.listdir(there) == [name] and
+              [f["name"] for f in now()["files"]] == [name])
+        end(p)
+        p = start(Board(), "-w", "/dev/null", "web")
+        wait_for(lambda: state()["board"])
+        check("folder: kept after a restart", now()["folder"] == there)
+        check("folder: default again", not choose("") and
+              now()["folder"] == first["folder"] and not os.path.exists(note))
+        end(p)
+    finally:
+        if kept is not None:
+            with open(note, "w", encoding="utf-8") as f:
+                f.write(kept)
 
 
 def test_swap(folder):
@@ -539,6 +601,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test_cut()
     test_problem()
     test_page_recording(tmp)
+    test_folder(tmp)
     test_swap(tmp)
     test_antenna()
     test_occupancy()
