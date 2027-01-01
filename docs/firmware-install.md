@@ -309,6 +309,6 @@ On Windows and Linux, the program recognizes the board by its USB ID. On macOS, 
 | Ready-made file, flashed on a board | yes, XIAO ESP32-C6, firmware v0.5.0, with `esptool` | **not yet** | yes, XIAO ESP32-C6, firmware v0.9.0, with `src/run flash` |
 | Ready-made program | yes, under Wine | none | none |
 | Firmware builds | not yet | by the original project | yes, ESP-IDF 6.1 |
-| **With a real board** | connects, receives the crystal at 2440 MHz and signals at 2.4 GHz, with sound. Other bands and decoders: **not yet** | by the original project | connects, receives the crystal at 2440 MHz. Sound: **not yet** |
+| **With a real board** | connects, receives the crystal at 2440 MHz and signals at 2.4 GHz, with sound. Other bands and decoders: **not yet** | by the original project | connects, receives the crystal at 2440 MHz and a handheld radio at 445, 446 and 449 MHz. Sound: **not yet** |
 
 1 January 2027. The changes of this fork have not run on macOS yet. If you fill a gap, please [tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose).

@@ -122,6 +122,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Linux: the sound goes through PipeWire or PulseAudio if possible, so that it uses the output and the volume of the desktop. It also starts later, if
   there was no output at the start.
 - The program says what to do if it is already running. Before, it only said that the address is in use.
+- Linux and macOS: samples were lost if the program was held up for a moment. They are now read separately and stored. The status line says whether
+  the board could not send them, or whether they were lost later.
+- The status line in a narrow terminal began a new line with every update.
 
 ## Start of the fork, 2026-12-31
 

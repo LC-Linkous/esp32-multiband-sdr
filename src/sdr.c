@@ -23,6 +23,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #else
+#include <sys/ioctl.h>
 #include <termios.h>
 #endif
 
@@ -103,6 +104,8 @@ struct options {
  * @gone: terminated because the board was disconnected
  * @expect: expected sample count of the next frame, 0: unknown
  * @missing: samples lost in transfer
+ * @unsent: those of them that the board could not send, as nobody read them
+ * @unsent_count: @lost of the last frame
  * @load_max: maximum CPU load of the board, percent
  * @sound: the audio device is in use
  * @wav: output file, or NULL
@@ -124,6 +127,8 @@ struct radio {
 	bool gone;
 	uint32_t expect;
 	uint32_t missing;
+	uint32_t unsent;
+	uint8_t unsent_count;
 	int load_max;
 	bool sound;
 	FILE *wav;
@@ -326,6 +331,7 @@ static void publish(void)
 	web.antenna_set = board.antenna_set;
 	web.db = demod_level();
 	web.lost = radio.missing;
+	web.unsent = radio.unsent;
 	web.hop = sweep.mhz;
 	web.zoomed = sweep.center / (1 - radio.ppm / 1e6);
 	web.silent = board.silent;
@@ -638,8 +644,11 @@ static void count_lost(const struct frame *f)
 	/* A jump of 1 s or more is a restart of the board, not a loss. */
 	if (board.settling)
 		board.settling--;
-	else if (radio.expect && jump < FS)
+	else if (radio.expect && jump < FS) {
 		radio.missing += jump;
+		radio.unsent += (uint8_t)(f->lost - radio.unsent_count) * FRAME;
+	}
+	radio.unsent_count = f->lost;
 	radio.expect = f->count + FRAME;
 }
 
@@ -731,12 +740,34 @@ static bool check_wav(void)
 	return true;
 }
 
-/* Status line in the terminal, updated in place. */
+/* Width of the terminal, characters. */
+static int terminal_width(void)
+{
+#ifdef _WIN32
+	CONSOLE_SCREEN_BUFFER_INFO i;
+
+	if (GetConsoleScreenBufferInfo(GetStdHandle(STD_ERROR_HANDLE), &i))
+		return i.srWindow.Right - i.srWindow.Left + 1;
+#else
+	struct winsize w;
+
+	if (!ioctl(2, TIOCGWINSZ, &w) && w.ws_col)
+		return w.ws_col;
+#endif
+	return 80;
+}
+
+/*
+ * Status line in the terminal, updated in place. It must fit into one line, as
+ * each update would begin a new one otherwise.
+ */
 static void show_status(const struct frame *f)
 {
 	const float db = demod_level();
 	const char *note = "";
-	char bar[31];
+	const int width = terminal_width();
+	char bar[31], line[300];
+	struct text t = { .buf = line, .size = sizeof(line) };
 	int i;
 
 	for (i = 0; i < 30; i++)
@@ -747,11 +778,16 @@ static void show_status(const struct frame *f)
 	else if (demod.squelch > SQUELCH_OFF)
 		note = " SQL";
 
-	fprintf(stderr, "\r%.5f MHz %-3s %s %5.1f dB  step %g kHz  gain %d  ",
-		radio.khz / 1e3, mode_names[demod.mode], bar, db,
-		steps_khz[radio.step], f->gain & 127);
-	fprintf(stderr, "vol %.0f%%%s  cpu %d%% gaps %d lost %u \033[K",
-		audio.volume * 100, note, f->load, f->gaps, radio.missing);
+	text_add(&t, "%.5f MHz %-3s ", radio.khz / 1e3, mode_names[demod.mode]);
+	if (width >= 130)
+		text_add(&t, "%s ", bar);
+	text_add(&t, "%5.1f dB  ", db);
+	if (width >= 100)
+		text_add(&t, "step %g kHz  gain %d  ", steps_khz[radio.step],
+			 f->gain & 127);
+	text_add(&t, "vol %.0f%%%s  cpu %d%% gaps %d lost %u",
+		 audio.volume * 100, note, f->load, f->gaps, radio.missing);
+	fprintf(stderr, "\r%.*s\033[K", width > 1 ? width - 1 : 1, line);
 }
 
 /* Print statistics when the time given with -t has elapsed. */
@@ -793,7 +829,8 @@ static bool take_samples(void)
 	if (f->load > radio.load_max)
 		radio.load_max = f->load;
 
-	if (now - radio.shown > .1 && isatty(2)) {
+	/* With the page, nobody reads it all the time. */
+	if (now - radio.shown > (opt.web ? 1 : .1) && isatty(2)) {
 		radio.shown = now;
 		show_status(f);
 	}

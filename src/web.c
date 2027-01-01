@@ -308,6 +308,7 @@ static void send_state(int fd)
 		 isfinite(w->db) ? w->db : -90);
 	text_add(&t, ",\"cpu\":%d,\"gaps\":%d,\"lost\":%u", w->cpu, w->gaps,
 		 w->lost);
+	text_add(&t, ",\"unsent\":%u", w->unsent);
 	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
 		 json_bool(w->match));
 	text_add(&t, ",\"problem\":\"%s\"", w->board ? "" : w->problem);

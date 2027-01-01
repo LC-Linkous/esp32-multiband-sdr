@@ -2700,7 +2700,8 @@ function losing() {
 /* The same with numbers, as a tooltip. */
 const statusNumbers = () => !s.board ? '' :
 	`Level ${(s.db - FULL).toFixed(0)} dBFS, SNR ${snr.toFixed(0)} dB, ` +
-	`CPU of the board ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}`;
+	`CPU of the board ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}` +
+	(s.lost ? `, of which ${s.unsent} were not fetched from the board in time` : '');
 
 /* Update the digits. Leading zeros are dimmed. */
 function showDial() {

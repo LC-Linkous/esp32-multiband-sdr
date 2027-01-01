@@ -264,8 +264,11 @@ int serial_list_other(struct serial_port *list, int max)
 #include <fcntl.h>
 #include <glob.h>
 #include <poll.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <sys/ioctl.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef __APPLE__
@@ -275,6 +278,69 @@ int serial_list_other(struct serial_port *list, int max)
 	"no permission. Run: sudo usermod -aG dialout $USER, then " \
 	"log out and in again"
 #endif
+
+/*
+ * A separate thread reads the port all the time. The board can store 40 ms only,
+ * and the system little more, while the main loop can be held up for longer.
+ */
+#define STORE (1 << 22) /* bytes, a power of two: 10 s of samples */
+
+static struct {
+	pthread_t thread;
+	pthread_mutex_t lock;
+	pthread_cond_t news;
+	atomic_bool stop;
+	int fd;
+	bool broken;
+	size_t in; /* total bytes stored, out: taken */
+	size_t out;
+	char data[STORE];
+} store = { .lock = PTHREAD_MUTEX_INITIALIZER,
+	    .news = PTHREAD_COND_INITIALIZER };
+
+static void *store_thread(void *arg)
+{
+	static char part[16384];
+	struct pollfd p = { .fd = store.fd, .events = POLLIN };
+	size_t at, first;
+	ssize_t n = 0;
+
+	while (!store.stop) {
+		if (poll(&p, 1, 20) <= 0)
+			continue;
+		n = read(store.fd, part, sizeof(part));
+		if (n < 0 && (errno == EAGAIN || errno == EINTR))
+			continue;
+		if (n <= 0)
+			break;
+		pthread_mutex_lock(&store.lock);
+		/* If the main loop is stuck, the latest data is dropped. */
+		if (STORE - (store.in - store.out) >= (size_t)n) {
+			at = store.in % STORE;
+			first = STORE - at < (size_t)n ? STORE - at : (size_t)n;
+			memcpy(store.data + at, part, first);
+			memcpy(store.data, part + first, n - first);
+			store.in += n;
+		}
+		pthread_cond_signal(&store.news);
+		pthread_mutex_unlock(&store.lock);
+	}
+	pthread_mutex_lock(&store.lock);
+	store.broken = true;
+	pthread_cond_signal(&store.news);
+	pthread_mutex_unlock(&store.lock);
+	return arg;
+}
+
+static bool store_start(int fd)
+{
+	store.fd = fd;
+	store.stop = false;
+	store.broken = false;
+	store.in = 0;
+	store.out = 0;
+	return !pthread_create(&store.thread, NULL, store_thread, NULL);
+}
 
 int serial_open(const char *path)
 {
@@ -298,6 +364,11 @@ int serial_open(const char *path)
 	t.c_cflag &= ~HUPCL;
 	tcsetattr(fd, TCSANOW, &t);
 	tcflush(fd, TCIOFLUSH);
+	if (!store_start(fd)) {
+		complain(path, "cannot create a thread");
+		close(fd);
+		return -1;
+	}
 	return fd;
 }
 
@@ -309,11 +380,15 @@ void serial_close(int fd)
 {
 	int i, waiting;
 
+	if (fd < 0)
+		return;
 	for (i = 0; i < 20; i++) {
 		if (ioctl(fd, TIOCOUTQ, &waiting) || waiting <= 0)
 			break;
 		usleep(10000);
 	}
+	store.stop = true;
+	pthread_join(store.thread, NULL);
 	close(fd);
 }
 
@@ -352,13 +427,35 @@ void serial_lines(int fd, bool dtr, bool rts)
 
 int serial_read(int fd, void *data, size_t size, int ms)
 {
-	struct pollfd p = { .fd = fd, .events = POLLIN };
-	ssize_t n;
+	struct timespec end;
+	size_t n, at, first;
+	bool broken;
 
-	if (poll(&p, 1, ms) <= 0)
+	if (fd < 0) {
+		usleep(ms * 1000);
 		return 0;
-	n = read(fd, data, size);
-	return n > 0 ? n : -1;
+	}
+	clock_gettime(CLOCK_REALTIME, &end);
+	end.tv_nsec += ms % 1000 * 1000000L;
+	end.tv_sec += ms / 1000 + end.tv_nsec / 1000000000;
+	end.tv_nsec %= 1000000000;
+
+	pthread_mutex_lock(&store.lock);
+	while (store.in == store.out && !store.broken) {
+		if (pthread_cond_timedwait(&store.news, &store.lock, &end))
+			break;
+	}
+	n = store.in - store.out;
+	if (n > size)
+		n = size;
+	at = store.out % STORE;
+	first = STORE - at < n ? STORE - at : n;
+	memcpy(data, store.data + at, first);
+	memcpy((char *)data + first, store.data, n - first);
+	store.out += n;
+	broken = store.broken;
+	pthread_mutex_unlock(&store.lock);
+	return n ? (int)n : broken ? -1 : 0;
 }
 
 /* USB Serial/JTAG unit of the ESP32 series, the native USB port. */

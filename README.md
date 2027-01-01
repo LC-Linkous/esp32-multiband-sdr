@@ -11,7 +11,7 @@
 [![Based on yet-another-esp32-sdr](https://img.shields.io/badge/based%20on-yet--another--esp32--sdr-6f42c1)](https://github.com/LC-Linkous/yet-another-esp32-sdr)
 
 **Listen to the radio signals around you with a tiny ESP32-C6 board.** Flash it once, plug it in, and tune, scan and decode on a web page.
-No soldering, no extra parts. It covers 363 to 7321 MHz, with gaps, and **only receives.**
+No soldering, no extra parts. It covers 363 to 7321 MHz, with [gaps](#frequencies-it-can-tune-to), and **only receives.**
 
 <p align="center">
 <img src="media/page.png" width="75%" alt="The web page: connection to the board at the top, receiver controls on the left, spectrum and waterfall with six radio channels on the right"><br>
@@ -23,14 +23,15 @@ No soldering, no extra parts. It covers 363 to 7321 MHz, with gaps, and **only r
 > **The firmware is based on [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr)** since January 2027: its start, its USB
 > connection and its report of the board's health. The radio part is that of Konrad Beckmann. See [Architecture](docs/architecture.md#code-added-by-this-fork).
 
-> **Status:** experimental. On 1 January 2027, a XIAO ESP32-C6 connected to Windows and received its first signals at 2.4 GHz. Most other functions
-> of this fork have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
+> **Status:** experimental. On 1 January 2027, a XIAO ESP32-C6 received its first signals on Windows and Linux: at 2.4 GHz, and a handheld radio at
+> 445, 446 and 449 MHz. Most other functions of this fork have only been tested with a simulated board so far, see
+> [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
 ## What you can receive
 
 | | Where | Tried with |
 |---|---|---|
-| Voice and tones: AM, FM, NFM, SSB, CW | any range [below](#how-it-works) | real signals (NFM) |
+| Voice and tones: AM, FM, NFM, SSB, CW | any range [below](#frequencies-it-can-tune-to) | real signals (NFM) |
 | DMR calls and text messages | 70 cm band | real signals |
 | Wi-Fi networks and frames | 2.4 and 5 GHz | real signals |
 | Bluetooth LE devices | 2.4 GHz | real signals |
@@ -71,7 +72,7 @@ work: the firmware uses undocumented registers of the C6.
 
 | Board | USB ports | Flash | Antenna | Status |
 |---|---:|---:|---|---|
-| **[Seeed XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)** | 1 | 4 MB | on the board, and a U.FL connector for your own. [Selected on the page](#antenna-of-the-xiao) | **main board of this fork.** Connects and receives at 2.4 GHz, other bands not tested yet |
+| **[Seeed XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)** | 1 | 4 MB | on the board, and a U.FL connector for your own. [Selected on the page](#antenna-of-the-xiao) | **main board of this fork.** Receives at 2.4 GHz and at 445 to 449 MHz, other bands not confirmed yet |
 | [ESP32-C6-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html) | 2 | 8 MB | on the board. The version with the module WROOM-1U has a connector instead | should work, not tested yet |
 | [ESP32-C6-DevKitM-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitm-1/index.html) | 2 | 4 MB | on the board | should work, not tested yet |
 
@@ -268,14 +269,52 @@ The chip's radio is built for 2.4 GHz Wi-Fi and Bluetooth. The firmware tunes it
 undocumented debug facility. It sends them over USB to a program on your computer, which does the decoding and serves the web page.
 [Oscillator theory](docs/oscillator-theory.md) explains how a 2.4 GHz chip hears 433 MHz.
 
-| Range, MHz | Reception of external signals |
-|---|---|
-| 363-492 | verified at 433 and 446 MHz |
-| 713-972, 1071-1461 | unverified |
-| 1800-2934 | verified |
-| 2934-4879 | unverified |
-| 4879-5367 | verified at 5190 and 5210 MHz, transmitter close to the board |
-| 5367-7321 | unverified |
+### Frequencies it can tune to
+
+The oscillator of the chip runs from 2150 to 2930 MHz. The receiver gets a multiple of 1/6 of it, and the firmware uses more of these multiples than
+Wi-Fi does:
+
+> **Frequency = oscillator × ratio**, plus or minus 4 MHz. Example: 2652 MHz × 1/6 = 442 MHz, which receives 446 MHz.
+
+| Ratio | Tunes to, MHz | What is there, depending on the country | Signals received? |
+|:---:|---|---|---|
+| | *below 363* | *FM radio, air traffic, 2 m band* | ***cannot tune*** |
+| 1/6 | **363-492** | military aircraft, 70 cm band, 433 MHz sensors, PMR446, FRS/GMRS | yes, at 433 and 446 MHz. With this fork at 445, 446 and 449 MHz |
+| | *492-713* | *television* | ***cannot tune*** |
+| 2/6 | **713-972** | phone towers, 868 and 915 MHz sensors, LoRa | not yet |
+| | *972-1071* | *distance measuring of aircraft* | ***cannot tune*** |
+| 3/6 | **1071-1461** | aircraft (ADS-B), 23 cm band, radar, satellite navigation | not yet |
+| | *1461-1800* | *GPS at 1575 MHz, Inmarsat, Iridium, weather satellites* | ***cannot tune*** |
+| 5/6 | **1800-2206** | phone towers, DECT | yes |
+| 6/6 | **2206-2934** | Wi-Fi, Bluetooth, Zigbee, 13 cm band. **The chip is made for this** | yes |
+| 7/6 | **2934-3414** | radar | not yet |
+| 9/6 | **3414-4399** | 5G, aircraft altimeters | not yet |
+| 10/6 | **4399-4879** | 5G in some countries | not yet |
+| 11/6 | **4879-5367** | Wi-Fi at 5 GHz, lower channels | yes, transmitter close to the board |
+| 13/6 | **5367-6347** | Wi-Fi at 5 and 6 GHz, FPV video | not yet |
+| 14/6 | **6347-6832** | Wi-Fi at 6 GHz | not yet |
+| 15/6 | **6832-7321** | Wi-Fi at 6 GHz | not yet |
+
+**This table is calculated.** *Not yet* means that the receiver can be set to these frequencies, but that nobody has confirmed a signal from outside
+there. Only 5/6 and 6/6 are strong, all others are less sensitive. A ratio of 4/6 would close the gap with GPS, but this chip does not produce it. Further
+ratios exist above 7321 MHz, but are not used. A [search for lower ones](docs/register-search.md) found none.
+
+**The gaps are not a fault.** No ratio leads there, so that another antenna or other settings do not help. The page shows them in the wide view:
+
+<img src="media/tuning-gap.png" width="100%" alt="Wide view from 1225 to 2100 MHz. Between 1461 and 1800 MHz, the spectrum is shaded and says: The chip cannot tune here. To the right are narrow lines and a group of changing signals from 1930 to 1990 MHz">
+
+<sub>Measured with a XIAO ESP32-C6 and its onboard antenna, 1 January 2027, 1225 to 2100 MHz. The signals from 1930 to 1990 MHz are probably phone towers. The
+narrow lines every 40 MHz come from the crystal on the board.</sub>
+
+**A handheld radio at 446 MHz,** received with the ratio 1/6:
+
+<img src="media/handheld-446.png" width="100%" alt="Spectrum and waterfall around 446 MHz with one strong signal, which is switched on and off">
+
+<sub>Measured with a XIAO ESP32-C6 and its onboard antenna, 1 January 2027. The radio was a short distance away. It was set to 446.000 MHz and appears at 446.002 MHz.
+At 445 and 449 MHz, the difference was the same, 2.0 to 2.5 kHz. This is the error of both crystals together, approx. 5 ppm, see
+[Crystal error](docs/oscillator-theory.md#7-crystal-error).</sub>
+
+### All ranges over time
 
 <img src="media/original/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth">
 
@@ -305,7 +344,7 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | APRS on the map | positions | also objects, items and approximate positions |
 | Tests without a board | self-tests | also a simulated board |
 | Instructions | for users of ESP-IDF | step by step for each system |
-| **Used with a real board** | **yes** | **started:** the XIAO receives at 2.4 GHz |
+| **Used with a real board** | **yes** | **started:** the XIAO receives at 2.4 GHz and at 445 to 449 MHz |
 
 **The page, and what you can do with it:**
 

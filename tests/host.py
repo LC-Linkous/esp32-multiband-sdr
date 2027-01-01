@@ -8,8 +8,10 @@ PORT is used for the web page and PORT + 1 for rtl_tcp.
 """
 import array
 import atexit
+import fcntl
 import json
 import os
+import pty
 import random
 import signal
 import socket
@@ -18,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import tarfile
+import termios
 import wave
 import time
 import urllib.error
@@ -677,6 +680,42 @@ def test_sound():
     end(p)
 
 
+def test_stall():
+    """The samples are fetched from the board while the program is held up."""
+    board = Board()
+    p = start(board, "-w", "-", "2440", stdout=subprocess.PIPE)
+    p.stdout.read(20000)
+    time.sleep(1)  # the pipe is full, writing to it blocks
+    before = board.samples
+    time.sleep(3)
+    sent = board.samples - before
+    p.stdout.close()
+    end(p)
+    check("samples are fetched while the program is held up",
+          sent > 2 * RATE, sent)
+
+
+def test_status_line():
+    """One line in any terminal, also after many updates."""
+    for width in (64, 110, 200):
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ,
+                    struct.pack("4H", 24, width, 0, 0))
+        board = Board()
+        p = subprocess.Popen([program, "-d", board.port, "-w", "/dev/null",
+                              "-t", "2", "2440"], stdin=subprocess.DEVNULL,
+                             stderr=slave)
+        p.wait(20)
+        text = os.read(master, 65536).decode()
+        lines = [part.split("\x1b")[0].split("\n")[0]
+                 for part in text.split("\r") if "MHz" in part]
+        check(f"status line in {width} columns", len(lines) > 5 and
+              all(len(line) < width for line in lines),
+              max(map(len, lines), default=0))
+        os.close(slave)
+        os.close(master)
+
+
 def test_player(folder):
     """Linux: the page says why there is no sound, and it can come later."""
     if not sys.platform.startswith("linux"):
@@ -753,6 +792,8 @@ with tempfile.TemporaryDirectory() as tmp:
     test_registers(tmp)
     test_audio(tmp)
     test_sound()
+    test_stall()
+    test_status_line()
     test_player(tmp)
     test_recording(tmp)
 sys.exit(failed > 0)

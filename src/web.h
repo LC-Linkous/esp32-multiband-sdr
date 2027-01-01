@@ -103,6 +103,7 @@ enum { LINK_NONE, LINK_ON, LINK_OFF };
  * @cpu: CPU load of the board, percent
  * @gaps: interruptions of the sampling on the board
  * @lost: samples lost in transfer
+ * @unsent: those of them that the board could not send in time
  * @db: level within the channel filter, dB relative to 1 LSB
  * @center: center frequency of @spec, kHz
  * @spec: spectrum in dB relative to 1 LSB, ascending frequency
@@ -137,6 +138,7 @@ struct web {
 	int cpu;
 	int gaps;
 	unsigned int lost;
+	unsigned int unsent;
 	double db;
 	double center;
 	float spec[SPECTRUM];
