@@ -55,6 +55,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - **Reflash:** the firmware completes the frame in progress when a command ends the sample stream, instead of cutting it off.
 - Channel occupancy at 5 GHz: the lowest 17 MHz of the band were never measured and appeared as free.
 - The web server accepted any number of connections, and waited for each request without a limit. Now up to 32, and 5 s.
+- A second `rtl_tcp` client was accepted, but waited without any message until the first one had disconnected. It is now rejected.
 
 ## Start of the fork, 2026-12-31
 

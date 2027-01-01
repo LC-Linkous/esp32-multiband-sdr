@@ -158,7 +158,12 @@ def test_slow_clients():
 
 def rtl_connect():
     s = socket.create_connection(("127.0.0.1", port + 1), timeout=5)
-    return s, s.recv(12, socket.MSG_WAITALL)
+    try:
+        return s, s.recv(12, socket.MSG_WAITALL)
+    except ConnectionResetError:
+        return s, b""
+    except TimeoutError:
+        return s, b"no answer"
 
 
 def test_rtl():
@@ -166,12 +171,16 @@ def test_rtl():
     check("rtl_tcp: greeting", hello[:4] == b"RTL0", hello)
     s.sendall(struct.pack(">BIBI", 2, 250000, 1, 433450000))
     check("rtl_tcp: tune", wait_for(lambda: state()["khz"] == 433450))
+    second, greeting = rtl_connect()
+    check("rtl_tcp: second client is rejected", greeting == b"", greeting)
+    second.close()
     n = 0
     begin = time.time()
     while time.time() - begin < 2:
         n += len(s.recv(65536))
     check("rtl_tcp: sample rate", 200000 < n / 4 < 350000, n / 4)
     s.close()
+    time.sleep(0.5)
 
     # A web page must not be able to send commands, at any alignment.
     s, _ = rtl_connect()

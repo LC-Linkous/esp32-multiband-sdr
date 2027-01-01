@@ -144,7 +144,7 @@ is not meaningful. Frames at 5 GHz are received through 11/6, see [below](#80211
 - **Others:** any program with an rtl_tcp source. Not tested.
 
 Sample rates from 100 kS/s to 3.2 MS/s are accepted; only the center 100 kHz carry a signal. Samples have 8 bits: set the gain so
-that the noise floor is just visible. The server accepts one client at a time. Audio output is paused while it is connected, the page
+that the noise floor is just visible. The server accepts one client at a time and rejects others. Audio output is paused while it is connected, the page
 remains usable. The protocol limits the frequency to 4295 MHz.
 
 ## Packet analyzer

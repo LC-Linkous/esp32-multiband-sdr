@@ -267,10 +267,27 @@ static void serve(int fd)
 	set_client(-1);
 }
 
+static atomic_bool busy;
+
+static void *client_thread(void *arg)
+{
+	const int fd = (int)(intptr_t)arg;
+
+	serve(fd);
+	net_close(fd);
+	busy = false;
+	return NULL;
+}
+
 static void *rtl_thread(void *arg)
 {
 	const int listener = (int)(intptr_t)arg;
+	pthread_attr_t attr;
+	pthread_t thread;
 	int fd;
+
+	pthread_attr_init(&attr);
+	pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 
 	for (;;) {
 		fd = accept(listener, NULL, NULL);
@@ -278,8 +295,18 @@ static void *rtl_thread(void *arg)
 			usleep(10000);
 			continue;
 		}
-		serve(fd);
-		net_close(fd);
+		if (busy) {
+			fputs("\nrtl_tcp: second client rejected, there is one already\n",
+			      stderr);
+			net_close(fd);
+			continue;
+		}
+		busy = true;
+		if (pthread_create(&thread, &attr, client_thread,
+				   (void *)(intptr_t)fd)) {
+			net_close(fd);
+			busy = false;
+		}
 	}
 	return NULL;
 }
