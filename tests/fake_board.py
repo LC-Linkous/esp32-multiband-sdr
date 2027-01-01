@@ -41,6 +41,7 @@ class Board:
     def __init__(self, protocol=PROTOCOL, cut=0):
         self.protocol = protocol
         self.cut = cut
+        self.samples = 0  # sent in listen mode
         self.lock = threading.Lock()  # replies and frames do not mix
         self.commands = []
         self.master, self.slave = pty.openpty()
@@ -132,6 +133,7 @@ class Board:
             with self.lock:
                 if self.job is job:
                     self._write(self._frame(iq, count))
+                    self.samples += FRAME
             time.sleep(max(0, start + sent / RATE - time.time()))
         return count
 

@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 
-from fake_board import PROTOCOL, Board
+from fake_board import PROTOCOL, RATE, Board
 
 program, port = sys.argv[1], int(sys.argv[2])
 failed = 0
@@ -89,7 +89,7 @@ def test_web():
         and max(json.loads(request("/sweep"))["level"]) == 199))
 
     request("/set?khz=2440000&mode=cw", True)
-    test_rtl()
+    test_rtl(board)
 
     board.stop()
     check("board disconnected", wait_for(lambda: not state()["board"]))
@@ -166,7 +166,16 @@ def rtl_connect():
         return s, b"no answer"
 
 
-def test_rtl():
+def receive(s, seconds):
+    """Return: number of bytes."""
+    n = 0
+    end_time = time.time() + seconds
+    while time.time() < end_time:
+        n += len(s.recv(65536))
+    return n
+
+
+def test_rtl(board):
     s, hello = rtl_connect()
     check("rtl_tcp: greeting", hello[:4] == b"RTL0", hello)
     s.sendall(struct.pack(">BIBI", 2, 250000, 1, 433450000))
@@ -174,11 +183,17 @@ def test_rtl():
     second, greeting = rtl_connect()
     check("rtl_tcp: second client is rejected", greeting == b"", greeting)
     second.close()
-    n = 0
+    receive(s, 1)  # until the buffers are in a steady state
+    before = board.samples
     begin = time.time()
-    while time.time() - begin < 2:
-        n += len(s.recv(65536))
-    check("rtl_tcp: sample rate", 200000 < n / 4 < 350000, n / 4)
+    got = receive(s, 3) / 2  # 2 bytes per sample
+    sent = board.samples - before
+    speed = sent / RATE / (time.time() - begin)
+    # Compared with what the board has sent, because a busy computer can be
+    # slower than real time.
+    check("rtl_tcp: sample rate", 2.4 < got / max(sent, 1) < 2.6,
+          f"{got:.0f} samples for {sent} of the board")
+    print(f"     simulated board at {speed:.0%} of real time")
     s.close()
     time.sleep(0.5)
 

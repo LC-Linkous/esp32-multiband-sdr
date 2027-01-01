@@ -124,9 +124,14 @@ web_start() {
 	return 1
 }
 
+# same FILE FILE: cmp is not part of a basic MSYS2
+same() {
+	[ "$(cksum <"$1")" = "$(cksum <"$2")" ] || { echo "$2 differs"; false; }
+}
+
 web_page() {
-	answers 200 / && cmp "$tmp/body" "$here/index.html" &&
-		answers 200 /bands.js && cmp "$tmp/body" "$here/bands.js"
+	answers 200 / && same "$tmp/body" "$here/index.html" &&
+		answers 200 /bands.js && same "$tmp/body" "$here/bands.js"
 }
 
 # Other web sites must not be able to change settings.
@@ -236,7 +241,13 @@ if have curl; then
 		fi
 	fi
 	kill "$server" 2>/dev/null
-	check "web server: exit" wait "$server"
+	if [ "$windows" ]; then
+		# There are no signals on Windows, kill ends it at once.
+		wait "$server" 2>/dev/null
+		skip "web server: exit, not possible on Windows"
+	else
+		check "web server: exit" wait "$server"
+	fi
 	server=
 else
 	skip "web server: requires curl"

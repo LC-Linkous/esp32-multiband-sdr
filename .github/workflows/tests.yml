@@ -51,6 +51,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sh tests/test.sh
+      # As users run it: optimized, and without the slow sanitizers.
+      - name: The normal program with the simulated board
+        if: always()
+        run: |
+          cc -O2 -o "$RUNNER_TEMP/sdr" src/*.c -framework AudioToolbox
+          cp src/index.html src/bands.js "$RUNNER_TEMP"
+          python3 tests/host.py "$RUNNER_TEMP/sdr" 28273
 
   windows-compile:
     name: Windows, compiled with MSYS2
