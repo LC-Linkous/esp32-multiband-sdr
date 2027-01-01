@@ -34,6 +34,7 @@
  * @hold: keep the LO while tuning, see struct board
  * @dc: DC notch enabled
  * @antenna: ANTENNA_...
+ * @speaker: the program plays the sound, 0: a browser does, see web_sound()
  */
 struct settings {
 	double khz;
@@ -54,6 +55,7 @@ struct settings {
 	int hold;
 	int dc;
 	int antenna;
+	int speaker;
 };
 
 /* Flags for changed settings. */
@@ -72,6 +74,7 @@ enum {
 	SET_DC = 1 << 11,
 	SET_PPM = 1 << 12,
 	SET_ANTENNA = 1 << 13,
+	SET_SPEAKER = 1 << 14,
 };
 
 /* Requests to start and stop recordings, bits in @record of struct web. */
@@ -154,6 +157,7 @@ extern pthread_mutex_t web_lock;
 extern struct web web;
 
 const char *web_program_dir(void);
+void web_sound(const int16_t *data, int n);
 bool web_start(int port, bool everyone);
 void spectrum_reset(void);
 void spectrum_feed(const int16_t iq[][2], int n);

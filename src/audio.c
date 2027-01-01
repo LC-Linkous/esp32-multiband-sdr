@@ -97,7 +97,7 @@ static void take_audio(int16_t *out, unsigned int n)
 		}
 		v = playing ? ring[t++ % RING] : 0;
 		/* An rtl_tcp client produces its own audio. */
-		if (audio.muted || rtl_connected)
+		if (audio.muted || audio.off || rtl_connected)
 			v = 0;
 		out[i] = audio_to_int(v * audio.volume);
 	}

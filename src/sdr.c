@@ -218,6 +218,7 @@ static struct settings current_settings(void)
 		.hold = board.hold,
 		.dc = board.dc_off,
 		.antenna = board.antenna,
+		.speaker = !audio.off,
 	};
 }
 
@@ -238,6 +239,8 @@ static void apply_sound(const struct settings *s, unsigned int changed)
 		demod_set_squelch(s->sql);
 	if (changed & SET_MUTE)
 		audio.muted = s->mute;
+	if (changed & SET_SPEAKER)
+		audio.off = !s->speaker;
 }
 
 /* Apply settings that affect the board, see order_board(). */
@@ -681,16 +684,19 @@ static float pipe_volume(float a)
 
 static void make_sound(const struct frame *f)
 {
-	int16_t s;
+	int16_t sound[2 * FRAME], s;
+	int i, n = 0;
 	float a;
-	int i;
 
 	for (i = 0; i < FRAME; i++) {
 		if (!demod_sample(f->iq[i][0] + I * f->iq[i][1], &a))
 			continue;
 		/* Decoded DMR voice, if any, replaces the demodulated audio. */
 		voice_sample(&a);
-		keep_sound(audio_to_int(a));
+		s = audio_to_int(a);
+		keep_sound(s);
+		if (n < (int)ARRAY_SIZE(sound))
+			sound[n++] = s;
 		if (radio.wav) {
 			if (radio.wav == stdout)
 				a = pipe_volume(a);
@@ -701,6 +707,7 @@ static void make_sound(const struct frame *f)
 			audio_play(a);
 		}
 	}
+	web_sound(sound, n);
 	if (radio.sound && !audio.problem)
 		audio_follow_clock();
 }

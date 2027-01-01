@@ -14,12 +14,14 @@
  * struct audio - audio settings and statistics
  * @volume: linear gain, 1: unity
  * @muted: output silence, processing continues
+ * @off: a browser plays the sound instead
  * @holes: number of buffer underruns
  * @problem: why there is no output, for the user. NULL: there is one
  */
 struct audio {
 	float volume;
 	bool muted;
+	bool off;
 	atomic_uint holes;
 	const char *_Atomic problem;
 };

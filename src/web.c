@@ -30,6 +30,7 @@
 #endif
 
 #include "adsb.h"
+#include "audio.h"
 #include "demod.h"
 #include "folder.h"
 #include "net.h"
@@ -280,6 +281,7 @@ static void settings_json(const struct settings *s, struct text *t)
 	text_add(t, ",\"hold\":%d,\"dc\":%d,\"job\":%d,\"scan\":%d", s->hold,
 		 s->dc, s->job, s->scan);
 	text_add(t, ",\"from\":%d,\"to\":%d", s->from, s->to);
+	text_add(t, ",\"speaker\":%d", s->speaker);
 	text_add(t, ",\"wmin\":%d,\"wmax\":%d", width_limits[s->mode].min,
 		 width_limits[s->mode].max);
 }
@@ -544,6 +546,7 @@ static const struct order orders[] = {
 	{ "hold", SET_HOLD, AS_SWITCH, 0, 1, PLACE(hold) },
 	{ "dc", SET_DC, AS_SWITCH, 0, 1, PLACE(dc) },
 	{ "antenna", SET_ANTENNA, AS_WHOLE, 0, ANTENNAS - 1, PLACE(antenna) },
+	{ "speaker", SET_SPEAKER, AS_SWITCH, 0, 1, PLACE(speaker) },
 	{ "job", SET_JOB, AS_WHOLE, 0, JOB_FRAMES, PLACE(job) },
 	{ "scan", SET_SCAN, AS_SWITCH, 0, 1, PLACE(scan) },
 	{ "from", 0, AS_DOWN, 0, 7400, PLACE(from) },
@@ -889,6 +892,80 @@ static bool recording_size(const char *name, unsigned long long *size)
 	return true;
 }
 
+/*
+ * Sound for the browser: the last seconds, without volume and mute.
+ */
+#define SOUND_RING 131072 /* samples, a power of two: 2.7 s */
+#define SOUND_PIECE (AUDIO / 10)
+#define SOUND_MAX (AUDIO / 2)
+
+static pthread_mutex_t sound_lock = PTHREAD_MUTEX_INITIALIZER;
+static int16_t sound_ring[SOUND_RING];
+static uint32_t sound_head; /* samples since the start */
+
+/* Called by the main loop. */
+void web_sound(const int16_t *data, int n)
+{
+	int i;
+
+	pthread_mutex_lock(&sound_lock);
+	for (i = 0; i < n; i++)
+		sound_ring[sound_head++ % SOUND_RING] = data[i];
+	pthread_mutex_unlock(&sound_lock);
+}
+
+/**
+ * send_sound() - GET /sound?from=N: samples from number N on
+ * @fd: connection
+ * @args: from=N, without it: from now on
+ *
+ * Waits for a piece of 0.1 s, but not longer than 0.5 s. The browser then needs
+ * no timer, which it slows down in the background.
+ *
+ * The reply is the number of the first sample, 32 bits, then the samples, 16
+ * bits each, little endian. At most the last 0.5 s.
+ */
+static void send_sound(int fd, const char *args)
+{
+	static const int part = SOUND_MAX;
+	const double end = seconds_now() + .5;
+	int16_t *out = malloc((part + 2) * sizeof(*out));
+	uint32_t from, n = 0, i;
+	bool ready = false;
+
+	if (!out) {
+		answer_text(fd, "500 out of memory");
+		return;
+	}
+	pthread_mutex_lock(&sound_lock);
+	from = sound_head;
+	pthread_mutex_unlock(&sound_lock);
+	if (args && !strncmp(args, "from=", 5))
+		from = strtoul(args + 5, NULL, 10);
+	while (!ready) {
+		pthread_mutex_lock(&sound_lock);
+		n = sound_head - from;
+		ready = n >= SOUND_PIECE || seconds_now() > end;
+		if (ready) {
+			/* Too old, or from before the program was started. */
+			if (n > SOUND_MAX) {
+				n = sound_head < SOUND_PIECE ? 0 : SOUND_PIECE;
+				from = sound_head - n;
+			}
+			for (i = 0; i < n; i++)
+				out[2 + i] = sound_ring[(from + i) % SOUND_RING];
+		}
+		pthread_mutex_unlock(&sound_lock);
+		if (!ready)
+			usleep(5000);
+	}
+	out[0] = from & 0xffff;
+	out[1] = from >> 16;
+	answer(fd, "200 OK", "application/octet-stream", (const char *)out,
+	       (2 + n) * sizeof(*out));
+	free(out);
+}
+
 /* Return: true if the browser runs on this computer. */
 static bool is_local(int fd)
 {
@@ -1035,6 +1112,8 @@ static void answer_get(int fd, const char *path, const char *args)
 		send_recordings(fd);
 	else if (!strcmp(path, "/recording"))
 		send_recording(fd, args);
+	else if (!strcmp(path, "/sound"))
+		send_sound(fd, args);
 	else if (!strcmp(path, "/sweep"))
 		send_sweep(fd);
 	else if (!strcmp(path, "/aircraft"))

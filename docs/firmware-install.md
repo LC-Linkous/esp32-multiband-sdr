@@ -26,7 +26,7 @@ Tested with a XIAO ESP32-C6 on Debian Linux, on 1 January 2027. On Windows and m
 **With your own `esptool`,** on any system with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
 ```sh
 python -m pip install esptool
-python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.10.0.bin
+python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.11.0.bin
 ```
 On macOS and Linux, write `python3`. Linux may ask for a virtual environment first. `esptool` 4 and older spell the command `write_flash`.
 
@@ -34,12 +34,12 @@ On macOS and Linux, write `python3`. Linux may ask for a virtual environment fir
 
 **Check the download,** if you like. The result must be the line in `SHA256SUMS.txt` of the release:
 ```sh
-sha256sum esp32-multiband-sdr-esp32c6-v0.10.0.bin      # Linux
-shasum -a 256 esp32-multiband-sdr-esp32c6-v0.10.0.bin  # macOS
-Get-FileHash esp32-multiband-sdr-esp32c6-v0.10.0.bin   # PowerShell, prints capital letters
+sha256sum esp32-multiband-sdr-esp32c6-v0.11.0.bin      # Linux
+shasum -a 256 esp32-multiband-sdr-esp32c6-v0.11.0.bin  # macOS
+Get-FileHash esp32-multiband-sdr-esp32c6-v0.11.0.bin   # PowerShell, prints capital letters
 ```
 
-**Where it comes from:** `scripts/build-firmware.sh v0.10.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
+**Where it comes from:** `scripts/build-firmware.sh v0.11.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
 
 Then [start the program](../README.md#2-start-the-program).
 
@@ -236,7 +236,7 @@ It builds the program the first time. Open <http://localhost:8073> in your brows
 ```
 for gqrx: rtl_tcp=127.0.0.1:1234
 http://localhost:8073
-board on COM6, firmware v0.10.0, antenna: onboard, last restart: usb
+board on COM6, firmware v0.11.0, antenna: onboard, last restart: usb
 ```
 
 **2. Does it receive?** On the page, press the preset **Xtal 2240**. You should hear a constant tone and see a steady line in the spectrum. It is a harmonic of the crystal on the board, so it needs no antenna and no transmitter.
@@ -290,6 +290,7 @@ report helps us to help you.
 | `cannot open the port: ... in use` | the program is already running, or another one uses 8073. Choose another: `./run -P 8080 web` |
 | `gcc: command not found`, on Windows | wrong terminal: open **MSYS2 UCRT64** |
 | `cannot open port 8073` | the program is already running. Open <http://localhost:8073>, or end it with Ctrl+C in its terminal. On macOS and Linux, if you cannot find it: `pkill -x sdr` |
+| Linux: `sound: through pacat`, but nothing can be heard | the default output is a different one, for example a monitor. `pactl list short sinks` lists them, `pactl set-default-sink NAME` changes it. Or let the browser play the sound: click the line next to **Mute** |
 | `no sound: …` | the reason follows. On Linux, install `alsa-utils` or `pulseaudio-utils`. The program then starts the sound by itself |
 | no reaction from the board any more | wait a few seconds: the firmware recovers from the one known cause. Otherwise press RESET, as it runs without a watchdog |
 | the page does not open from another computer | on purpose. `-A` allows it, **without a password:** only in a network you trust |

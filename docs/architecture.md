@@ -200,6 +200,9 @@ The decoders and the signal processing are plain C and the same everywhere. They
 4. It tunes and waits up to 2 s for samples. If there are none, the next port is tried.
 5. If the versions differ, the terminal and the page say which side to update.
 
+**Sound in the browser:** the main loop copies the sound to a buffer in `web.c`. If the user chooses this, the page gets it from `/sound` in pieces of
+0.1 s and plays them one after the other, with 0.25 s in reserve. The program itself is then silent. Volume and mute are applied by the page.
+
 **Recordings:** the page sends `/record`. The main loop writes the files in `keep.c`, in the folder `recordings` next to the program, so that
 they continue while the page is closed. Raw samples become a SigMF archive: a tar file with the samples first, then their description with every
 change of the frequency. The page gets the list from `/recordings` and the files from `/recording`. Only names that the program itself gives are

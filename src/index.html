@@ -466,7 +466,7 @@ footer {
 	border-radius: var(--round);
 }
 
-#sound div {
+#sound > div {
 	flex: 1;
 	min-width: 0;
 	line-height: 1.2;
@@ -477,8 +477,30 @@ footer {
 	width: 64px;
 }
 
+#sound .pop {
+	display: block;
+}
+
+#sound .menu {
+	right: 0;
+	left: auto;
+	width: 250px;
+	line-height: 1.5;
+}
+
+#sound .menu label {
+	display: block;
+	padding: 3px 0;
+}
+
 #hear {
 	display: block;
+	width: 100%;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	text-align: left;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1480,7 +1502,14 @@ details.off summary b {
 	<div id="sound" role="group" aria-label="Sound">
 		<button id="mute" title="Mute (M)">Mute</button>
 		<div>
-			<span id="hear" title="The program plays the sound, not this page. The volume of the browser has no effect, and it goes on when you close the page"></span>
+			<div class="pop">
+				<button id="hear" title="Where to play the sound"></button>
+				<div id="outs" class="menu" hidden>
+					<b>Play the sound</b>
+					<label><input type="radio" name="out" id="outprog"> by the program, on its computer. It goes on when you close this page</label>
+					<label><input type="radio" name="out" id="outhere"> in this browser. It ends when you close this page</label>
+				</div>
+			</div>
 			<div class="level">
 				<input id="vol" type="range" min="0" max="200" aria-label="Volume" title="Volume">
 				<output id="volv"></output>
@@ -1844,6 +1873,7 @@ details.off summary b {
  *   GET  /recording?NAME  download
  *   POST /folder?path=  folder of the recordings, empty: the default
  *   POST /link?...      on=0, on=1 or port=PORT: disconnect, connect
+ *   GET  /sound?from=   the sound, see send_sound() in web.c
  *   POST /set?...       khz, mode, gain, ...; rejected as a whole if one value
  *                       is invalid
  *
@@ -2723,21 +2753,119 @@ function showSliders() {
 	showHear();
 }
 
+/*
+ * Sound in the browser. The program delivers it in pieces of 0.1 s, which are
+ * played one after the other. Browsers permit sound only after a click.
+ */
+const LEAD = .25, LEAD_MAX = .9; /* s, sound waiting to be played */
+let sound = null; /* {ctx, gain, next, from, gaps} while it plays here */
+
+const wantsSound = () => {
+	try {
+		return localStorage.getItem('soundhere') === '1';
+	} catch {
+		return false;
+	}
+};
+
+async function soundLoop(q) {
+	while (sound === q) {
+		let data;
+
+		try {
+			const r = await fetch('/sound' +
+				(q.from === null ? '' : '?from=' + q.from));
+
+			if (!r.ok)
+				throw new Error(r.status);
+			data = await r.arrayBuffer();
+		} catch {
+			await new Promise(f => setTimeout(f, 1000));
+			continue;
+		}
+		const v = new Int16Array(data, 4), now = q.ctx.currentTime;
+
+		q.from = (new DataView(data).getUint32(0, true) + v.length) >>> 0;
+		if (!v.length || sound !== q || q.next > now + LEAD_MAX)
+			continue;
+		if (q.next < now + .02) {
+			q.gaps++;
+			q.next = now + LEAD;
+		}
+		const b = q.ctx.createBuffer(1, v.length, 48000),
+		      c = b.getChannelData(0), n = q.ctx.createBufferSource();
+
+		for (let i = 0; i < v.length; i++)
+			c[i] = v[i] / 32768;
+		n.buffer = b;
+		n.connect(q.gain);
+		n.start(q.next);
+		q.next += v.length / 48000;
+	}
+}
+
+/* Play the sound here, or let the program do it. Context: after a click. */
+function soundHere(on) {
+	try {
+		localStorage.setItem('soundhere', on ? '1' : '0');
+	} catch {
+		/* Not remembered then. */
+	}
+	if (on && !sound) {
+		const ctx = new AudioContext({sampleRate: 48000}),
+		      gain = ctx.createGain();
+
+		gain.connect(ctx.destination);
+		sound = {ctx, gain, next: 0, from: null, gaps: -1};
+		ctx.onstatechange = () => s && showHear();
+		ctx.resume();
+		soundLoop(sound);
+	} else if (!on && sound) {
+		sound.ctx.close();
+		sound = null;
+	}
+	send({speaker: on ? 0 : 1});
+}
+
+menu('hear', 'outs', () => {
+	$('outhere').checked = !!sound;
+	$('outprog').checked = !sound && !!+s?.speaker;
+});
+$('outprog').onclick = $('outhere').onclick = () => {
+	soundHere($('outhere').checked);
+	$('outs').shut();
+};
+
+/* After loading the page, continue with the first click or key. */
+for (const k of ['click', 'keydown'])
+	addEventListener(k, () => {
+		if (wantsSound() && !sound && s)
+			soundHere(true);
+	}, {once: true});
+
 /* Can something be heard now, and on which frequency? */
 function showHear() {
+	const here = sound?.ctx.state === 'running';
+
+	if (sound)
+		sound.gain.gain.value = +s.mute || s.tcp ? 0 : s.vol / 100;
 	const no = !s.board ? 'No sound: no board' :
 		   +s.scan || +s.job ? 'No sound in this view' :
 		   !reach(s.khz / 1e3) ? 'No sound: cannot tune here' :
 		   s.silent ? 'No sound: no samples' :
-		   s.deaf ? 'No sound: ' + s.deaf :
+		   sound && !here ? 'Click anywhere to hear it' :
+		   !sound && !+s.speaker ? wantsSound() ?
+			'Click anywhere to hear it' :
+			'No sound: set to a browser' :
+		   !sound && s.deaf ? 'No sound: ' + s.deaf :
 		   s.tcp ? 'No sound: rtl_tcp is in use' :
 		   +s.mute ? 'Muted' :
 		   !+s.vol ? 'No sound: the volume is 0' : '';
 
-	$('hear').textContent = no ||
-		`Now listening to ${mhzText(s.khz)} MHz`;
+	$('hear').textContent = (no ||
+		`Now listening to ${mhzText(s.khz)} MHz`) + ' \u25be';
 	$('hear').classList.toggle('on', !no);
-	$('hear').classList.toggle('bad', !!s.deaf);
+	$('hear').classList.toggle('bad', !sound && !!s.deaf);
 	$('mute').textContent = +s.mute ? 'Unmute' : 'Mute';
 }
 
@@ -7353,7 +7481,7 @@ $('search').oninput = $('cat').onchange = $('reach').onchange = build;
 /* Settings made by the page. Outdated replies must not overwrite them. */
 const SETTINGS = [
 	'khz', 'mode', 'gain', 'vol', 'sql', 'mute', 'scan', 'from', 'to',
-	'width', 'job', 'offset', 'hold', 'dc', 'antenna'
+	'width', 'job', 'offset', 'hold', 'dc', 'antenna', 'speaker'
 ];
 
 /* Fill the range menu of the scanner from the first state reply. */

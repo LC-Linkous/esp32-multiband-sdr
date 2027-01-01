@@ -649,6 +649,34 @@ def test_audio(folder):
           and wait_for(lambda: "X" in board.commands, 2), said)
 
 
+def test_sound():
+    """The sound for the browser: complete, and without repetition."""
+    def piece(at=None):
+        data = request("/sound" + ("" if at is None else f"?from={at}"))
+        return struct.unpack("<I", data[:4])[0], array.array("h", data[4:])
+
+    p = start(Board(), "-w", "/dev/null", "web", "2440", "cw")
+    wait_for(lambda: state()["board"])
+    time.sleep(1)
+    first, v = piece()
+    at, good, peak = first + len(v), True, 0
+    begin = time.time()
+    while time.time() < begin + 3:
+        n, v = piece(at)
+        good = good and n == at
+        at += len(v)
+        peak = max(peak, max(v, default=0))
+    rate = (at - first) / (time.time() - begin)
+    check("sound for the browser", good and peak > 1000 and
+          24000 < rate < 52000, (good, peak, rate))
+    check("sound for the browser: old number", len(piece(at - 90000)[1])
+          in range(1, 24001) and len(piece(at + 10 ** 6)[1]) <= 24000)
+    request("/set?speaker=0", True)
+    check("sound: the program is silent on request",
+          wait_for(lambda: state()["speaker"] == 0))
+    end(p)
+
+
 def test_player(folder):
     """Linux: the page says why there is no sound, and it can come later."""
     if not sys.platform.startswith("linux"):
@@ -724,6 +752,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test_flash(tmp)
     test_registers(tmp)
     test_audio(tmp)
+    test_sound()
     test_player(tmp)
     test_recording(tmp)
 sys.exit(failed > 0)

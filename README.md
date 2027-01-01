@@ -253,11 +253,11 @@ are few results from real boards so far. It has levels and counts only, no names
 
 ### Known issues
 
-- **I hear nothing.** The line next to **Mute** says why. The program plays the sound, not the browser, so the volume of the browser has no effect.
-  On Linux, it needs `alsa-utils` or `pulseaudio-utils`, and the terminal shows `sound: through …`. If the page says *Now listening*, check which
-  output your system uses: the sound goes to the default one.
-- **The sound goes on after I close the page.** The program plays it, not the page, so that you can listen without the page. Press **Mute**, or
-  close the program.
+- **I hear nothing.** Click the line next to **Mute**, which says *Now listening* or why there is no sound, and choose *in this browser*. The browser
+  then plays it, like any other page. Otherwise the program plays it, through the default output of the computer. On Linux, it needs `pulseaudio-utils`
+  or `alsa-utils` for this. If it still cannot be heard, it goes to an [output without a loudspeaker](docs/firmware-install.md#if-something-goes-wrong).
+- **The sound goes on after I close the page.** The program plays it, so that you can listen without the page. Press **Mute**, close the program, or
+  choose *in this browser*.
 - **The frequency changes when I drag something.** Clicking or dragging in the spectrum or the waterfall tunes the receiver. The sections on
   the left open and close, but cannot be moved. Press **Back** to return to the previous frequency, and **Lock** to keep it.
 - **Firmware v0.2.0 did not connect to the XIAO.** Use v0.3.0 or later. To replace v0.2.0, hold **B**, press **R**, release **B**, then flash.
@@ -321,6 +321,7 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | Accidental tuning | | *Lock* against it, *Back* to the previous frequency |
 | Presets | built in | also your own, with names, in a separate group |
 | Sound | volume and mute | grouped, with the line *Now listening to*, or the reason why there is no sound |
+| Where the sound is played | by the program | by the program or in the browser |
 | Frequencies that the chip cannot tune to | empty in the wide view | shaded and labeled |
 | Overview of all bands at the bottom | a click opens the band plan | a click tunes to the band, dragging opens a part in the wide view. The bands that can be received have more room |
 | Record sound or the raw signal | options of the command line | buttons on the page, with a list of the files, in a folder of your choice |
