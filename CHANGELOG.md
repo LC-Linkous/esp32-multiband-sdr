@@ -43,6 +43,12 @@ Entries marked **Reflash** require writing the firmware to the board again.
   and write a report to send, with a form for it. Taken over from
   [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr), without the need for Python.
 - README: which boards need an external antenna.
+- Light theme, with a button at the top.
+- Recordings on the page: sound as WAV, the raw signal as SigMF. They are in the folder `recordings`, and can be downloaded. The spectrum can be
+  saved as a picture or as CSV, the packets as CSV. `-R` decodes the SigMF recordings.
+- Bands at the bottom of the page: a click tunes, dragging opens that part in the wide view. Before, a click opened the band plan.
+- Frequencies can be typed with a unit, and the unit is shown.
+- README: list of the differences of the page, badges for the status and for board reports.
 
 ### Changed
 
@@ -59,6 +65,8 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The page starts with the sections Receiver and Tuning open. This also closes the others once in browsers that have used it before.
 - The status line says in words how the reception is. The numbers are in its tooltip.
 - README: new badges, tag line and screenshot.
+- The button *Tuner* is now *Hide controls* and *Show controls*, at the left. Its name did not say that it hides the controls.
+- Bands at the bottom of the page: what the board can receive has more room, the part below 300 MHz less.
 
 ### Fixed
 
@@ -97,6 +105,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Windows: after an update of the repository, `flash-board.bat` and `run-sdr.bat` kept using the old files. They now take the new ones.
 - Tests: the check of the `rtl_tcp` rate failed if the computer paused during the measurement, as on GitHub.
 - macOS: when the program closed the port, the command that stops the board could get lost, and the board kept sending.
+- Windows: closing the window of the program now ends it properly: recordings are completed and the board stops sending.
 
 ## Start of the fork, 2026-12-31
 
