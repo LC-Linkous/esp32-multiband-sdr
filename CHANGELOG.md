@@ -20,7 +20,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 
 - The formats of the data sent over USB are defined once, in `src/firmware/main/protocol.h`, instead of separately in firmware and host
   program. The formats are the same as before.
-- The installation guide has complete steps for Windows, macOS and Linux.
+- The README has a quick start and the installation guide complete steps for Windows, macOS and Linux.
 - The README describes this fork. The original one is in `docs/original-project.md`.
 - The images of the original project moved from `docs/` to `media/original/`.
 
@@ -29,6 +29,10 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - `./flash` ended without any message where `/bin/sh` is dash, as on Debian and Ubuntu. It now runs in bash, and says so if ESP-IDF is
   missing or cannot be set up.
 - `./run web` ended on Linux because there is no direct audio output. It now continues without audio.
+- A failed start, for example because the port of the page was in use, erased the file given with `-r` or `-w`. The files are now created
+  last.
+- A DMR message with a position that is not a number stopped the packet list of the page until the program was restarted.
+- The `rtl_tcp` port took requests of web pages for commands, so that a page could retune the radio. Such connections are now closed.
 
 ## Start of the fork, 2026-12-31
 

@@ -25,28 +25,102 @@ page.
 | 4879-5367 | verified at 5190 and 5210 MHz, transmitter close to the board |
 | 5367-7321 | unverified |
 
-## Getting started
+## Quick start
 
-**You need** an ESP32-C6 board with two USB ports, such as the ESP32-C6-DevKitC-1, two USB data cables, and a computer with Windows, macOS or Linux.
+**You need** an ESP32-C6 board with two USB ports, such as the ESP32-C6-DevKitC-1, two USB cables that carry data, and several GB of free disk space.
 
-### 1. Flash the firmware, once
-Follow the steps for your system: **[Windows](docs/firmware-install.md#windows)** · **[macOS](docs/firmware-install.md#macos)** · **[Linux](docs/firmware-install.md#linux)**. They install Espressif's tools, download this project and write the firmware to the board.
+**Connect both USB ports.** The one marked **UART** is for flashing, the one marked **USB** is for receiving. Flashing replaces what was on the board, and you only do it once.
 
-### 2. Start the program
-In the folder `src`, with both USB ports of the board connected:
+Go to your system: **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#linux)**. The [installation guide](docs/firmware-install.md) explains every step in detail.
 
-| | Terminal | Command |
-|---|---|---|
-| **Windows** | MSYS2 UCRT64 | `./run web` |
-| **macOS** | Terminal | `./run web` |
-| **Linux** | any | `./run web`, with sound: `./run -w - web \| aplay` |
+### Windows
+Windows 10 or 11, 64 bit, no WSL needed.
 
-The first start compiles the program. If the page does not open by itself, go to <http://localhost:8073>.
+**1. Install the tools, once.** In PowerShell:
+```powershell
+winget install Espressif.EIM
+winget install MSYS2.MSYS2
+```
+Open **ESP-IDF Installation Manager** from the Start menu and install version **v6.1** for **esp32c6** (*Custom Installation*). Then open **MSYS2 UCRT64** from the Start menu and install the compiler:
+```sh
+pacman -S mingw-w64-ucrt-x86_64-gcc
+```
 
-### 3. Check that it receives
-Press the preset **Xtal 2240**. You should hear a constant tone and see a steady line. It comes from the crystal on the board, so it needs no antenna. Then try a frequency near you.
+**2. Flash the firmware.** Look up the number of the UART port in the **Device Manager** under *Ports (COM & LPT)*. It is the entry that is *not* called `USB Serial Device`. In the installation manager, choose *Open Dashboard* > *Open IDF Terminal*, and use your number in place of `COM5`:
+```powershell
+mkdir C:\esp
+cd C:\esp
+git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+cd esp32-multiband-sdr\src\firmware
+idf.py -p COM5 -b 460800 flash
+```
 
-Something is wrong? See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong). No board yet? `./run --test` checks the program without one.
+**3. Run.** In the **MSYS2 UCRT64** terminal:
+```sh
+cd /c/esp/esp32-multiband-sdr/src
+./run web
+```
+
+### macOS
+**1. Install the tools, once.** With [Homebrew](https://brew.sh/):
+```sh
+xcode-select --install
+brew install cmake ninja dfu-util ccache python3
+mkdir -p ~/esp && cd ~/esp
+git clone -b v6.1 --single-branch --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32c6
+```
+
+**2. Flash the firmware.** List the ports, with and without the UART cable. The entry that disappears is the UART port. Use it in place of the example:
+```sh
+cd ~
+git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+cd esp32-multiband-sdr/src
+ls /dev/cu.usb*
+./flash -p /dev/cu.usbmodem1234
+```
+
+**3. Run.** In the same folder:
+```sh
+./run web
+```
+
+### Linux
+**1. Install the tools, once.** On Debian, Ubuntu and relatives:
+```sh
+sudo apt install git wget flex bison gperf python3 python3-pip python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0 build-essential alsa-utils
+sudo usermod -aG dialout "$USER"
+```
+**Log out and in again,** so that you may use the ports. Then:
+```sh
+mkdir -p ~/esp && cd ~/esp
+git clone -b v6.1 --single-branch --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32c6
+```
+
+**2. Flash the firmware.** List the ports, with and without the UART cable. The entry that disappears is the UART port. Use it in place of the example:
+```sh
+cd ~
+git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+cd esp32-multiband-sdr/src
+ls /dev/ttyACM* /dev/ttyUSB*
+./flash -p /dev/ttyUSB0
+```
+
+**3. Run.** In the same folder:
+```sh
+./run web                  # without sound
+./run -w - web | aplay     # with sound
+```
+
+### Check that it works
+Flashing worked if the last line was `Done`. The first `./run` compiles the program. If the page does not open by itself, go to <http://localhost:8073>.
+
+On the page, press the preset **Xtal 2240**. You should see a steady line and, with sound, hear a constant tone. It comes from the crystal on the board, so it needs no antenna. Then try a frequency near you.
+
+- **Next time,** only step 3 is needed. Flash again only if the program says `The firmware is older than this program`.
+- **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong).
+- **No board yet?** `./run --test` checks the program without one.
 
 > **What is tested:** the original was used on macOS with one board. Windows and Linux have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
