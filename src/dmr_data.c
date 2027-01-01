@@ -249,7 +249,8 @@ static bool find_text(struct packet_entry *p, const uint8_t *data, int n)
 		}
 	}
 	/* The header can end with a line break. */
-	while (best && data[best_at + !best_little] < 32) {
+	while (best && (data[best_at + best_little] << 8 |
+			data[best_at + !best_little]) < 32) {
 		best_at += 2;
 		best--;
 	}

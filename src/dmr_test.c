@@ -220,13 +220,20 @@ static int make_udp(uint8_t *out, int port, const uint8_t *data, int n)
 	return 28 + n;
 }
 
-/* Text message in the AnyTone format: UTF-16, little endian. */
-static void put_message(int slot, const char *text)
+/*
+ * Text message in the AnyTone format: UTF-16, little endian. @first: character
+ * before @text, 0: none.
+ */
+static void put_message(int slot, const char *text, unsigned int first)
 {
 	uint8_t data[300] = { 0, 0x4a, 0xe0, 0, 0x91, 4, 0x0d, 0, 0x0a, 0 };
 	uint8_t packet[400];
 	int n = 10;
 
+	if (first) {
+		data[n++] = first & 255;
+		data[n++] = first >> 8;
+	}
 	for (; *text; text++) {
 		data[n++] = *text;
 		data[n++] = 0;
@@ -382,10 +389,19 @@ static bool test_call(void)
 	return report(ok, "call with name and position");
 }
 
+/* The low byte of the first character is below 32, like a line break. */
+static bool test_first(void)
+{
+	put_message(0, "au tam", 0x10d);
+	transmit(20);
+	return report(logged("\u010dau tam", "text message"),
+		      "text message, first letter not ASCII");
+}
+
 /* @amount: noise, see transmit(). */
 static bool test_message(double amount, const char *what)
 {
-	put_message(0, "Hello from \"DMR\"! 73");
+	put_message(0, "Hello from \"DMR\"! 73", 0);
 	transmit(amount);
 	return report(logged("Hello from \"DMR\"! 73",
 			     "data 1234567 to group 2407, text message"),
@@ -484,7 +500,7 @@ static bool test_repeater(void)
 	for (i = 0; i < 4; i++)
 		put_voice(4 + 12 * i, call_lc);
 	put_lc(52, DMR_TERMINATOR, call_lc, 0x99);
-	put_message(7, "in the other slot");
+	put_message(7, "in the other slot", 0);
 	transmit(20);
 	ok = logged("Voice call start", "slot 1, call") &&
 	     logged("in the other slot", "slot 2, data");
@@ -518,6 +534,7 @@ int dmr_test(void)
 	bad += !test_message(70, "text message, weak signal");
 	bad += !test_gps();
 	bad += !test_no_number();
+	bad += !test_first();
 	bad += !test_nmea_bits();
 	bad += !test_lip();
 	bad += !test_repeater();
