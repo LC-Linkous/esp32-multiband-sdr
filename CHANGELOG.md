@@ -49,6 +49,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Invalid option values, such as `-g foo` or `-P 80x`, were accepted as 0 or in part. The program now names the option and the valid range.
 - A port without permission, or in use, was reported as "no board found" or not at all. The program now says what is wrong.
 - On Linux, the search for the board sent commands to every `/dev/ttyACM*` device, such as a 3D printer. It now checks the USB ID.
+- **Reflash:** if the capture unit of the chip stopped, the board hung until RESET was pressed. It now recovers. Never observed so far.
 
 ## Start of the fork, 2026-12-31
 

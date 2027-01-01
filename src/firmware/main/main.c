@@ -375,6 +375,8 @@ static void NOINLINE_ATTR IRAM_ATTR process_pulses(const uint32_t *ring,
 #define GUARD 1024 /* words filled with the marker */
 #define MARK 0xa5a0055a
 #define STUCK 1300 /* bank turns without USB progress, approx. 1 s */
+/* CPU cycles until a bank turn must have ended: 10 ms, normally 0.77 ms. */
+#define STALLED 1600000
 
 static void IRAM_ATTR mark(int bank, uint32_t at)
 {
@@ -499,6 +501,10 @@ static void IRAM_ATTR auto_gain(const uint32_t *ring, uint32_t from)
 /**
  * stream() - capture and send until a byte arrives or USB stalls for 1 s
  * @pulses: send possible Mode S transmissions only
+ *
+ * Also ends if the capture unit stops. Interrupts and watchdogs are off, nothing
+ * else would end the loop. The host then finds the board silent, and tunes it
+ * again, which restarts the capture.
  */
 static void IRAM_ATTR stream(bool pulses)
 {
@@ -506,6 +512,7 @@ static void IRAM_ATTR stream(bool pulses)
 	uint32_t from;
 	int bank = 0;
 	int stuck = 0;
+	bool stalled = false;
 
 	stream_reset();
 	portENTER_CRITICAL(&mux);
@@ -515,14 +522,21 @@ static void IRAM_ATTR stream(bool pulses)
 
 	while (!usb_waiting() && stuck < STUCK) {
 		const uint32_t *ring = bank_samples(bank);
+		const uint32_t begin = esp_cpu_get_cycle_count();
 		uint32_t pos, start, end, out, n;
 
 		for (;;) {
 			pos = radio_pos();
 			if (((pos - from) & (RING - 1)) >= SWITCH)
 				break;
+			if (esp_cpu_get_cycle_count() - begin > STALLED) {
+				stalled = true;
+				break;
+			}
 			usb_pump();
 		}
+		if (stalled)
+			break;
 		radio_bank(!bank);
 		start = esp_cpu_get_cycle_count();
 		/* Wait for the last samples to be written. */
@@ -550,6 +564,8 @@ static void IRAM_ATTR stream(bool pulses)
 	}
 	radio_stop();
 	portEXIT_CRITICAL(&mux);
+	if (stalled)
+		printf("the capture unit has stopped\n");
 	tx_in = 0;
 	tx_out = 0;
 }
