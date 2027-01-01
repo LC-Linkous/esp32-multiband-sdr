@@ -33,6 +33,12 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - **Reflash:** if the receiver does not start, the board still connects and names the step that failed. The program shows it in the terminal
   and on the page, and the cause of the last restart in the terminal.
 - README: known issues.
+- The page has a bar at the top: connect and disconnect, the state, and the name, ID, port and version of the board. *About* has the
+  versions, the credits and links to the instructions.
+- Boards can be changed while the program runs: unplug one and plug in another, or choose from the list of connected boards. *Disconnect*
+  frees the port, for example to flash the board.
+- *Lock* keeps the mouse from changing the frequency, and *Back* returns to the previous one.
+- Presets of your own, with names.
 
 ### Changed
 
@@ -46,6 +52,8 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - **Reflash: the base of the firmware now comes from [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr):** its start,
   its USB connection and its health report. The ranges, modes and decoders are the same as before.
 - **Reflash:** the host can restart the board over USB, so that the XIAO can be flashed again without its buttons.
+- The page starts with the sections Receiver and Tuning open. This also closes the others once in browsers that have used it before.
+- The status line says in words how the reception is. The numbers are in its tooltip.
 
 ### Fixed
 
@@ -82,6 +90,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
   at the start. Not confirmed on a board yet.
 - The program waits for a board that restarts when its port is opened, instead of giving up after 0.5 s.
 - Windows: after an update of the repository, `flash-board.bat` and `run-sdr.bat` kept using the old files. They now take the new ones.
+- Tests: the check of the `rtl_tcp` rate failed if the computer paused during the measurement, as on GitHub.
 
 ## Start of the fork, 2026-12-31
 

@@ -179,10 +179,24 @@ On the page, press the preset **Xtal 2240**. You should see a steady line and, w
 - **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong), and the [known issues](#known-issues).
 - **No board yet?** `src/run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
 
+### The page in brief
+
+| Top of the page | What it does |
+|---|---|
+| **Connect board** / **Disconnect** | The program connects by itself. Disconnect to flash the board, or to use the port for something else |
+| **Name of the board** | Click it to change to another board at this computer |
+| **ID** | The end of the serial number, to tell two boards apart. Not on macOS |
+| **Back** | The previous frequency. Key `B` |
+| **Lock** | The mouse does not change the frequency. Presets, channels and typing still do. Key `K` |
+| **Save** | Your own presets, with a name. They appear under *Tuning* and stay in this browser |
+
+**To swap boards,** unplug one and plug in the other. The program finds it and goes on at the same frequency. With several boards connected, click
+the name of the board and choose.
+
 ### Known issues
 
 - **The frequency changes when I drag something.** Clicking or dragging in the spectrum or the waterfall tunes the receiver. The sections on
-  the left open and close, but cannot be moved. To go back, click the frequency at the top and type it, or press a preset.
+  the left open and close, but cannot be moved. Press **Back** to return to the previous frequency, and **Lock** to keep it.
 - **Firmware v0.2.0 did not connect to the XIAO.** Use v0.3.0 or later. To replace v0.2.0, hold **B**, press **R**, release **B**, then flash.
 
 ## How it works
@@ -222,6 +236,7 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | Flash | build it with ESP-IDF | ready-made file, in the terminal or the browser. Or build it, also on Windows |
 | Start | `./run web` on macOS and Linux | one command, or a double-click on Windows |
 | Receiver does not start | the board does not answer | the board connects and says why |
+| Change the board | restart the program | while it runs: unplug one and plug in another, or choose from a list |
 | Firmware too old or too new | not noticed | reported in the terminal and on the page |
 | Seeed XIAO ESP32-C6 | receives very little | supported, with a choice of the antenna |
 | APRS on the map | positions | also objects, items and approximate positions |

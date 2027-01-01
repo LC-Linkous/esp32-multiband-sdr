@@ -51,12 +51,172 @@ body {
 
 header {
 	grid-column: 1 / -1;
+	background: var(--box);
+}
+
+#top,
+#bar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px 14px;
 	padding: 4px 12px;
-	background: var(--box);
 	border-bottom: 1px solid var(--line);
+}
+
+#bar {
+	flex-wrap: nowrap;
+}
+
+/* First row: connection to the board */
+#top {
+	gap: 6px 10px;
+}
+
+#top b {
+	font-size: 15px;
+	margin-right: 4px;
+}
+
+#tune button {
+	white-space: nowrap;
+}
+
+#top nav {
+	margin-left: auto;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+#top a {
+	color: var(--text);
+}
+
+#link.main {
+	background: var(--on);
+	border-color: var(--on);
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.tag {
+	display: inline-block;
+	min-height: 0;
+	padding: 1px 9px;
+	border: 1px solid var(--edge);
+	border-radius: 11px;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.tag:empty {
+	display: none;
+}
+
+#linked::before {
+	content: '';
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 6px;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+}
+
+#linked.good,
+#linked.bad {
+	border-color: currentColor;
+}
+
+#linked.good {
+	color: var(--good);
+}
+
+#linked.bad {
+	color: var(--bad);
+}
+
+#linked.good::before,
+#linked.bad::before {
+	background: currentColor;
+}
+
+#trouble {
+	padding: 5px 12px;
+	background: #3a2321;
+	color: var(--bad);
+	border-bottom: 1px solid var(--line);
+}
+
+#trouble:empty {
+	display: none;
+}
+
+/* Small panels below a button, see menu() */
+.pop {
+	position: relative;
+}
+
+.menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 5;
+	width: max-content;
+	max-width: min(340px, 90vw);
+	padding: 10px 12px;
+	background: var(--head);
+	border: 1px solid var(--edge);
+	border-radius: var(--round);
+	box-shadow: 0 6px 20px #0009;
+}
+
+nav .menu {
+	left: auto;
+	right: 0;
+}
+
+.menu p {
+	margin: 0 0 6px;
+}
+
+#boards button {
+	display: block;
+	width: 100%;
+	margin-top: 4px;
+	text-align: left;
+}
+
+/* Shown over spectrum and waterfall while there is no board */
+#none {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 20px;
+	background: var(--well);
+	text-align: center;
+}
+
+#none h2 {
+	margin: 0;
+	font-size: 20px;
+}
+
+#none p {
+	margin: 0;
+	max-width: 440px;
+	font-size: 14px;
+	color: var(--dim);
+}
+
+.nofall #none {
+	display: none;
 }
 
 /* Header toggles: .noside hides the tuner, .nofall spectrum and waterfall */
@@ -318,6 +478,8 @@ canvas {
 }
 
 #packets {
+	position: relative;
+	z-index: 4;
 	flex: none;
 	height: 32%;
 	min-height: 130px;
@@ -777,14 +939,22 @@ output {
 	color: var(--dim);
 }
 
-#jumps {
+#jumps,
+#mine {
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
 	gap: 3px;
 	margin: 6px 0;
 }
 
-#jumps button {
+#mine:empty {
+	display: none;
+}
+
+#jumps button,
+#mine button {
+	overflow: hidden;
+	text-overflow: ellipsis;
 	padding: 1px 2px;
 	min-height: 22px;
 	font-size: 11px;
@@ -1001,8 +1171,8 @@ details.off summary b {
 	opacity: .45;
 }
 
-@media (max-width: 1080px) {
-	header {
+@media (max-width: 1340px) {
+	#bar {
 		flex-wrap: wrap;
 	}
 
@@ -1041,6 +1211,7 @@ details.off summary b {
 
 	#tune {
 		width: 100%;
+		flex-wrap: wrap;
 	}
 
 	#dial,
@@ -1072,11 +1243,49 @@ details.off summary b {
 </head>
 <body>
 <header>
+<div id="top">
+	<b>esp32-multiband-sdr</b>
+	<button id="link" class="main">Connect board</button>
+	<span id="linked" class="tag" role="status">Not connected</span>
+	<span class="pop">
+		<button id="name" class="tag" title="Boards at this computer. Click to change"></button>
+		<div id="boards" class="menu" hidden></div>
+	</span>
+	<span id="bid" class="tag"></span>
+	<span id="port" class="tag"></span>
+	<span id="build" class="tag"></span>
+	<nav>
+		<span class="pop">
+			<button id="about">About</button>
+			<div id="abouts" class="menu" hidden>
+				<p><b>esp32-multiband-sdr</b><br><span id="versions" class="dim"></span></p>
+				<p>Receive only. Fork by LC Linkous of the project by Konrad Beckmann. The base of the firmware is yet-another-esp32-sdr by LC Linkous, built on ESP-SDR by ESPARGOS.</p>
+				<p><a href="https://github.com/LC-Linkous/esp32-multiband-sdr#quick-start" target="_blank" rel="noopener">Instructions</a> &middot;
+				<a href="https://github.com/LC-Linkous/esp32-multiband-sdr/blob/main/docs/firmware-install.md#if-something-goes-wrong" target="_blank" rel="noopener">If something goes wrong</a></p>
+				<span class="dim">License: GPL-3.0</span>
+			</div>
+		</span>
+		<a href="https://github.com/LC-Linkous/esp32-multiband-sdr" target="_blank" rel="noopener">Source</a>
+	</nav>
+</div>
+<div id="trouble" role="alert"></div>
+<div id="bar">
 	<div id="tune">
 		<div id="dial" title="Click and type MHz, then Enter. Or point at a digit: type, scroll, up and down change it, left and right select another"></div>
 		<form id="entry" hidden>
 			<input id="typed" inputmode="decimal" autocomplete="off" aria-label="Frequency in MHz">
 		</form>
+		<button id="back" title="Previous frequency (B)" disabled>Back</button>
+		<button id="lock" title="Lock the frequency: the mouse does not change it in the spectrum, the waterfall and the band display (K)">Lock</button>
+		<span class="pop">
+			<button id="star" title="Your own presets">&#9734; Save</button>
+			<form id="naming" class="menu" hidden>
+				<p><label for="called">Preset for <span id="calling"></span></label></p>
+				<input id="called" maxlength="24" autocomplete="off">
+				<button>Save</button>
+				<button type="button" id="unstar">Remove</button>
+			</form>
+		</span>
 		<div id="here"></div>
 	</div>
 	<div id="look">
@@ -1107,6 +1316,7 @@ details.off summary b {
 		<output id="volv"></output>
 	</div>
 	<canvas id="meter" title="Signal-to-noise ratio within the filter bandwidth"></canvas>
+</div>
 </header>
 
 <div id="side">
@@ -1173,7 +1383,7 @@ details.off summary b {
 		</div>
 	</details>
 
-	<details class="dock" id="d-scan" open>
+	<details class="dock" id="d-scan">
 		<summary>Scanner</summary>
 		<div>
 			<form id="scanner">
@@ -1234,7 +1444,7 @@ details.off summary b {
 		</div>
 	</details>
 
-	<details class="dock" id="d-display" open>
+	<details class="dock" id="d-display">
 		<summary>Display</summary>
 		<div>
 			<div class="set">
@@ -1331,6 +1541,8 @@ details.off summary b {
 				<dd>packets</dd>
 				<dt><kbd>v</kbd> <kbd>t</kbd></dt>
 				<dd>toggle waterfall, tuner</dd>
+				<dt><kbd>b</kbd> <kbd>k</kbd></dt>
+				<dd>previous frequency, lock the frequency</dd>
 				<dt><kbd>i</kbd></dt>
 				<dd>spurious signal test</dd>
 			</dl>
@@ -1344,6 +1556,10 @@ details.off summary b {
 		<div id="note"></div>
 		<div class="pane" id="p-spec" style="flex-grow: 2">
 			<canvas id="spec"></canvas>
+		</div>
+		<div id="none" hidden>
+			<h2>No board connected</h2>
+			<p id="nonewhy"></p>
 		</div>
 		<div id="split" title="Resize"></div>
 		<div class="pane" id="p-fall" style="flex-grow: 3">
@@ -1423,6 +1639,8 @@ details.off summary b {
  *   GET  /aircraft      ADS-B
  *   GET  /nets          networks and channel occupancy
  *   GET  /packets?from= packet log
+ *   GET  /boards        ports with a board, for the menu in the header
+ *   POST /link?...      on=0, on=1 or port=PORT: disconnect, connect
  *   POST /set?...       khz, mode, gain, ...; rejected as a whole if one value
  *                       is invalid
  *
@@ -1629,7 +1847,7 @@ function digitCell(p) {
 	e.addEventListener('wheel', v => {
 		v.preventDefault();
 		sum += v.deltaY;
-		if (Math.abs(sum) >= 30) {
+		if (Math.abs(sum) >= 30 && !stuck()) {
 			tune(dial() - Math.sign(sum) * (digit ?? p));
 			sum = 0;
 		}
@@ -1720,6 +1938,127 @@ function antennaAgain() {
 		send({antenna: 1});
 }
 
+/* Connection to the board, first row of the header */
+
+/**
+ * menu() - let a button open and close a small panel below it
+ * @button: ID of the button
+ * @panel: ID of the panel
+ * @before: called before it opens
+ *
+ * A click elsewhere and Escape close it.
+ */
+function menu(button, panel, before) {
+	const b = $(button), p = $(panel);
+
+	b.setAttribute('aria-expanded', 'false');
+	p.shut = () => {
+		p.hidden = true;
+		b.setAttribute('aria-expanded', 'false');
+	};
+	b.onclick = () => {
+		if (!p.hidden) {
+			p.shut();
+			return;
+		}
+		before?.();
+		p.hidden = false;
+		b.setAttribute('aria-expanded', 'true');
+		p.querySelector('input')?.select();
+	};
+	document.addEventListener('pointerdown', e => {
+		if (!p.hidden && !p.parentElement.contains(e.target))
+			p.shut();
+	}, true);
+	p.parentElement.addEventListener('keydown', e => {
+		if (e.key !== 'Escape' || p.hidden)
+			return;
+		p.shut();
+		b.focus();
+	});
+}
+
+/* Connect or disconnect. @o: parameter of /link */
+async function link(o) {
+	try {
+		await fetch('/link?' + new URLSearchParams(o),
+			    {method: 'POST', headers: {'X-Sdr': '1'}});
+	} catch {
+		/* loop() reports the lost connection. */
+	}
+}
+
+/* The search also uses the port, which prevents flashing: stop it as well. */
+$('link').onclick = () => link({on: s?.board || seeking() || wrong_() ? 0 : 1});
+
+/* No board yet, but nothing is known to be wrong either. */
+const seeking = () => s && !s.board && !s.parked && !s.problem;
+
+/* A board was found, but it does not work. */
+const wrong_ = () => s && !s.board && !s.parked && s.problem && s.port;
+
+/* The serial number is a MAC address, its end differs between boards. */
+const shortId = id => id.replaceAll(':', '').slice(-4).toUpperCase();
+
+async function boardList() {
+	const box = $('boards');
+	let all;
+
+	box.replaceChildren('Looking...');
+	try {
+		all = (await get('/boards')).boards;
+	} catch {
+		box.replaceChildren('No connection to the host program.');
+		return;
+	}
+	box.replaceChildren(make('div', {className: 'dim'}, all.length > 1 ?
+		'Click a board to use it' :
+		'Plug in another board to choose between them'),
+		...all.map(b => make('button', {
+			className: b.used ? 'on' : '',
+			onclick: () => {
+				box.shut();
+				if (!b.used)
+					link({port: b.port});
+			}
+		}, b.port + (b.id ? `, ID ${shortId(b.id)}` : '') +
+		   (b.used ? ', in use' : ''))));
+}
+menu('name', 'boards', boardList);
+menu('about', 'abouts');
+
+function showLink() {
+	const wrong = wrong_(),
+	      seek = seeking(), tag = (id, t) => {
+		      $(id).textContent = s.board ? t : '';
+	      };
+
+	$('link').textContent = s.board || wrong ? 'Disconnect' : seek ? 'Cancel' :
+							 'Connect board';
+	$('link').classList.toggle('main', !s.board && !seek && !wrong);
+	$('linked').textContent = s.board ? 'Connected' : wrong ? 'Problem' :
+				  seek ? 'Connecting...' : 'Not connected';
+	$('linked').className = 'tag' + (s.board ? ' good' : wrong ? ' bad' : '');
+	/* Also without a board: to choose another one after a problem. */
+	$('name').textContent = !s.board ? 'Boards' :
+				s.antennas ? 'XIAO ESP32-C6' : 'ESP32-C6';
+	tag('bid', s.id && 'ID ' + shortId(s.id));
+	$('bid').title = 'Serial number: ' + s.id;
+	tag('port', s.port);
+	tag('build', s.build && 'Firmware ' + s.build);
+	$('versions').textContent = `Program: ${s.version}` +
+		(s.board && s.build ? `, firmware: ${s.build}` : '');
+	$('trouble').textContent = s.board && !s.match ?
+		'The firmware does not match this program. Flash it again, see Instructions under About.' :
+		wrong ? s.problem : '';
+	$('none').hidden = s.board;
+	$('nonewhy').textContent = s.parked ?
+		'The port is free now, for example to flash the board. Press Connect board to go on.' :
+		seek ? 'Looking for a board...' :
+		wrong ? 'The line at the top says what is wrong. The search goes on. Press Disconnect to free the port, for example to flash the board.' :
+		'Plug in the board, with a cable that carries data. It is found by itself.';
+}
+
 /* Display of the state */
 
 /* Job: 802.11 frame capture, 2.4 or 5 GHz. JOB_FRAMES in netscan.h. */
@@ -1741,12 +2080,12 @@ function dial() {
 
 /* Text of the status line. */
 function statusText() {
-	const load = `CPU ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}`;
+	const load = losing() ? 'Samples are being lost' : 'nothing lost';
 
 	if (!s.board)
-		return 'No receiver. ' + (s.problem || 'Looking for the board...');
+		return 'No board.';
 	if (!s.match)
-		return 'The firmware does not match this program. Flash it again, see docs/firmware-install.md';
+		return 'The firmware does not match this program.';
 	if (+s.job === 1)
 		return `ADS-B reception, audio off. ${load}`;
 	if (+s.job === FRAMES)
@@ -1758,8 +2097,30 @@ function statusText() {
 	if (+s.scan)
 		return 'Sweep, audio off. Click: tune.';
 	return (s.tcp ? 'Audio routed to rtl_tcp client. ' : '') +
-		`Level ${(s.db - FULL).toFixed(0)} dBFS, ${load}`;
+		(s.silent ? 'Outside the tuning range' : strength()) + `, ${load}`;
 }
+
+/* Words for the SNR, which is smoothed by meter(). */
+const strength = () => snr < 6 ? 'No signal' : snr < 15 ? 'Weak signal' :
+		       snr < 30 ? 'Good signal' : 'Strong signal';
+
+/* Interruptions so far, and the time of the last one, ms. */
+let holes = null, holed = 0;
+
+/* Return: true if samples were lost in the last 5 s. Counts can restart. */
+function losing() {
+	const n = s.gaps + s.lost;
+
+	if (holes !== null && n > holes)
+		holed = Date.now();
+	holes = s.board ? n : null;
+	return Date.now() - holed < 5000;
+}
+
+/* The same with numbers, as a tooltip. */
+const statusNumbers = () => !s.board ? '' :
+	`Level ${(s.db - FULL).toFixed(0)} dBFS, SNR ${snr.toFixed(0)} dB, ` +
+	`CPU of the board ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}`;
 
 /* Update the digits. Leading zeros are dimmed. */
 function showDial() {
@@ -1851,6 +2212,9 @@ function show() {
 		$('wch').value = wifiChannel(s.khz);
 	$('status').className = s.board && s.match ? '' : 'bad';
 	$('status').textContent = statusText();
+	$('status').title = statusNumbers();
+	showLink();
+	showPlace();
 }
 
 /* Passband [from, to], kHz relative to the tuned frequency. */
@@ -2383,6 +2747,128 @@ function clickAt(khz, tolerance) {
 		tune(Math.round(khz * 10) / 10, true);
 }
 
+/* Lock, previous frequency and presets of the user, next to the frequency */
+
+let locked = false;
+
+/* Return: true if the lock prevents tuning with the mouse. Says so. */
+function stuck() {
+	if (locked)
+		say('Locked.');
+	return locked;
+}
+
+$('lock').onclick = () => {
+	locked = !locked;
+	$('lock').classList.toggle('on', locked);
+	for (const i of document.querySelectorAll('#ranges input'))
+		i.disabled = locked;
+};
+
+/*
+ * trail: previous frequencies and modes, the last one is the most recent.
+ * here_: the present one, and when it was tuned, ms.
+ */
+const trail = [];
+let here_ = null;
+
+/* Remember a frequency if it was kept for 1.5 s. Ignores scans and drags. */
+function follow_() {
+	if (!s.board || +s.scan || +s.job || chs || auto_ || waiting || held_ ||
+	    drag)
+		return;
+	if (here_?.khz === s.khz) {
+		here_.mode = s.mode;
+		return;
+	}
+	if (here_ && Date.now() - here_.since > 1500) {
+		trail.push(here_);
+		trail.splice(0, trail.length - 50);
+	}
+	here_ = {khz: s.khz, mode: s.mode, since: Date.now()};
+}
+
+$('back').onclick = () => {
+	const p = trail.pop();
+
+	if (!p || !s)
+		return;
+	here_ = {...p, since: Date.now()};
+	tune(p.khz);
+	if (p.mode !== s.mode)
+		send({mode: p.mode});
+};
+
+/* Presets of the user: {khz, mode, name}, kept in the browser. */
+let mine = [];
+
+try {
+	mine = JSON.parse(localStorage.getItem('mine')).filter(m =>
+		m.khz >= 1 && m.khz <= TOP && typeof m.name === 'string' &&
+		['AM', 'FM', 'NFM', 'USB', 'LSB', 'CW'].includes(m.mode));
+} catch {
+	/* None yet, or storage disabled. */
+}
+
+const mhzText = khz => (khz / 1e3).toFixed(6).replace(/0{1,3}$/, '');
+const starred = () => mine.find(m => Math.abs(m.khz - s.khz) < .05);
+
+function showMine() {
+	$('mine')?.replaceChildren(...mine.map(m => make('button', {
+		textContent: m.name,
+		title: `${m.name}: ${mhzText(m.khz)} MHz ${m.mode}`,
+		onclick: () => jump(m.khz / 1e3, m.mode)
+	})));
+}
+
+function keepMine() {
+	mine.sort((a, b) => a.khz - b.khz);
+	showMine();
+	try {
+		localStorage.setItem('mine', JSON.stringify(mine));
+	} catch {
+		say('This browser does not keep presets.');
+	}
+}
+
+/* The preset in the form: the frequency can change while it is open. */
+let naming = null;
+
+menu('star', 'naming', () => {
+	const old = starred();
+
+	naming = old ?? {khz: s.khz, mode: s.mode, name: mhzText(s.khz)};
+	$('calling').textContent = `${mhzText(naming.khz)} MHz ${naming.mode}`;
+	$('called').value = naming.name;
+	$('unstar').hidden = !old;
+});
+
+$('naming').onsubmit = e => {
+	e.preventDefault();
+	naming.name = $('called').value.trim() || mhzText(naming.khz);
+	if (!mine.includes(naming))
+		mine.push(naming);
+	keepMine();
+	$('naming').shut();
+};
+
+$('unstar').onclick = () => {
+	mine = mine.filter(m => m !== naming);
+	keepMine();
+	$('naming').shut();
+};
+
+/* Update the buttons next to the frequency. */
+function showPlace() {
+	const last = trail.at(-1);
+
+	$('back').disabled = !last;
+	$('back').title = last ? `Back to ${mhzText(last.khz)} MHz (B)` :
+				 'Previous frequency (B)';
+	$('star').textContent = starred() ? '\u2605 Saved' : '\u2606 Save';
+	$('star').disabled = !!+s.scan || +s.job > 1;
+}
+
 /**
  * mousePane() - install pointer and wheel handlers, operated as in gqrx
  * @e: canvas of the spectrum or the waterfall
@@ -2403,12 +2889,17 @@ function mousePane(e) {
 	const cursor = v => {
 		if (!s || +s.scan || +s.job)
 			return '';
+		if (locked)
+			return tunes(v) ? 'default' : 'ew-resize';
 		if (axis(v))
 			return 'grab';
 		if (onLine(e, v.offsetX))
 			return 'col-resize';
 		return edge(e, v.offsetX) ? 'ew-resize' : '';
 	};
+	/* Everything but dragging an edge of the filter changes the frequency. */
+	const tunes = v => +s.scan || axis(v) || onLine(e, v.offsetX) ||
+			   !edge(e, v.offsetX);
 	const click = v => {
 		const [a, b] = view();
 
@@ -2432,7 +2923,7 @@ function mousePane(e) {
 	let sum = 0;
 
 	e.onpointerdown = v => {
-		if (!s || v.button || +s.job)
+		if (!s || v.button || +s.job || tunes(v) && stuck())
 			return;
 		e.setPointerCapture(v.pointerId);
 		held_ = {
@@ -2508,7 +2999,7 @@ function mousePane(e) {
 			return;
 		}
 		sum += v.deltaY;
-		if (Math.abs(sum) >= 30) {
+		if (Math.abs(sum) >= 30 && !stuck()) {
 			tune(s.khz - Math.sign(sum) * $('step').value, true);
 			sum = 0;
 		}
@@ -2550,7 +3041,8 @@ function saved() {
 		split: $('p-spec').style.flexGrow,
 		high: $('packets').style.height,
 		noside: document.body.classList.contains('noside'),
-		nofall: document.body.classList.contains('nofall')
+		nofall: document.body.classList.contains('nofall'),
+		docks: 2
 	};
 
 	labels();
@@ -2574,7 +3066,8 @@ function restore() {
 		$(k).value = o[k] ?? $(k).value;
 	for (const k of TICK)
 		$(k).checked = o[k] ?? $(k).checked;
-	for (const d of DOCKS)
+	/* Earlier versions had more sections open: use the new defaults. */
+	for (const d of o.docks === 2 ? DOCKS : [])
 		d.open = o[d.id] ?? d.open;
 	if (o.split > 0 && o.split < 5) {
 		$('p-spec').style.flexGrow = o.split;
@@ -2708,6 +3201,8 @@ const KEYS = {
 	c: () => send({mode: 'CW'}),
 	m: () => $('mute').click(),
 	w: () => $('wide').click(),
+	b: () => $('back').click(),
+	k: () => $('lock').click(),
 	i: () => $('fake').click(),
 	p: () => $('packs').click(),
 	v: () => $('fallon').click(),
@@ -5027,6 +5522,9 @@ $('wspan').onchange = e => {
 
 /* Click in the wide view: tune to the strongest bin within 5 pixels. */
 function clickWide(x, w) {
+	if (stuck())
+		return;
+
 	const mhz = wide.mid + (x / w - .5) * wide.span, r = wide.span * 5 / w,
 	      z = pieceNow(), at = f => Math.floor((f - z.f) / z.bin),
 	      last = at(mhz + r);
@@ -5467,6 +5965,7 @@ function rangesInit() {
 
 	$('ranges').append(
 		...sure.map(rangeRow),
+		make('div', {id: 'mine'}),
 		make('div', {id: 'jumps'},
 		     ...JUMPS.filter(j => reach(j[1]))
 			     .map(([name, mhz, mode]) => make('button', {
@@ -5476,6 +5975,9 @@ function rangesInit() {
 				  }))),
 		make('details', {}, make('summary', {}, 'Experimental ranges'),
 		     ...rest.map(rangeRow)));
+	showMine();
+	for (const i of document.querySelectorAll('#ranges input'))
+		i.disabled = locked;
 }
 
 /* PMR446 has a separate row of channel buttons. */
@@ -5694,7 +6196,7 @@ function ruler() {
 }
 
 $('ruler').onpointerdown = e => {
-	if (!s)
+	if (!s || !wideOn() && stuck())
 		return;
 	$('ruler').setPointerCapture(e.pointerId);
 	drag = {x: e.clientX, from: dial(), khz: dial(), moved: false};
@@ -6142,7 +6644,9 @@ async function loop() {
 	} catch {
 		$('status').className = 'bad';
 		$('status').textContent =
-			'No connection to the host program. Start: ./run web';
+			'No connection to the host program. Start it again.';
+		$('linked').className = 'tag bad';
+		$('linked').textContent = 'Program not running';
 	}
 	try {
 		if (n)
@@ -6169,6 +6673,7 @@ async function update(n) {
 	await picture();
 	listening();
 	chartTick();
+	follow_();
 	await packetTick();
 	meter();
 }

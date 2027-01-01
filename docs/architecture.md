@@ -180,7 +180,7 @@ Two files separate the operating systems from the rest:
 
 | File | Job | Windows | macOS | Linux |
 |---|---|---|---|---|
-| `serial.c` | find, open, read and write the USB port | by USB ID | tries every `/dev/cu.usbmodem*` | by USB ID |
+| `serial.c` | find, open, read and write the USB port, read the serial number (not on macOS) | by USB ID | tries every `/dev/cu.usbmodem*` | by USB ID |
 | `net.c` | sockets | Winsock | BSD sockets | BSD sockets |
 | `audio.c` | sound output | waveOut | AudioToolbox | the program `aplay` |
 | `sdr.c`, `web.c` | keyboard, opening the browser, location of the page | differs | differs | differs |
@@ -195,6 +195,10 @@ The decoders and the signal processing are plain C and the same everywhere. They
 3. It sends `XW_HEALTH?`, if the firmware knows it. If the receiver did not start, the terminal and the page show the reason.
 4. It tunes and waits up to 2 s for samples. If there are none, the next port is tried.
 5. If the versions differ, the terminal and the page say which side to update.
+
+**Changing the board:** the page asks for `/boards`, the ports with their serial numbers, and sends `/link` with one of them, or to disconnect.
+The main loop then closes the port and searches again. A port that the user has chosen has priority as long as it exists. After *Disconnect*,
+there is no search, so that the port is free. The frequency and all settings belong to the program and stay the same.
 
 **Threads:**
 
