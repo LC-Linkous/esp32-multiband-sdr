@@ -32,7 +32,9 @@
 #define SWEEP_GAIN 45
 #define FRAMES_GAIN 60
 
-#define VERSION_WAIT .5 /* s */
+#define VERSION_WAIT .5 /* s, then the request is repeated */
+#define VERSION_TRIES 5 /* opening the port can restart the board */
+#define HEALTH "XW_HEALTH {" /* start of the reply to XW_HEALTH? */
 #define PORTS_MAX 16
 #define CUT_WAIT 1. /* s after a command, see is_cut() */
 
@@ -684,21 +686,13 @@ struct frame *board_read(int ms)
  * USB port
  */
 
-/*
- * Request the version of the firmware. Everything else that arrives is
- * discarded: it belongs to an earlier operation, and an incomplete frame would
- * conceal the reply from board_read().
- */
-static void ask_version(void)
+static void ask_version_once(void)
 {
 	const double end = seconds_now() + VERSION_WAIT;
 	const uint32_t magic = VERSION_MAGIC;
 	size_t i;
 	int n;
 
-	board.protocol = 0;
-	board.build[0] = 0;
-	board.features = 0;
 	in_len = 0;
 	board_send("\nV\n", 3);
 	while (!board.protocol && seconds_now() < end && !quit) {
@@ -717,6 +711,70 @@ static void ask_version(void)
 	}
 }
 
+/*
+ * Request the version of the firmware. Everything else that arrives is
+ * discarded: it belongs to an earlier operation, and an incomplete frame would
+ * conceal the reply from board_read(). Firmware that sends samples, but no
+ * version, is too old for this command.
+ */
+static void ask_version(void)
+{
+	int i;
+
+	board.protocol = 0;
+	board.build[0] = 0;
+	board.features = 0;
+	for (i = 0; i < VERSION_TRIES && !board.protocol && !quit; i++)
+		ask_version_once();
+}
+
+/* Copy a text from the JSON in @line. Empty if it is not there. */
+static void health_text(const char *line, const char *name, char *to, int size)
+{
+	const char *p = strstr(line, name);
+
+	*to = 0;
+	if (p)
+		snprintf(to, size, "%.*s", (int)strcspn(p + strlen(name), "\""),
+			 p + strlen(name));
+}
+
+/* Ask why the board was last restarted, and whether its receiver works. */
+static void ask_health(void)
+{
+	const double end = seconds_now() + VERSION_WAIT;
+	size_t i;
+	int n;
+
+	board.restart[0] = 0;
+	board.receiver[0] = 0;
+	if (!(board.features & FEATURE_HEALTH))
+		return;
+	in_len = 0;
+	board_send("\nXW_HEALTH?\n", 12);
+	while (seconds_now() < end && !quit && in_len < 4096) {
+		n = serial_read(board.fd, in + in_len, sizeof(in) - in_len - 1,
+				50);
+		if (n < 0)
+			return;
+		in_len += n;
+		in[in_len] = 0;
+		/* Further replies to V can precede it, they contain zeros. */
+		for (i = 0; i < in_len; i++) {
+			const char *p = (char *)in + i;
+
+			if (strncmp(p, HEALTH, strlen(HEALTH)) ||
+			    !strchr(p, '\n'))
+				continue;
+			health_text(p, "\"reset\":\"", board.restart,
+				    sizeof(board.restart));
+			health_text(p, "\"receiver\":\"", board.receiver,
+				    sizeof(board.receiver));
+			return;
+		}
+	}
+}
+
 static void tell_version(const char *path)
 {
 	static const char *const antennas[] = {
@@ -730,6 +788,8 @@ static void tell_version(const char *path)
 		fprintf(stderr, ", firmware %s", board.build);
 	if (board_has_antennas())
 		fprintf(stderr, ", antenna: %s", antennas[board.antenna]);
+	if (*board.restart)
+		fprintf(stderr, ", last restart: %s", board.restart);
 	fputc('\n', stderr);
 	if (board.protocol < PROTOCOL)
 		fputs("The firmware is older than this program. Flash it again, see docs/firmware-install.md\n",
@@ -762,7 +822,10 @@ static void __printf(1, 2) tell_problem(const char *fmt, ...)
 /* Nothing works with this board. The reason depends on what it has sent. */
 static void tell_silence(const char *path)
 {
-	if (board.protocol)
+	if (*board.receiver && strcmp(board.receiver, "ok"))
+		tell_problem("The board on %s answers, but its receiver did not start (%s). Unplug it and plug it in again",
+			     path, board.receiver);
+	else if (board.protocol)
 		tell_problem("The board on %s has firmware %s, but sends no samples. Unplug it and plug it in again",
 			     path, board.build);
 	else if (heard)
@@ -777,7 +840,7 @@ static void tell_silence(const char *path)
 /* @last: no other port follows, so that one problem is reported, not several. */
 static bool try_port(const char *path, double khz, int gain, bool last)
 {
-	const time_t end = time(NULL) + 2;
+	time_t end;
 
 	board.fd = serial_open(path);
 	if (board.fd < 0) {
@@ -788,10 +851,12 @@ static bool try_port(const char *path, double khz, int gain, bool last)
 	}
 	heard = 0;
 	ask_version();
+	ask_health();
 	board_select_antenna();
 	board_retune();
 	board_tune(khz, gain);
 	in_len = 0;
+	end = time(NULL) + 2;
 	while (time(NULL) <= end && !quit) {
 		if (board_read(500)) {
 			tell_version(path);
@@ -799,7 +864,7 @@ static bool try_port(const char *path, double khz, int gain, bool last)
 			return true;
 		}
 	}
-	if (last)
+	if (last && !quit)
 		tell_silence(path);
 	board_close();
 	return false;

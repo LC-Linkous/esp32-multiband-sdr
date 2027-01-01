@@ -113,7 +113,8 @@ def test_problem():
     """The program must say why it does not work with a board."""
     for fault, word in (("silent", "does not answer"),
                         ("text", "sends something else"),
-                        ("stuck", "sends no samples")):
+                        ("stuck", "sends no samples"),
+                        ("radio", "crash during the start, step: radio")):
         p = start(Board(fault=fault), "-w", "/dev/null", "web")
         good = wait_for(lambda: word in state()["problem"])
         seen = state()["problem"] if good else ""
@@ -121,6 +122,11 @@ def test_problem():
         said = end(p)
         check(f"board with a problem: {word}",
               good and said.count(seen) == 1, said)
+    p = start(Board(boot=1.2), "-w", "/dev/null", "web")
+    found = wait_for(lambda: state()["board"])
+    said = end(p)
+    check("board that restarts when the port is opened", found
+          and "last restart: power-on" in said and "older" not in said, said)
     p = start(Board(), "-w", "/dev/null", "web")
     check("no problem with a good board", wait_for(
         lambda: state()["board"] and not state()["problem"]), end(p))
@@ -268,7 +274,7 @@ def test_rtl(board):
 
 def test_old_firmware():
     for version, word in ((0, "older"), (PROTOCOL + 1, "newer")):
-        p = start(Board(version), "-w", "/dev/null", "-t", "2", "2440")
+        p = start(Board(version), "-w", "/dev/null", "-t", "6", "2440")
         said = p.communicate(timeout=20)[1].decode()
         check(f"{word} firmware is reported", f"is {word} than" in said, said)
 

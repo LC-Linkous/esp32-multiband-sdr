@@ -38,16 +38,20 @@ class Board:
     @cut: bytes of the next frame that are sent when a command ends the stream,
         like the original firmware
     @xiao: the board has an antenna switch
-    @fault: "silent", "text": other firmware, "stuck": answers, but no samples
+    @fault: "silent", "text": other firmware, "stuck": answers, but no samples,
+        "radio": its receiver did not start
+    @boot: seconds after opening in which it does not answer, as it restarts
     """
 
     def __init__(self, protocol=PROTOCOL, cut=0, xiao=False,
-                 fault=None):
+                 fault=None, boot=0):
         self.protocol = protocol
         self.cut = cut
         self.waiting = False  # a command has arrived
         self.xiao = xiao
         self.fault = fault
+        self.boot = boot
+        self.opened = None
         self.antenna = 0
         self.samples = 0  # sent in listen mode
         self.lock = threading.Lock()  # replies and frames do not mix
@@ -114,16 +118,23 @@ class Board:
 
     def _command(self, line):
         self.commands.append(line)
-        if self.fault == "silent":
+        self.opened = self.opened or time.time()
+        if self.fault == "silent" or time.time() < self.opened + self.boot:
             return
         if self.fault == "text":
             self._write(b"what?\r\n")
             return
-        if self.fault == "stuck" and line[0] == "T":
+        if self.fault in ("stuck", "radio") and line[0] == "T":
             return
         if line == "V" and self.protocol:
             self._write(struct.pack("<4sHH32s", b"VER1", self.protocol,
-                                    int(self.xiao), b"simulated"))
+                                    int(self.xiao) + 2, b"simulated"))
+        elif line == "XW_HEALTH?":
+            receiver = "ok"
+            if self.fault == "radio":
+                receiver = "crash during the start, step: radio"
+            self._write(b'XW_HEALTH {"v":1,"reset":"power-on",'
+                        b'"receiver":"%s"}\n' % receiver.encode())
         elif line[0] in "TSW":
             self.job = line.split()
         elif line[0] == "B":

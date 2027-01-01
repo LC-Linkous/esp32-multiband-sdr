@@ -30,6 +30,8 @@
  * @protocol: version reported by the firmware, 0: none, it is too old to do so
  * @build: source version of the firmware, empty if unknown
  * @features: FEATURE_... of the board
+ * @restart: reason of the last restart of the board, empty if unknown
+ * @receiver: "ok", or why the receiver of the board did not start, or empty
  * @antenna: ANTENNA_..., selected antenna
  * @antenna_set: @antenna was chosen by the user
  * @antenna_force: use the switch even if the board does not report one
@@ -49,6 +51,8 @@ struct board {
 	int protocol;
 	char build[32];
 	int features;
+	char restart[24];
+	char receiver[80];
 	int antenna;
 	bool antenna_set;
 	bool antenna_force;
