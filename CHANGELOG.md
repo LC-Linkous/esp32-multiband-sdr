@@ -44,6 +44,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Volume and mute had no effect with `-w -`. WAV files are still written at full level.
 - Errors when writing audio, such as a full disk or a closed pipe, were ignored or ended the program without restoring the terminal.
 - Invalid option values, such as `-g foo` or `-P 80x`, were accepted as 0 or in part. The program now names the option and the valid range.
+- A port without permission, or in use, was reported as "no board found" or not at all. The program now says what is wrong.
 
 ## Start of the fork, 2026-12-31
 

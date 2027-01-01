@@ -7,6 +7,19 @@
 
 #include "serial.h"
 
+/* Print why a port cannot be opened, once: the search is repeated. */
+static void complain(const char *path, const char *why)
+{
+	static char last[2 * SERIAL_PATH];
+	char now[sizeof(last)];
+
+	snprintf(now, sizeof(now), "%s: %s", path, why);
+	if (!strcmp(now, last))
+		return;
+	strcpy(last, now);
+	fprintf(stderr, "%s\n", now);
+}
+
 #ifdef _WIN32
 
 #include <windows.h>
@@ -57,8 +70,12 @@ int serial_open(const char *path)
 		 path);
 	port = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, NULL,
 			   OPEN_EXISTING, 0, NULL);
-	if (port == INVALID_HANDLE_VALUE)
+	if (port == INVALID_HANDLE_VALUE) {
+		complain(path, GetLastError() == ERROR_ACCESS_DENIED ?
+				       "in use by another program" :
+				       "no such port");
 		return -1;
+	}
 	port_wait = -1;
 	SetupComm(port, BUFFER, BUFFER);
 	if (!GetCommState(port, &d) || !set_wait(100)) {
@@ -182,20 +199,32 @@ int serial_list(const char *port, char list[][SERIAL_PATH], int max)
 
 #else
 
+#include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
 #include <poll.h>
 #include <termios.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+#define NO_ACCESS "no permission"
+#else
+#define NO_ACCESS                                                 \
+	"no permission. Run: sudo usermod -aG dialout $USER, then " \
+	"log out and in again"
+#endif
+
 int serial_open(const char *path)
 {
-	const int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
+	const int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
 	struct termios t;
 
-	if (fd < 0)
+	if (fd < 0) {
+		complain(path, errno == EACCES ? NO_ACCESS : strerror(errno));
 		return -1;
+	}
 	if (tcgetattr(fd, &t)) {
+		complain(path, "not a serial port");
 		close(fd);
 		return -1;
 	}
