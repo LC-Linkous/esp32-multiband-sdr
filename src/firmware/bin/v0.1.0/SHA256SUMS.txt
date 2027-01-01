@@ -1,0 +1,3 @@
+25fc2343397e7e2b3778ac7abc2113bc6b06a2290105ee97f532082806590f44  esp32-multiband-sdr-esp32c6-v0.1.0.bin
+7a68469aa42aed3150aa593b8ec9bf989f858b72c4ed23dc5b7ee804a6b76538  esp32-multiband-sdr-xiao-esp32c6-external-antenna-v0.1.0.bin
+8f0a868b1d086c476354128cbff5eef9813469bd38c9e77558b67c49a5ed4964  esp32-multiband-sdr-xiao-esp32c6-v0.1.0.bin

@@ -10,6 +10,8 @@
 *.png binary
 *.jpg binary
 *.pdf binary
+# Ready-made firmware
+*.bin binary
 # Raw recordings (-r) and WAV files (-w)
 *.rec binary
 *.wav binary

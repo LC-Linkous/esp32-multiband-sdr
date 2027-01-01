@@ -27,19 +27,20 @@ if errorlevel 1 goto no_download
 :unpack
 if not exist "%zip%" goto no_file
 rem Files of an older version must not remain.
-del "%~dp0esp32-multiband-sdr-esp32c6-*.bin" 2>nul
+del "%~dp0esp32-multiband-sdr-*.bin" 2>nul
 "%tools%\tar.exe" -xf "%zip%" --strip-components=1 -C "%~dp0."
 if errorlevel 1 goto no_unpack
 echo.
 echo Done. Next:
-echo   windows\flash-board.bat    once, with a cable in the port marked UART
-echo   windows\run-sdr.bat        with a cable in the port marked USB
+echo   windows\flash-board.bat    once, writes the firmware to the board
+echo   windows\run-sdr.bat        starts the program
 set "status=0"
 goto end
 
 :no_download
-echo The download failed. Is there a release %version% yet? If you have the zip
-echo file, give its name: windows\setup.bat FILE
+echo The download failed. If the release %version% is not published yet, get the
+echo zip file from somebody who has it, and give its name:
+echo   windows\setup.bat C:\Users\me\Downloads\%name%
 goto end
 
 :no_file

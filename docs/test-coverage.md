@@ -36,7 +36,7 @@ Every push to `main` and every pull request runs [these tests](https://github.co
 | Linux, gcc and clang | `tests/test.sh`, and the links between the documents with `tests/links.py` |
 | macOS | `tests/test.sh` |
 | Windows, compiled with MSYS2 | `tests/test.sh`, without the simulated board |
-| Firmware | builds the ready-made firmware file with ESP-IDF 6.1 |
+| Firmware | builds the three ready-made firmware files with ESP-IDF 6.1 |
 | Windows package | builds the zip file for Windows |
 | Windows, ready-made package | `windows\setup.bat` with this zip file, then `tests/windows.ps1`: self-tests, flash tool, list of the ports, page |
 

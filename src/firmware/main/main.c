@@ -37,6 +37,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "antenna.h"
 #include "nets.h"
 #include "protocol.h"
 #include "pulses.h"
@@ -1297,6 +1298,9 @@ static const char *read_line(void)
 void app_main(void)
 {
 	usb_replug();
+#ifdef ANTENNA_EXTERNAL
+	antenna_init();
+#endif
 	txq = need(sizeof(*txq));
 	filter_init();
 	sweep_init();

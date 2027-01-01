@@ -41,11 +41,13 @@ foreach ($name in 'sdr.exe', 'esptool.exe', 'index.html', 'bands.js') {
 $r = Run 'sdr.exe --test'
 Check 'self-tests' ($r.Status -eq 0 -and $r.Text -match 'all passed') $r.Text
 
-$firmware = @(Get-ChildItem $dir -Filter 'esp32-multiband-sdr-esp32c6-*.bin')
-Check 'one firmware file' ($firmware.Count -eq 1) $firmware
-$r = Run "esptool.exe --chip esp32c6 image-info $($firmware[0].Name)"
-Check 'flash tool reads the firmware' ($r.Status -eq 0 -and
-	$r.Text -match 'ESP32-C6 Image Header') $r.Text
+$firmware = @(Get-ChildItem $dir -Filter 'esp32-multiband-sdr-*.bin')
+Check 'three firmware files' ($firmware.Count -eq 3) $firmware
+foreach ($file in $firmware) {
+	$r = Run "esptool.exe --chip esp32c6 image-info $($file.Name)"
+	Check "flash tool reads $($file.Name)" ($r.Status -eq 0 -and
+		$r.Text -match 'ESP32-C6 Image Header') $r.Text
+}
 
 # The command that lists the ports, alone: the script around it waits for keys.
 $line = Get-Content (Join-Path $dir 'flash-board.bat') |
@@ -58,12 +60,19 @@ Check 'list of the ports' ($r.Status -eq 0 -and $line -and
 	$r.Text -notmatch 'CategoryInfo|Exception') $r.Text
 Write-Host "     ports of this computer: $($r.Text.Trim())"
 
-$r = Run 'flash-board.bat foo'
+$r = Run 'flash-board.bat foo 1'
 Check 'flash-board.bat: not a port' ($r.Status -ne 0 -and
 	$r.Text -match 'is not a port') $r.Text
-$r = Run 'flash-board.bat COM250'
-Check 'flash-board.bat: port without a board' ($r.Status -ne 0 -and
-	$r.Text -match 'Flashing failed') $r.Text
+$r = Run 'flash-board.bat COM250 4'
+Check 'flash-board.bat: not a board' ($r.Status -ne 0 -and
+	$r.Text -match 'is not a board') $r.Text
+$names = @{ 1 = 'sdr-esp32c6-v'; 2 = 'xiao-esp32c6-v'; 3 = 'external-antenna-v' }
+foreach ($board in 1, 2, 3) {
+	$r = Run "flash-board.bat COM250 $board"
+	Check "flash-board.bat: port without a board, type $board" ($r.Status -ne 0 -and
+		$r.Text -match "Writing esp32-multiband-.*$($names[$board])" -and
+		$r.Text -match 'Flashing failed') $r.Text
+}
 
 # The program and its page
 $log = Join-Path ([IO.Path]::GetTempPath()) 'run-sdr.txt'

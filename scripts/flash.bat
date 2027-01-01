@@ -4,6 +4,11 @@ rem
 rem Build the firmware and write it to the board, on Windows:
 rem
 rem	scripts\flash.bat COM5
+rem	scripts\flash.bat COM5 xiao
+rem	scripts\flash.bat COM5 xiao-external
+rem
+rem xiao: Seeed XIAO ESP32-C6, antenna on the board. xiao-external: the same board,
+rem antenna on the connector.
 rem
 rem Works in any terminal and by double-click. Requires ESP-IDF 6.1, installed
 rem with the ESP-IDF Installation Manager. See docs\firmware-install.md
@@ -11,6 +16,7 @@ rem with the ESP-IDF Installation Manager. See docs\firmware-install.md
 setlocal
 set "version=v6.1"
 set "port=%~1"
+set "board=%~2"
 set "status=1"
 
 cd /d "%~dp0..\src\firmware"
@@ -18,9 +24,10 @@ cd /d "%~dp0..\src\firmware"
 if defined port goto check
 echo Serial ports:
 echo.
-powershell -NoProfile -Command "Get-CimInstance Win32_PnPEntity | Where-Object Name -match '\(COM\d+\)' | ForEach-Object { if ($_.DeviceID -match 'VID_303A&PID_1001') { '  ' + $_.Name + '   native USB port, not for flashing' } else { '  ' + $_.Name } }"
+powershell -NoProfile -Command "Get-CimInstance Win32_PnPEntity | Where-Object Name -match '\(COM\d+\)' | ForEach-Object { if ($_.DeviceID -match 'VID_303A&PID_1001') { '  ' + $_.Name + '   built-in USB of the chip: for the XIAO only' } else { '  ' + $_.Name } }"
 echo.
-set /p "port=Port of the UART connector, for example COM5: "
+set /p "port=Port, for example COM5: "
+set /p "board=XIAO ESP32-C6: type xiao or xiao-external. Other boards: press Enter: "
 
 :check
 if not defined port goto bad_port
@@ -44,23 +51,24 @@ if errorlevel 1 (
 	echo See docs\firmware-install.md, section Windows.
 	goto end
 )
-call eim run "idf.py -p %port% -b 460800 flash" %version%
+call eim run "idf.py -DSDR_BOARD=%board% -p %port% -b 460800 flash" %version%
 set "status=%errorlevel%"
 goto result
 
 :active
 set "python=python"
 if exist "%IDF_PYTHON_ENV_PATH%\Scripts\python.exe" set "python=%IDF_PYTHON_ENV_PATH%\Scripts\python.exe"
-"%python%" "%IDF_PATH%\tools\idf.py" -p %port% -b 460800 flash
+"%python%" "%IDF_PATH%\tools\idf.py" -DSDR_BOARD=%board% -p %port% -b 460800 flash
 set "status=%errorlevel%"
 
 :result
 echo.
 if "%status%"=="0" (
-	echo If the last line above is "Done", connect the native USB port as well
-	echo and run scripts\start.bat
+	echo If the last line above is "Done", connect the port marked USB, or unplug the
+	echo XIAO and plug it in again. Then run scripts\start.bat
 ) else (
-	echo Flashing failed. See docs\firmware-install.md, "If something goes wrong".
+	echo Flashing failed. If this firmware is already on a XIAO: hold B, press R,
+	echo release B, then try again. See docs\firmware-install.md, "If something goes wrong".
 )
 
 :end

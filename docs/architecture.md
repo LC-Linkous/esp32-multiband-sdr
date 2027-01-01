@@ -161,6 +161,8 @@ The [modes](#modes) and the [listen mode](#listen-mode) are unchanged. New:
 - **Command `V`:** the board replies with `VER1`, its `PROTOCOL` and the version of the source.
 - **Clean end of a stream:** a command ends listening. The board drops the complete frames that are still queued, but sends the rest of
   the one in progress. The next reply thus starts where the host expects it.
+- **`antenna.c`**, only in the firmware for the XIAO: switches on the supply of its antenna switch and selects the antenna, before the
+  receiver is calibrated. Selected at build time with `SDR_BOARD`.
 - **Recovery:** interrupts are off while listening, and there is no watchdog. If the capture unit has not filled its memory bank after
   10 ms, normally 0.8 ms, the board leaves the mode and accepts commands again.
 

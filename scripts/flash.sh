@@ -6,6 +6,11 @@
 #
 #	scripts/flash.sh
 #	scripts/flash.sh /dev/ttyUSB0
+#	scripts/flash.sh --xiao [PORT]
+#	scripts/flash.sh --xiao-external [PORT]
+#
+# --xiao: Seeed XIAO ESP32-C6, antenna on the board. --xiao-external: the same
+# board, antenna on the connector.
 #
 # On Windows, use flash.bat.
 
@@ -13,13 +18,21 @@ set -e
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
+board=
+case ${1-} in
+--xiao | --xiao-external)
+	board=${1#--}
+	shift
+	;;
+esac
+
 if [ $# -gt 1 ] || [ "${1#-}" != "${1-}" ]; then
-	echo "usage: scripts/flash.sh [PORT]" >&2
+	echo "usage: scripts/flash.sh [--xiao | --xiao-external] [PORT]" >&2
 	exit 2
 fi
 
-# The native USB port is for receiving. Flashing through it works only while
-# the board runs other firmware.
+# The built-in USB port of the chip. Boards with two ports are flashed through
+# the other one. The XIAO has only this one.
 is_native() {
 	local usb=${SYS_TTY:-/sys/class/tty}/${1##*/}/device/..
 
@@ -34,7 +47,8 @@ find_ports() {
 	ports=()
 	for p in ${PORTS:-/dev/ttyUSB* /dev/ttyACM* /dev/cu.usb* /dev/cu.wch* \
 		/dev/cu.SLAB*}; do
-		if [ -e "$p" ] && ! is_native "$p"; then
+		[ -e "$p" ] || continue
+		if [ -n "$board" ] || ! is_native "$p"; then
 			ports+=("$p")
 		fi
 	done
@@ -81,6 +95,14 @@ if [ ! -w "$port" ]; then
 fi
 
 echo "Flashing the board on $port. This replaces what is on it."
-"$root/src/flash" -p "$port"
+if ! "$root/src/flash" -DSDR_BOARD="$board" -p "$port"; then
+	[ -z "$board" ] || echo "If this firmware is already on the XIAO: hold B," \
+		"press R, release B, then try again." >&2
+	exit 1
+fi
 echo
-echo "Next: connect the native USB port as well and run scripts/start.sh"
+if [ -n "$board" ]; then
+	echo "Next: unplug the board, plug it in again and run scripts/start.sh"
+else
+	echo "Next: connect the native USB port as well and run scripts/start.sh"
+fi

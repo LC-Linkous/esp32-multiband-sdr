@@ -22,7 +22,7 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 name=esp32-multiband-sdr-windows-$version
 dir=$root/build/$name
-firmware=esp32-multiband-sdr-esp32c6-$version.bin
+boards="esp32c6 xiao-esp32c6 xiao-esp32c6-external-antenna"
 notices=/usr/share/doc/mingw-w64-x86-64-dev/copyright
 
 # To change the version, download the file, check it and enter its SHA-256.
@@ -30,11 +30,13 @@ esptool=v5.7.0
 esptool_sum=c97911246149141eab535b3a6dd5367cd3c16ba17098bce27ac6af780708c9e9
 esptool_zip=esptool-$esptool-windows-amd64.zip
 
-if [ ! -f "$root/build/$firmware" ]; then
-	echo "build/$firmware is missing, first run:" \
-		"scripts/build-firmware.sh $version" >&2
-	exit 1
-fi
+for board in $boards; do
+	if [ ! -f "$root/build/esp32-multiband-sdr-$board-$version.bin" ]; then
+		echo "The firmware is missing, first run:" \
+			"scripts/build-firmware.sh $version" >&2
+		exit 1
+	fi
+done
 
 if ! grep -q "^set \"version=$version\"" "$root/windows/setup.bat"; then
 	echo "Enter $version in windows/setup.bat as well" >&2
@@ -60,7 +62,9 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         with open(f"{sys.argv[2]}/{to}", "wb") as f:
             f.write(z.read("esptool-windows-amd64/" + name))
 EOF
-cp "$firmware" "$dir"
+for board in $boards; do
+	cp "esp32-multiband-sdr-$board-$version.bin" "$dir"
+done
 cd "$root"
 
 # Without the time of the build, the same source and compiler give the same file.
@@ -79,10 +83,10 @@ sed 's/$/\r/' >"$dir/README.txt" <<EOF
 esp32-multiband-sdr $version for Windows 10 and 11, 64 bit. Receive only.
 
 1. Unzip the whole folder.
-2. Once: connect the port of the board that is marked UART, and double-click
-   flash-board.bat.
-3. Connect the port that is marked USB, and double-click run-sdr.bat. The page
-   opens in your browser.
+2. Once: connect the board and double-click flash-board.bat. If the board has
+   two USB ports, use the one marked UART.
+3. Double-click run-sdr.bat. The page opens in your browser. If the board has
+   two USB ports, use the one marked USB.
 
 Instructions, source code and help:
 https://github.com/LC-Linkous/esp32-multiband-sdr

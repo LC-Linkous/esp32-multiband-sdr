@@ -5,13 +5,17 @@ Two ways:
 - **[Ready-made file](#ready-made-file):** a few minutes, without ESP-IDF.
 - **[Build it yourself](#build-it-yourself):** if you want to change the firmware, or do not want to run a file somebody else built.
 
-**Two programs, two USB ports.** You flash the *firmware* once, through the port marked **UART**. Then you start the *host program* on your computer, which talks to the board through the other port, marked **USB**.
+**Two programs.** You flash the *firmware* once. Then you start the *host program* on your computer, which talks to the board.
+
+**One or two USB ports.** The **Seeed XIAO ESP32-C6** has one, for both. Boards with two are flashed through the port marked **UART**, and receive through the other one, marked **USB**.
+
+**The XIAO needs its own firmware.** Its antenna switch is off until the firmware switches it on. Ready-made, this is a separate file. If you build it yourself, add the board: `scripts\flash.bat COM5 xiao` or `scripts/flash.sh --xiao`. For your own antenna on the small round connector, it is `xiao-external`.
 
 **Flashing replaces what was on the board.** The hardware is not modified, and you can flash something else later.
 
 ## Ready-made file
 
-For ESP32-C6 boards with two USB ports and at least 4 MB of flash. Other ESP32 chips do not work.
+For boards with an ESP32-C6 and at least 4 MB of flash. Other ESP32 chips do not work. The files are in the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, or if it is not recent, take one of the [backups](../src/firmware/bin/README.md), which also explain which file is for which board.
 
 Follow the [quick start](../README.md#1-flash-the-board): on Windows with `flash-board.bat`, on macOS and Linux with `esptool`, or in the browser.
 
@@ -64,7 +68,7 @@ The zip file of a release is built by `scripts/build-windows.sh`, on Linux.
 The first time takes a while, mostly for downloads. After that, a new firmware takes a minute or two.
 
 **You need**
-- **an ESP32-C6 board with two USB ports**, such as the ESP32-C6-DevKitC-1, with at least 4 MB of flash. Other ESP32 chips do not work: the firmware uses undocumented registers of the C6
+- **an ESP32-C6 board** with at least 4 MB of flash, see [Boards](../README.md#boards). Other ESP32 chips do not work: the firmware uses undocumented registers of the C6
 - **two USB cables that carry data** (some cables only charge)
 - several GB of free disk space for ESP-IDF, Espressif's toolkit for building ESP32 firmware
 - **ESP-IDF 6.1.** The version matters: the firmware calls functions inside Espressif's radio library that differ between versions
@@ -107,10 +111,10 @@ cd esp32-multiband-sdr
 ```powershell
 scripts\flash.bat
 ```
-It lists the ports and asks for one. Type the one **without** the note, here `COM5`:
+It lists the ports and asks for one. Type the one **without** the note, here `COM5`. For the XIAO, type the one with the note:
 ```
   Silicon Labs CP210x USB to UART Bridge (COM5)
-  USB Serial Device (COM6)   native USB port, not for flashing
+  USB Serial Device (COM6)   built-in USB of the chip: for the XIAO only
 ```
 The first time takes several minutes. **It worked if you see `Done`.**
 
@@ -263,13 +267,14 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 | Windows: a port with a yellow mark | the chip of the UART port has no driver. Its name is printed on the board or in the manual, usually [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) or CH343 |
 | `eim` or `git` is not recognized, on Windows | close the window and open a new one |
 | flashing went well, but the program finds no board | with the ready-made file: was the address `0x0`? Then press RESET |
-| the board does not answer | hold BOOT, press RESET, release BOOT, then flash again. Check that it is the UART port |
+| the board does not answer | hold BOOT, press RESET, release BOOT, then flash again. Check that it is the UART port. On the XIAO, the buttons are **B** and **R**. It always needs this when this firmware is already on it |
 | the port is busy | something else uses it: a serial monitor, an IDE, or this program |
 
 **Starting**
 
 | You see | Try |
 |---|---|
+| XIAO: only very strong signals | is it the firmware for the XIAO? The terminal must show `firmware v…-xiao`, or `-xiao-external` with your own antenna |
 | `no board found`, or the page says `No receiver` | connect the native **USB** port as well. On Linux: did you log out after `usermod`? Otherwise name the port: `./run -d COM6 web` |
 | `The firmware is older than this program` | flash again. The program continues, but may not work correctly |
 | `The firmware is newer than this program` | `git pull`, then start again |
