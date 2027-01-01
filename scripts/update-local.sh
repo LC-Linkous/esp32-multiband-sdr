@@ -4,9 +4,9 @@
 # Copy a version from the folder build into the repository, so that it can be
 # used without a release:
 #
-#	scripts/build-firmware.sh v0.2.0
-#	scripts/build-windows.sh v0.2.0
-#	scripts/update-local.sh v0.2.0
+#	scripts/build-firmware.sh v0.3.0
+#	scripts/build-windows.sh v0.3.0
+#	scripts/update-local.sh v0.3.0
 #
 # windows/local: program and flash tool. src/firmware/bin: firmware. Older
 # versions of the firmware stay.
@@ -32,6 +32,8 @@ for file in sdr.exe index.html bands.js LICENSE-mingw-w64.txt esptool.exe \
 	chmod 644 "$to/$file"
 done
 (cd "$to" && sha256sum -- *.exe >SHA256SUMS.txt)
+
+echo "$version" >"$to/VERSION.txt"
 
 to=$root/src/firmware/bin/$version
 mkdir -p "$to"

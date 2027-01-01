@@ -86,7 +86,7 @@ fi
 
 echo "Flashing the board on $port. This replaces what is on it."
 if ! "$root/src/flash" -p "$port"; then
-	echo "If this firmware is already on the XIAO: hold B, press R," \
+	echo "If the version v0.2.0 is on the XIAO: hold B, press R," \
 		"release B, then try again." >&2
 	exit 1
 fi

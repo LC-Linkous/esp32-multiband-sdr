@@ -9,10 +9,11 @@ rem	windows\setup.bat --local    from the files in this repository, no download
 rem	windows\setup.bat FILE.zip   from a zip file of a release
 rem	windows\setup.bat FILE.bin   like --local, but with this firmware
 rem
-rem flash-board.bat and run-sdr.bat do the same as --local if the files are missing.
+rem flash-board.bat and run-sdr.bat do the same as --local if the files are missing,
+rem or older than this repository.
 
 setlocal
-set "version=v0.2.0"
+set "version=v0.3.0"
 set "name=esp32-multiband-sdr-windows-%version%.zip"
 set "url=https://github.com/LC-Linkous/esp32-multiband-sdr/releases/download/%version%/%name%"
 set "status=1"
@@ -61,6 +62,7 @@ rem Files of an older version must not remain.
 del "%here%\esp32-multiband-sdr-*.bin" 2>nul
 "%tools%\tar.exe" -xf "%zip%" --strip-components=1 -C "%here%"
 if errorlevel 1 goto no_write
+copy /y "%here%\local\VERSION.txt" "%here%" >nul
 goto done
 
 :given_bin

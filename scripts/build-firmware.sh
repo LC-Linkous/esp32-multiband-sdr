@@ -3,7 +3,7 @@
 #
 # Build the ready-made firmware file of a release, on macOS and Linux:
 #
-#	scripts/build-firmware.sh v0.2.0
+#	scripts/build-firmware.sh v0.3.0
 #
 # The result is one file for all boards, for address 0x0, and its SHA-256, in
 # the folder build.
@@ -15,7 +15,7 @@ set -e
 version=${1-}
 if [ $# != 1 ] || ! [[ $version =~ ^v[0-9][0-9A-Za-z.-]*$ ]] ||
 	[ ${#version} -gt 31 ]; then
-	echo "usage: scripts/build-firmware.sh VERSION, for example v0.2.0" >&2
+	echo "usage: scripts/build-firmware.sh VERSION, for example v0.3.0" >&2
 	exit 2
 fi
 

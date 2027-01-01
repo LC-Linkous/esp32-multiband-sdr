@@ -63,7 +63,7 @@ if "%status%"=="0" (
 	echo board with two USB ports, connect the one marked USB. Then run
 	echo scripts\start.bat
 ) else (
-	echo Flashing failed. If this firmware is already on the XIAO: hold B, press R,
+	echo Flashing failed. If the version v0.2.0 is on the XIAO: hold B, press R,
 	echo release B, then try again. See docs\firmware-install.md, "If something goes wrong".
 )
 

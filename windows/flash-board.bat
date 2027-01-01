@@ -6,9 +6,15 @@ title esp32-multiband-sdr: flash the board
 cd /d "%~dp0"
 set "status=1"
 set "port=%~1"
-rem In a copy of the repository, take the files from there.
+rem In a copy of the repository, take the files from there, and again after an
+rem update: setup.bat notes the version of the repository at that time.
 set "SDR_AUTO=1"
-if not exist esptool.exe if exist setup.bat call setup.bat --local
+set "have="
+set "want="
+if exist VERSION.txt set /p have=<VERSION.txt
+if exist local\VERSION.txt set /p want=<local\VERSION.txt
+if not exist esptool.exe set "have="
+if exist setup.bat if not "%have%"=="%want%" call setup.bat --local
 set "file="
 for %%f in (esp32-multiband-sdr-esp32c6-*.bin) do set "file=%%f"
 if not exist esptool.exe goto not_unzipped
@@ -65,7 +71,7 @@ echo Flashing failed. Try this:
 echo  - Is it the right port? Close other programs that use it.
 echo  - Hold BOOT, press RESET, release BOOT, then start this file again. On the
 echo    XIAO, the buttons are marked B and R, and the port can get a new number.
-echo    The XIAO always needs this if this firmware is already on it.
+echo    The XIAO needs this if the version v0.2.0 is on it.
 
 :end
 if "%~1"=="" pause
