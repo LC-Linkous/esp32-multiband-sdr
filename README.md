@@ -47,9 +47,20 @@ or nearby signals only.
 |---:|---|---|
 | 1 | ESP32-C6 board | see [Boards](#boards) |
 | 1 or 2 | USB cable, USB-C on the board's side | must carry data, some cables only charge. The XIAO needs one. Boards with two USB ports need two, or one that you move to the other port after flashing |
+| 0 or 1 | antenna for 2.4 GHz, or for the band you want to hear | **some boards need one,** see below |
 | 1 | computer with Windows, macOS or Linux | and a web browser |
 
-No soldering and no other parts. An antenna is only needed for boards with an antenna connector.
+No soldering and no other parts.
+
+> **Does your board need an external antenna?** Look at the silver module or the edge of the board:
+>
+> - **It has its own antenna,** such as a zigzag line on the circuit board or a small ceramic block: you can start without another one.
+> - **It only has a small round connector,** usually U.FL: **connect an antenna,** or you receive next to nothing. Modules with a `U` at the end of
+>   the name, such as ESP32-C6-WROOM-1**U**, are of this kind.
+> - **It has both,** like the XIAO: start with its own antenna. Connect another one for other bands, and [select it on the page](#antenna-of-the-xiao).
+>
+> Antennas on the board are made for 2.4 GHz. For other bands, such as 433 MHz, an external antenna for that band helps a lot. Check that its plug
+> fits, and press it on straight and gently: these connectors wear out quickly.
 
 ### Boards
 

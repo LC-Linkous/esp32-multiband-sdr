@@ -42,6 +42,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Diagnostics for real boards: `windows\diagnose.bat` and `scripts/diagnose.sh` check the connection, the receiver, all ranges and the antennas,
   and write a report to send, with a form for it. Taken over from
   [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr), without the need for Python.
+- README: which boards need an external antenna.
 
 ### Changed
 
