@@ -13,6 +13,8 @@
 #include <AudioToolbox/AudioToolbox.h>
 #endif
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <pthread.h>
 #include <windows.h>
 #include <mmsystem.h>
@@ -201,6 +203,15 @@ bool audio_start(void)
 }
 
 #endif
+
+/* Return: stdout, prepared for binary data. */
+FILE *wav_stdout(void)
+{
+#ifdef _WIN32
+	_setmode(_fileno(stdout), _O_BINARY);
+#endif
+	return stdout;
+}
 
 /**
  * wav_header() - write a WAV header: 48 kHz, mono, 16 bits

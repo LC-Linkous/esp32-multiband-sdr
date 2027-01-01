@@ -78,27 +78,29 @@ void record_finish(void)
 		(double)pieces * RECORD_SAMPLES / FS);
 }
 
-static void print_packet(const struct packet_entry *p, double seconds)
+static void print_packet(FILE *out, const struct packet_entry *p,
+			 double seconds)
 {
 	int i;
 
-	printf("%8.2f s  %.4f MHz  %s  %s%s\n", seconds, p->khz / 1e3, p->kind,
-	       p->info,
-	       p->crc == CRC_RIGHT ? "" : "  (CRC not verified or invalid)");
+	fprintf(out, "%8.2f s  %.4f MHz  %s  %s%s\n", seconds, p->khz / 1e3,
+		p->kind, p->info,
+		p->crc == CRC_RIGHT ? "" : "  (CRC not verified or invalid)");
 	if (p->text[0])
-		printf("            %s\n", p->text);
+		fprintf(out, "            %s\n", p->text);
 	if (p->has_place)
-		printf("            %.5f, %.5f\n", p->lat, p->lon);
-	printf("            ");
+		fprintf(out, "            %.5f, %.5f\n", p->lat, p->lon);
+	fprintf(out, "            ");
 	for (i = 0; i < (p->bits + 7) / 8; i++)
-		printf("%02x", p->data[i]);
-	putchar('\n');
+		fprintf(out, "%02x", p->data[i]);
+	fputc('\n', out);
 }
 
 /**
  * record_play() - decode a recording and print the packets
  * @path: recording
- * @wav: output file for decoded voice, NULL: none
+ * @wav: output file for decoded voice, "-": stdout, NULL: none. With "-", the
+ *	packets are printed to stderr
  *
  * Return: 0, or 1 if a file cannot be opened or written, or if @path is not a
  * recording.
@@ -113,6 +115,7 @@ int record_play(const char *path, const char *wav)
 	long n, rest = 2 * FS / RECORD_SAMPLES;
 	uint32_t written = 0;
 	FILE *sound = NULL;
+	const bool pipe = wav && !strcmp(wav, "-");
 	int16_t v;
 	int failed;
 	float a;
@@ -127,13 +130,13 @@ int record_play(const char *path, const char *wav)
 		return 1;
 	}
 	if (wav) {
-		sound = fopen(wav, "wb");
+		sound = pipe ? wav_stdout() : fopen(wav, "wb");
 		if (!sound) {
 			perror(wav);
 			fclose(f);
 			return 1;
 		}
-		wav_header(sound, 0);
+		wav_header(sound, pipe ? WAV_ENDLESS : 0);
 	}
 	/* Append 2 s of zero samples to terminate calls and packets. */
 	for (n = 0; rest; n++) {
@@ -147,15 +150,18 @@ int record_play(const char *path, const char *wav)
 			written += fwrite(&v, sizeof(v), 1, sound);
 		}
 		for (; shown < packet_log.n; shown++)
-			print_packet(&packet_log.list[shown % PACKETS],
+			print_packet(pipe ? stderr : stdout,
+				     &packet_log.list[shown % PACKETS],
 				     (double)n * RECORD_SAMPLES / FS);
 	}
 	fclose(f);
 	if (sound) {
-		rewind(sound);
-		wav_header(sound, written);
+		if (!pipe) {
+			rewind(sound);
+			wav_header(sound, written);
+		}
 		failed = ferror(sound);
-		if (fclose(sound) || failed) {
+		if ((pipe ? fflush(sound) : fclose(sound)) || failed) {
 			fprintf(stderr, "%s: write error\n", wav);
 			return 1;
 		}

@@ -27,7 +27,11 @@ extern struct audio audio;
 bool audio_start(void);
 void audio_play(float sample);
 void audio_follow_clock(void);
+/* Length for output to a pipe, where the header cannot be updated later. */
+#define WAV_ENDLESS 0x3fffffff
+
 void wav_header(FILE *f, uint32_t samples);
+FILE *wav_stdout(void);
 int16_t audio_to_int(float v);
 
 #endif /* _AUDIO_H */

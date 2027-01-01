@@ -18,7 +18,6 @@
 #include <unistd.h>
 #ifdef _WIN32
 #include <conio.h>
-#include <fcntl.h>
 #include <io.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -710,17 +709,12 @@ static bool wav_start(void)
 {
 	const bool pipe = !strcmp(opt.wav, "-");
 
-#ifdef _WIN32
-	if (pipe)
-		_setmode(_fileno(stdout), _O_BINARY);
-#endif
-	radio.wav = pipe ? stdout : fopen(opt.wav, "wb");
+	radio.wav = pipe ? wav_stdout() : fopen(opt.wav, "wb");
 	if (!radio.wav) {
 		perror(opt.wav);
 		return false;
 	}
-	/* The header of a pipe cannot be updated later: use a large length. */
-	wav_header(radio.wav, pipe ? 0x3fffffff : 0);
+	wav_header(radio.wav, pipe ? WAV_ENDLESS : 0);
 	return true;
 }
 
