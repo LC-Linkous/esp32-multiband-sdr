@@ -1,6 +1,43 @@
 # Installing the firmware
 
-From a new board to the first signal, on Windows, macOS or Linux. Pick your system and follow its steps from top to bottom:
+Two ways:
+
+- **[Ready-made file](#ready-made-file):** a few minutes, without ESP-IDF.
+- **[Build it yourself](#build-it-yourself):** if you want to change the firmware, or do not want to run a file somebody else built.
+
+**Two programs, two USB ports.** You flash the *firmware* once, through the port marked **UART**. Then you start the *host program* on your computer, which talks to the board through the other port, marked **USB**.
+
+**Flashing replaces what was on the board.** The hardware is not modified, and you can flash something else later.
+
+## Ready-made file
+
+For ESP32-C6 boards with two USB ports and at least 4 MB of flash. Other ESP32 chips do not work.
+
+**In the browser:** follow the [quick start](../README.md#1-flash-the-board).
+
+**On the command line,** with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
+```sh
+python -m pip install esptool
+python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.1.0.bin
+```
+On macOS and Linux, write `python3`. Linux may ask for a virtual environment first. `esptool` 4 and older spell the command `write_flash`.
+
+**It is one file with everything in it, for address `0x0`.** At another address, the board does not start, although the tool reports no error.
+
+**Check the download,** if you like. The result must be the line in `SHA256SUMS.txt` of the release:
+```sh
+sha256sum esp32-multiband-sdr-esp32c6-v0.1.0.bin      # Linux
+shasum -a 256 esp32-multiband-sdr-esp32c6-v0.1.0.bin  # macOS
+Get-FileHash esp32-multiband-sdr-esp32c6-v0.1.0.bin   # PowerShell, prints capital letters
+```
+
+**Where it comes from:** `scripts/build-firmware.sh v0.1.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
+
+Then [start the program](../README.md#2-start-the-program).
+
+---
+
+## Build it yourself
 
 **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#linux)**, then [check that it works](#check-that-it-works).
 
@@ -12,81 +49,56 @@ The first time takes a while, mostly for downloads. After that, a new firmware t
 - several GB of free disk space for ESP-IDF, Espressif's toolkit for building ESP32 firmware
 - **ESP-IDF 6.1.** The version matters: the firmware calls functions inside Espressif's radio library that differ between versions
 
-**Two programs, two USB ports.** You flash the *firmware* once, through the port marked **UART**. Then you start the *host program* on your computer, which talks to the board through the other port, marked **USB**. Connect both.
-
 **Shortcuts.** Once the tools are installed, two scripts do the rest: `scripts/flash.sh` finds the port and flashes, `scripts/start.sh` starts the program and opens the page. On Windows they are `scripts\flash.bat` and `scripts\start.bat`, which also work with a double-click. The steps below show what they do.
-
-**Flashing replaces what was on the board.** The hardware is not modified, and you can flash something else later.
 
 ---
 
 ## Windows
+Windows 10 or 11, 64 bit. No WSL needed. Everything happens in one **PowerShell** window.
 
-Windows 10 (1809 or newer) or 11, 64 bit. **No WSL needed.** You use two different terminals: Espressif's for the firmware, MSYS2 for the host program.
+> **Suggested: use the terminal in [VS Code](https://code.visualstudio.com/)** (*Terminal* > *New Terminal*). You see the files next to it, and the commands are the same. No extensions needed.
 
-### 1. Install ESP-IDF, once
-In PowerShell:
+**1. Install the tools, once.**
 ```powershell
-winget install Espressif.EIM
+winget install Git.Git
+winget install Espressif.EIM-CLI
+winget install MSYS2.MSYS2
 ```
-Open **ESP-IDF Installation Manager** (`eim`) from the Start menu. Choose **New Installation**, then **Custom Installation**, select the target **esp32c6** and the version **v6.1**. It offers to install Git and Python if they are missing. Keep the suggested folder, or choose one without spaces.
+**Close the window and open a new one,** so that it finds them. In VS Code, close and reopen VS Code itself.
 
-### 2. Open the ESP-IDF terminal
-In the installation manager: **Manage Installations** > **Open Dashboard**, then **Open IDF Terminal** next to v6.1. To check it:
+**2. Install ESP-IDF and the compiler, once.** The first command downloads a lot and takes the longest:
 ```powershell
-idf.py --version
+eim install -i v6.1 -t esp32c6 -a true
+C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm mingw-w64-ucrt-x86_64-gcc"
 ```
-```
-ESP-IDF v6.1
-```
-The tools are loaded in this window only. If you close it, open it the same way again.
+The first one worked if it ends with `Now you can start using IDF tools`. The version matters, other versions of ESP-IDF do not work.
 
-### 3. Download this project
-In the same window. The folder must not contain spaces:
+**3. Download this project.** The folder must not contain spaces:
 ```powershell
 mkdir C:\esp
 cd C:\esp
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+cd esp32-multiband-sdr
 ```
 
-### 4. Find the UART port
-Connect both USB cables and open the **Device Manager**, section **Ports (COM & LPT)**. There are two new entries:
-
-| Entry | Port |
-|---|---|
-| `USB Serial Device (COM...)` | the native **USB** port. The program finds it by itself |
-| any other name, such as `CP210x` or `CH343` | the **UART** port. **Note its number** |
-
-If names do not help, unplug one cable and see which entry disappears. An entry with a yellow mark needs a driver, see [below](#if-something-goes-wrong).
-
-### 5. Flash
-Still in the ESP-IDF terminal, with your number in place of `COM5`:
+**4. Flash the board.** Plug in both USB cables, then:
 ```powershell
-cd C:\esp\esp32-multiband-sdr\src\firmware
-idf.py -p COM5 -b 460800 flash
+scripts\flash.bat
 ```
-The first build compiles about 900 files. **It worked if the last line is `Done`.**
+It lists the ports and asks for one. Type the one **without** the note, here `COM5`:
+```
+  Silicon Labs CP210x USB to UART Bridge (COM5)
+  USB Serial Device (COM6)   native USB port, not for flashing
+```
+The first time takes several minutes. **It worked if you see `Done`.**
 
-### 6. Install a compiler for the host program, once
-In PowerShell, or with the installer from [msys2.org](https://www.msys2.org/):
+**5. Run.**
 ```powershell
-winget install MSYS2.MSYS2
+scripts\start.bat
 ```
-Open **MSYS2 UCRT64** from the Start menu. The name matters, there are several. In it:
-```sh
-pacman -S mingw-w64-ucrt-x86_64-gcc
-```
-Press Enter to confirm.
+The first time, it compiles the program. Then the page opens in your browser, and the terminal shows `board on COM6`. `Ctrl+C` stops it.
 
-### 7. Start
-In the UCRT64 terminal, where `C:\` is written `/c/`:
-```sh
-cd /c/esp/esp32-multiband-sdr/src
-./run web
-```
-It builds the program the first time, then opens the page in your browser. Go on with [Check that it works](#check-that-it-works).
-
-The result is a normal Windows program, `src\sdr.exe`. You can also start it from PowerShell: `.\sdr.exe web`.
+Go on with [Check that it works](#check-that-it-works).
 
 ---
 
@@ -222,11 +234,13 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 
 | You see | Try |
 |---|---|
-| `idf.py` is not recognized, or not found | Windows: use the ESP-IDF terminal, [step 2](#2-open-the-esp-idf-terminal), not a normal one |
+| `idf.py` is not recognized, or not found | Windows: use the ESP-IDF terminal, or `scripts\flash.bat`, which finds it |
 | `ESP-IDF not found in ...` | ESP-IDF is not installed, or in another folder: set `IDF_PATH` |
 | `ESP-IDF Python virtual environment ... not found` | run `./install.sh esp32c6` in the folder of ESP-IDF |
 | no port in the list | another USB cable (it must carry data), then another USB socket |
 | Windows: a port with a yellow mark | the chip of the UART port has no driver. Its name is printed on the board or in the manual, usually [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) or CH343 |
+| `eim` or `git` is not recognized, on Windows | close the window and open a new one |
+| flashing went well, but the program finds no board | with the ready-made file: was the address `0x0`? Then press RESET |
 | the board does not answer | hold BOOT, press RESET, release BOOT, then flash again. Check that it is the UART port |
 | the port is busy | something else uses it: a serial monitor, an IDE, or this program |
 
@@ -240,7 +254,7 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 | `cannot open the port: ... in use` | the program is already running, or another one uses 8073. Choose another: `./run -P 8080 web` |
 | `gcc: command not found`, on Windows | wrong terminal: open **MSYS2 UCRT64** |
 | `audio output not available` | no sound device is active. On Linux, also check that `alsa-utils` is installed |
-| no reaction from the board any more | press RESET. The firmware runs without a watchdog, so it does not recover by itself |
+| no reaction from the board any more | wait a few seconds: the firmware recovers from the one known cause. Otherwise press RESET, as it runs without a watchdog |
 | the page does not open from another computer | on purpose. `-A` allows it, **without a password:** only in a network you trust |
 
 `-r FILE` overwrites an existing recording without asking. Use a new name each time.
@@ -254,6 +268,7 @@ On Windows and Linux, the program recognizes the board by its USB ID. On macOS, 
 | Host program builds, self-tests pass | yes, under Wine | by the original project | yes, Ubuntu 24.04 |
 | Page, sweep and `rtl_tcp` with a simulated board | yes, under Wine | not yet | yes |
 | Sound | yes, under Wine | by the original project | yes, with a virtual sound card |
+| Ready-made file, flashed on a board | **not yet** | **not yet** | **not yet** |
 | Firmware builds | not yet | by the original project | yes, ESP-IDF 6.1 |
 | **With a real board** | **not yet** | by the original project | **not yet** |
 

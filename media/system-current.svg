@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="1020" viewBox="0 0 680 1020" role="img" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title>ESP32-C6 radio: full system, this fork</title><desc>Signals flow from the radio through the firmware over USB to the host program, then to speakers, other radio programs and the browser. Commands flow back.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5E5E5E" stroke-width="1.5"/></marker></defs>
+<rect width="680" height="1020" fill="#ffffff"/>
+<rect x="30" y="30" width="620" height="310" rx="16" fill="none" stroke="#878787" stroke-width="0.75" stroke-dasharray="5 4"/>
+<text x="50" y="50" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="start" dy="0.35em">ESP32-C6 board</text>
+<rect x="50" y="90" width="180" height="56" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="140.0" y="108.5" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Radio hardware</text>
+<text x="140.0" y="128" font-size="12" font-weight="400" fill="#5E5E5E" text-anchor="middle" dy="0.35em">Amplifier, mixer, PLL, ADC</text>
+<rect x="256" y="90" width="164" height="56" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="338.0" y="108.5" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Capture unit</text>
+<text x="338.0" y="128" font-size="12" font-weight="400" fill="#5E5E5E" text-anchor="middle" dy="0.35em">Raw I/Q into memory</text>
+<rect x="450" y="90" width="180" height="56" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.75"/>
+<text x="540.0" y="108.5" font-size="14" font-weight="500" fill="#633806" text-anchor="middle" dy="0.35em">Wi-Fi, BLE receivers</text>
+<text x="540.0" y="128" font-size="12" font-weight="400" fill="#854F0B" text-anchor="middle" dy="0.35em">Chip plus Espressif drivers</text>
+<path d="M230 118 L254 118" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M140 90 L140 72 L540 72 L540 88" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="50" y="180" width="180" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="140.0" y="198.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">radio.c</text>
+<text x="140.0" y="218" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Tuning, gain, capture</text>
+<rect x="256" y="180" width="164" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="338.0" y="198.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">main.c processing</text>
+<text x="338.0" y="218" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Filter, FFT, pulses</text>
+<rect x="450" y="180" width="180" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="540.0" y="198.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">nets.c</text>
+<text x="540.0" y="218" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Collects received packets</text>
+<path d="M140 180 L140 148" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M338 146 L338 178" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M540 146 L540 178" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="50" y="270" width="580" height="50" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="340.0" y="285.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">main.c command loop and USB</text>
+<text x="340.0" y="305" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">One command runs at a time</text>
+<path d="M140 270 L140 238" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M338 236 L338 268" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M540 236 L540 268" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="30" y="436" width="620" height="448" rx="16" fill="none" stroke="#878787" stroke-width="0.75" stroke-dasharray="5 4"/>
+<text x="50" y="456" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="start" dy="0.35em">Host program, loop in sdr.c</text>
+<path d="M300 320 L300 474" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M380 476 L380 322" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="290" y="354" font-size="12" font-weight="400" fill="#444444" text-anchor="end" dy="0.35em">USB: samples, levels, packets</text>
+<text x="390" y="354" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">USB: text commands</text>
+<rect x="50" y="626" width="126" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="113.0" y="644.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">demod.c</text>
+<text x="113.0" y="664" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">AM, FM, SSB, CW</text>
+<path d="M113.0 590 L113.0 624" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="204" y="626" width="126" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="267.0" y="644.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Decoders</text>
+<text x="267.0" y="664" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">DMR, APRS, FSK</text>
+<path d="M267.0 590 L267.0 624" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="352" y="626" width="126" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="415.0" y="644.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Spectrum</text>
+<text x="415.0" y="664" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Live and sweeps</text>
+<path d="M415.0 590 L415.0 624" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="500" y="626" width="130" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="565.0" y="644.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Packets</text>
+<text x="565.0" y="664" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Wi-Fi, BLE, ADS-B</text>
+<path d="M565.0 590 L565.0 624" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="50" y="748" width="126" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="113.0" y="766.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">audio.c</text>
+<text x="113.0" y="786" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">All three systems</text>
+<rect x="204" y="748" width="126" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="267.0" y="766.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">rtl_tcp.c</text>
+<text x="267.0" y="786" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Raw I/Q, port 1234</text>
+<rect x="352" y="748" width="278" height="56" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="491.0" y="766.5" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">web.c</text>
+<text x="491.0" y="786" font-size="12" font-weight="400" fill="#0F6E56" text-anchor="middle" dy="0.35em">Page and JSON, port 8073</text>
+<path d="M113 682 L113 746" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M190 590 L190 724 L267 724 L267 746" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M267 682 L267 706 L376 706 L376 746" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M415 682 L415 746" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M565 682 L565 746" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="50" y="918" width="126" height="40" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="113.0" y="938" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">Speakers</text>
+<rect x="204" y="918" width="126" height="40" rx="6" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="267.0" y="938" font-size="14" font-weight="500" fill="#2C2C2C" text-anchor="middle" dy="0.35em">gqrx, SDR++</text>
+<rect x="352" y="918" width="278" height="40" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="491.0" y="938" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">Browser: index.html, bands.js</text>
+<path d="M113 804 L113 916" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M267 806 L267 916" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M491 806 L491 916" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<rect x="50" y="980" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="70" y="987" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">This project</text>
+<rect x="180" y="980" width="14" height="14" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.75"/>
+<text x="200" y="987" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">Espressif code</text>
+<rect x="320" y="980" width="14" height="14" rx="3" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.75"/>
+<text x="340" y="987" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">Hardware or outside software</text>
+<rect x="50" y="378" width="580" height="34" rx="6" fill="#E3EEFB" stroke="#1F5FA8" stroke-width="0.75"/>
+<text x="340" y="395" font-size="14" font-weight="500" fill="#123E70" text-anchor="middle" dy="0.35em">protocol.h: formats and version, used by both sides</text>
+<rect x="50" y="476" width="580" height="44" rx="6" fill="#E3EEFB" stroke="#1F5FA8" stroke-width="0.75"/>
+<text x="340" y="498" font-size="14" font-weight="500" fill="#123E70" text-anchor="middle" dy="0.35em">serial.c: USB port on Windows, macOS and Linux</text>
+<path d="M340 520 L340 544" fill="none" stroke="#5E5E5E" stroke-width="1.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<rect x="50" y="546" width="580" height="44" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.75"/>
+<text x="340" y="568" font-size="14" font-weight="500" fill="#085041" text-anchor="middle" dy="0.35em">board.c: checks the version, sorts replies, sends tuning</text>
+<rect x="204" y="828" width="426" height="34" rx="6" fill="#E3EEFB" stroke="#1F5FA8" stroke-width="0.75"/>
+<text x="417" y="845" font-size="14" font-weight="500" fill="#123E70" text-anchor="middle" dy="0.35em">net.c: sockets on Windows, macOS and Linux</text>
+<rect x="530" y="980" width="14" height="14" rx="3" fill="#E3EEFB" stroke="#1F5FA8" stroke-width="0.75"/>
+<text x="550" y="987" font-size="12" font-weight="400" fill="#444444" text-anchor="start" dy="0.35em">New file in this fork</text>
+</svg>

@@ -19,6 +19,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - `tests/`: a test script, and a simulated board to test the program and try the page without hardware.
 - `scripts/`: flash the firmware and start the program with one command on Windows, macOS and Linux.
 - APRS: objects, items and positions with omitted digits appear on the map.
+- A ready-made firmware file, to flash in the browser without ESP-IDF, and the script that builds it.
 
 ### Changed
 
@@ -27,6 +28,8 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The README has a quick start and the installation guide complete steps for Windows, macOS and Linux.
 - The README describes this fork. The original one is in `docs/original-project.md`.
 - The images of the original project moved from `docs/` to `media/original/`.
+- README: what can be received, a list of parts and boards, a comparison with the original, and shorter steps for Windows. Architecture: separate sections for the
+  original and the current code, with a new block diagram.
 
 ### Fixed
 
