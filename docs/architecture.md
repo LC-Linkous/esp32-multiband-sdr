@@ -95,7 +95,7 @@ The host program runs on Windows, macOS and Linux. The differences are in a few 
 |---|---|
 | `serial.c` | USB port: opening, reading with a timeout, finding the board |
 | `net.c` | sockets |
-| `audio.c` | sound output on Windows and macOS. Linux has none yet |
+| `audio.c` | sound output: waveOut on Windows, AudioToolbox on macOS, the program `aplay` on Linux |
 | `sdr.c`, `web.c` | keyboard, opening the browser, location of the page |
 
 The decoders and the signal processing are plain C, but use complex numbers and extensions that require GCC or Clang.

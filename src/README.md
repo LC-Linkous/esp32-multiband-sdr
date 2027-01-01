@@ -39,8 +39,8 @@ Installation is described in the [main README](../README.md#quick-start), the th
 Keys in the terminal: left and right tune, up and down change the step, `a` `f` `n` `u` `l` `c` select the mode, `+` `-` volume,
 `m` mute, `[` `]` gain, `s` squelch, `q` quit.
 
-Direct audio output is available on Windows and macOS. On Linux, `web` runs without audio, and the terminal mode requires `-w`. To
-listen, use a pipe: `./run -w - web | aplay`. On Windows, the keys work in a console, for example PowerShell, but not in the MSYS2 terminal.
+On Linux, audio output requires the program `aplay` from the package `alsa-utils`. Without audio output, `web` continues silently, and
+the terminal mode requires `-w`. On Windows, the keys work in a console, for example PowerShell, but not in the MSYS2 terminal.
 
 ## User interface
 

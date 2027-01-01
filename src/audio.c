@@ -19,8 +19,15 @@
 #include <windows.h>
 #include <mmsystem.h>
 #endif
+#ifdef __linux__
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <unistd.h>
+#endif
 
 #include "audio.h"
+#include "board.h"
 #include "demod.h"
 #include "rtl_tcp.h"
 #include "util.h"
@@ -68,8 +75,6 @@ void audio_follow_clock(void)
 		(double)FS / AUDIO * (1 + clamp(error * .02, -.002, .002));
 }
 
-#if defined(__APPLE__) || defined(_WIN32)
-
 /* Take @n samples from the ring, called by the thread of the audio device. */
 static void take_audio(int16_t *out, unsigned int n)
 {
@@ -98,8 +103,6 @@ static void take_audio(int16_t *out, unsigned int n)
 	}
 	tail = t;
 }
-
-#endif
 
 #ifdef __APPLE__
 
@@ -196,10 +199,59 @@ bool audio_start(void)
 
 #else
 
-/* Linux: not implemented. Use a pipe: ./run -w - 2437 fm | aplay */
+/*
+ * Linux: aplay from alsa-utils plays the sound. This requires no library to
+ * build, and works with PipeWire and PulseAudio as well.
+ */
+#define PLAYER                                                          \
+	"exec aplay -q -t raw -f S16_LE -c 1 -r 48000 --buffer-time=200000 " \
+	"- 2>/dev/null"
+#define CHUNK 480 /* 10 ms */
+#define PIPE_SIZE 4096 /* bytes, 43 ms. The default would be 0.7 s */
+
+#ifndef F_SETPIPE_SZ
+#define F_SETPIPE_SZ 1031
+#endif
+
+static FILE *player;
+
+static bool play_chunk(void)
+{
+	int16_t data[CHUNK];
+
+	take_audio(data, CHUNK);
+	return fwrite(data, sizeof(data), 1, player) == 1;
+}
+
+/* Writing blocks while the pipe is full, which sets the pace. */
+static void *audio_thread(void *arg)
+{
+	while (play_chunk())
+		;
+	if (!quit)
+		fputs("\naudio output ended\n", stderr);
+	return arg;
+}
+
 bool audio_start(void)
 {
-	return false;
+	pthread_t thread;
+
+	static_assert(AUDIO == 48000, "see PLAYER");
+	if (system("command -v aplay >/dev/null 2>&1"))
+		return false;
+	player = popen(PLAYER, "w");
+	if (!player)
+		return false;
+	setvbuf(player, NULL, _IONBF, 0);
+	fcntl(fileno(player), F_SETPIPE_SZ, PIPE_SIZE);
+	/* Without a sound device, aplay ends at once, which closes the pipe. */
+	if (!play_chunk())
+		return false;
+	usleep(300000);
+	if (!play_chunk())
+		return false;
+	return !pthread_create(&thread, NULL, audio_thread, NULL);
 }
 
 #endif

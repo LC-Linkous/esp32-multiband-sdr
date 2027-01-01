@@ -775,11 +775,9 @@ static bool sound_start(void)
 		fputs("audio output not available, use -w\n", stderr);
 		return false;
 	}
-#ifdef _WIN32
 	fputs("audio output not available, continuing without\n", stderr);
-#else
-	fputs("audio output not available, continuing without. To listen: ./run -w - web | aplay\n",
-	      stderr);
+#ifdef __linux__
+	fputs("for sound, install alsa-utils\n", stderr);
 #endif
 	return true;
 }

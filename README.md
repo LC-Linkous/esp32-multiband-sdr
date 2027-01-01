@@ -109,8 +109,7 @@ ls /dev/ttyACM* /dev/ttyUSB*
 
 **3. Run.** In the same folder:
 ```sh
-./run web                  # without sound
-./run -w - web | aplay     # with sound
+./run web
 ```
 
 ### Check that it works

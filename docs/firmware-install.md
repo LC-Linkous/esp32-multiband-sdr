@@ -180,10 +180,9 @@ It loads ESP-IDF, builds and flashes. **It worked if the last line is `Done`.**
 
 ### 6. Start
 ```sh
-./run web                  # without sound
-./run -w - web | aplay     # with sound
+./run web
 ```
-There is no direct sound output on Linux yet, hence the pipe. Open <http://localhost:8073> in your browser. Go on with [Check that it works](#check-that-it-works).
+It builds the program the first time. Open <http://localhost:8073> in your browser. Go on with [Check that it works](#check-that-it-works).
 
 ---
 
@@ -238,7 +237,7 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 | `The firmware is newer than this program` | `git pull`, then start again |
 | `cannot open the port: ... in use` | the program is already running, or another one uses 8073. Choose another: `./run -P 8080 web` |
 | `gcc: command not found`, on Windows | wrong terminal: open **MSYS2 UCRT64** |
-| `audio output not available` | normal on Linux, see [step 6](#6-start-1). On Windows, no sound device is active |
+| `audio output not available` | no sound device is active. On Linux, also check that `alsa-utils` is installed |
 | no reaction from the board any more | press RESET. The firmware runs without a watchdog, so it does not recover by itself |
 | the page does not open from another computer | on purpose. `-A` allows it, **without a password:** only in a network you trust |
 
@@ -252,7 +251,7 @@ On Windows and Linux, the program recognizes the board by its USB ID. On macOS, 
 |---|---|---|---|
 | Host program builds, self-tests pass | yes, under Wine | by the original project | yes, Ubuntu 24.04 |
 | Page, sweep and `rtl_tcp` with a simulated board | yes, under Wine | not yet | yes |
-| Sound | yes, under Wine | by the original project | pipe only, not listened to |
+| Sound | yes, under Wine | by the original project | yes, with a virtual sound card |
 | Firmware builds | not yet | by the original project | yes, ESP-IDF 6.1 |
 | **With a real board** | **not yet** | by the original project | **not yet** |
 
