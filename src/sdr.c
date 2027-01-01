@@ -581,6 +581,12 @@ static void feed_page(const struct frame *f)
 	pthread_mutex_unlock(&web_lock);
 }
 
+/* Volume for a pipe, where another program plays the sound. */
+static float pipe_volume(float a)
+{
+	return audio.muted || rtl_connected ? 0 : a * audio.volume;
+}
+
 static void make_sound(const struct frame *f)
 {
 	int16_t s;
@@ -593,6 +599,8 @@ static void make_sound(const struct frame *f)
 		/* Decoded DMR voice, if any, replaces the demodulated audio. */
 		voice_sample(&a);
 		if (radio.wav) {
+			if (radio.wav == stdout)
+				a = pipe_volume(a);
 			s = audio_to_int(a);
 			fwrite(&s, sizeof(s), 1, radio.wav);
 			radio.written++;

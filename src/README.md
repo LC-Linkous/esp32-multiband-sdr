@@ -26,7 +26,7 @@ Installation is described in the [main README](../README.md#quick-start), the th
 | `-p PPM` | crystal correction | 0 |
 | `-o KHZ` | LO offset from the tuned frequency, -45 to 45 | 25 |
 | `-D` | disable the DC notch | |
-| `-w FILE` | write audio to a WAV file, `-` for stdout, without audio output | |
+| `-w FILE` | write audio to a WAV file, `-` for stdout, without audio output. Volume and mute apply to `-` only | |
 | `-r FILE` | record raw I/Q samples, 25 MB per minute | |
 | `-R FILE` | decode such a recording, no board required; with `-w`: write the DMR voice in it | |
 | `-t SEC` | stop after this time | |

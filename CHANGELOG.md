@@ -41,6 +41,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Raw data of APRS weather stations was taken for a compressed position and shown at a wrong place.
 - POCSAG: a damaged codeword could split a message in two, both marked as valid, the second with an invented address.
 - `-R FILE -w -` created a file named `-` instead of writing to the standard output.
+- Volume and mute had no effect with `-w -`. WAV files are still written at full level.
 
 ## Start of the fork, 2026-12-31
 
