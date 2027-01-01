@@ -1,16 +1,24 @@
 # Architecture
 
-What runs on the board, what runs on the computer, and where the code came from. Line counts are those
-of the original, commit `e201b8a`, and include comments.
+What runs on the board, what runs on the computer, and where the code came from.
+
+- **[Original architecture](#original-architecture):** the project by Konrad Beckmann, at the point where this fork started.
+- **[Current architecture](#current-architecture):** what this fork changed. Everything not mentioned there is as in the original.
 
 In short: **the board tunes, captures and reduces the signal until it fits through USB. The host program does the rest,** except for
 Wi-Fi at 2.4 GHz and Bluetooth LE, which the chip decodes itself.
 
-## 1. The full system
+---
+
+## Original architecture
+
+Describes the code of commit `e201b8a`, 29 December 2026. Line counts include comments. This section does not change any more.
+
+### The full system
 
 ![Block diagram: ESP32-C6 board, USB, host program, speakers, other radio programs and browser](../media/system-overview.svg)
 
-## 2. The firmware
+### The firmware
 
 ![Block diagram: five modes of the firmware, from command to USB reply](../media/firmware-modes.svg)
 
@@ -24,14 +32,13 @@ Approx. 2,500 lines of C in `src/firmware/main`:
 | `pulses.h` | 225 | detection of possible ADS-B messages, shared with the host |
 | `zoom.h` | 140 | filter and FFT input for narrow sweeps |
 | `tuning.h` | 86 | table of the frequency ranges, shared with the host |
-| `protocol.h` | new | USB formats and protocol version, shared with the host. Added in this fork |
 
-### Startup
+#### Startup
 
 `app_main()` reconnects USB, allocates the buffers and starts the Wi-Fi driver. No network is used: the driver only powers and calibrates
 the receiver. Then it waits for commands, one per line. **One command runs at a time,** until any byte arrives from the host.
 
-### Modes
+#### Modes
 
 | Mode | Command | Work on the board | Reply |
 |---|---|---|---|
@@ -44,7 +51,7 @@ the receiver. Then it waits for commands, one per line. **One command runs at a 
 
 `N` and `R80` are listed as commands for experiments, but the host program depends on them.
 
-### Listen mode
+#### Listen mode
 
 Raw capture at 16 MS/s is 64 MB/s, more than USB can carry. The board reduces it to approx. 0.4 MB/s:
 
@@ -54,7 +61,7 @@ Raw capture at 16 MS/s is 64 MB/s, more than USB can carry. The board reduces it
 
 Interrupts are off during this time, so the loop feeds USB itself.
 
-## 3. The host program
+### The host program
 
 Approx. 11,000 lines of C in `src`, plus the web page. `run_radio()` in `sdr.c` repeats:
 
@@ -67,17 +74,17 @@ Approx. 11,000 lines of C in `src`, plus the web page. `run_radio()` in `sdr.c` 
 | Part | Files |
 |---|---|
 | Main loop, options, keyboard | `sdr.c` |
-| USB, tuning, sweeps | `board.c`, `serial.c` |
+| USB, tuning, sweeps | `board.c` |
 | Demodulation, audio | `demod.c`, `audio.c` |
 | Narrowband decoders | `decoders.c`, `channel.c`, `dmr*.c`, `voice.c`, `aprs.c`, `pocsag.c`, `fsk.c` |
 | Wi-Fi, Bluetooth LE, Remote ID, ADS-B | `wifi.c`, `netscan.c`, `remote_id.c`, `adsb.c` |
 | Packet log, recordings | `packets.c`, `record.c` |
-| Servers | `web.c`, `rtl_tcp.c`, `net.c` |
+| Servers | `web.c`, `rtl_tcp.c` |
 | Web page | `index.html`, `bands.js` |
 
 Details of the decoders: [Decoders and their sources](decoders.md).
 
-### The web page
+#### The web page
 
 - **It is a remote control and a display.** It requests `/state` about 12 times per second and draws the result. Clicks are sent to
   `/set`.
@@ -87,24 +94,17 @@ Details of the decoders: [Decoders and their sources](decoders.md).
 - **Live decoding depends on web mode.** The main loop calls the narrowband decoders from `feed_page()`, which runs only with
   `./run web`. Replaying a recording with `-R` calls them directly.
 
-### Operating systems
+#### Operating systems
 
-The host program runs on Windows, macOS and Linux. The differences are in a few places:
+The host program runs on macOS and Linux. Code specific to them is mostly in five files: `board.c` (serial port), `sdr.c` (keyboard),
+`web.c` and `rtl_tcp.c` (sockets), `audio.c` (macOS only). The decoders and the signal processing are mostly plain C, but use complex
+numbers and extensions that require GCC or Clang.
 
-| File | Difference |
-|---|---|
-| `serial.c` | USB port: opening, reading with a timeout, finding the board |
-| `net.c` | sockets |
-| `audio.c` | sound output: waveOut on Windows, AudioToolbox on macOS, the program `aplay` on Linux |
-| `sdr.c`, `web.c` | keyboard, opening the browser, location of the page |
-
-The decoders and the signal processing are plain C, but use complex numbers and extensions that require GCC or Clang.
-
-## 4. Where the code came from
+### Where the code came from
 
 | Source | What comes from it |
 |---|---|
-| Konrad Beckmann, [original project](original-project.md) | the code this fork started from, by his account an independent implementation written with some LLM assistance. His findings: PLL limits, reception at 1/6 and 11/6, harmonic model |
+| Konrad Beckmann, [original project](original-project.md) | all code of the original, by his account an independent implementation written with some LLM assistance. His findings: PLL limits, reception at 1/6 and 11/6, harmonic model |
 | [esp-sdr](https://github.com/ESPARGOS/esp-sdr), GPL-3.0-or-later | registers of the capture unit, start sequence, most of the PHY library calls |
 | [eSpDR](https://github.com/h0m3us3r/eSpDR), 0BSD | the divider bit and the 5/6 ratio. It uses an ESP32-S3 with an FPGA, so only the finding was taken over |
 | Espressif, ESP-IDF | build system, FreeRTOS, Wi-Fi and Bluetooth drivers |
@@ -113,16 +113,106 @@ The decoders and the signal processing are plain C, but use complex numbers and 
 The attributions are those of the original author, in his README, `radio.h` and the technical report. The code has not been compared with
 these projects.
 
-## 5. The boundary between board and host
+### The boundary between board and host
 
 USB is the only connection. The commands and formats are listed in the [software reference](../src/README.md#usb-protocol).
 
 | Shared by both sides | How |
 |---|---|
 | frequency table | same file, `tuning.h` |
-| `VER1`, `SDR1`, `SWP1`, `ZOM1` | same file, `protocol.h` |
-| `PKT1`, `ADS1` | same files, `nets.h` and `pulses.h` |
+| `PKT1`, `ADS1` | same file, `nets.h` and `pulses.h` |
+| `SDR1`, `SWP1`, `ZOM1` | **defined twice**, in `main.c` and in `board.c`/`board.h`. They have to be changed together |
 | `RAW1` | no structure: 4 characters, then 16,384 samples of 4 bytes |
-| version | `PROTOCOL` in `protocol.h`. The host asks for it with `V` when it opens the port and reports a difference |
+| version | **none.** The host cannot tell that the firmware is older |
+
+---
+
+## Current architecture
+
+State of this fork on 31 December 2026. The signal path, from the antenna to the decoders, is that of the original. The fork changed what
+is around it: the connection between board and host, the operating systems, and the handling of errors.
+
+### What changed
+
+| Part | Original | This fork |
+|---|---|---|
+| USB formats | defined twice, in `main.c` and in `board.c`/`board.h` | defined once, in `protocol.h` |
+| Version of the firmware | unknown to the host | reported by the board, checked when it connects |
+| End of a stream | the frame in progress is cut off | the board completes it, and the host recognizes cut frames of older firmware |
+| Capture unit stops | the board hangs until RESET | the board recovers. In web mode, the host connects again |
+| Operating systems | macOS, Linux untested | Windows, macOS, Linux, in separate files |
+| Sound | macOS, on Linux only through a pipe | all three |
+| Web server | one thread per connection, unlimited | up to 32 connections, 5 s per request |
+| `rtl_tcp` | a second client waits | a second client is rejected |
+| Tests | self-tests in the program | also a simulated board, see [Test coverage](test-coverage.md) |
+
+None of this has run on a real board or on macOS yet, see [Tested](firmware-install.md#tested).
+
+### The full system now
+
+![Block diagram of this fork: as the original, with protocol.h between board and host, serial.c below board.c, and net.c below the servers](../media/system-current.svg)
+
+### The firmware now
+
+The [modes](#modes) and the [listen mode](#listen-mode) are unchanged. New:
+
+- **`protocol.h`** holds the formats of `SDR1`, `SWP1`, `ZOM1` and `VER1`, and the number `PROTOCOL`. Both sides include this file. A wrong
+  size stops the build.
+- **Command `V`:** the board replies with `VER1`, its `PROTOCOL` and the version of the source.
+- **Clean end of a stream:** a command ends listening. The board drops the complete frames that are still queued, but sends the rest of
+  the one in progress. The next reply thus starts where the host expects it.
+- **Recovery:** interrupts are off while listening, and there is no watchdog. If the capture unit has not filled its memory bank after
+  10 ms, normally 0.8 ms, the board leaves the mode and accepts commands again.
+
+### The host program now
+
+Two files separate the operating systems from the rest:
+
+| File | Job | Windows | macOS | Linux |
+|---|---|---|---|---|
+| `serial.c` | find, open, read and write the USB port | by USB ID | tries every `/dev/cu.usbmodem*` | by USB ID |
+| `net.c` | sockets | Winsock | BSD sockets | BSD sockets |
+| `audio.c` | sound output | waveOut | AudioToolbox | the program `aplay` |
+| `sdr.c`, `web.c` | keyboard, opening the browser, location of the page | differs | differs | differs |
+
+The decoders and the signal processing are plain C and the same everywhere. They need GCC or Clang.
+
+**Connecting to a board:**
+
+1. `serial.c` lists the possible ports.
+2. `board.c` opens one, sends `V` and waits up to 0.5 s. Firmware from before this fork does not answer, which is treated as "older".
+3. It tunes and waits up to 2 s for samples. If there are none, the next port is tried.
+4. If the versions differ, the terminal and the page say which side to update.
+
+**Threads:**
+
+| Thread | Number | Job |
+|---|---|---|
+| main | 1 | USB, signal processing, decoders |
+| web server | 1, and 1 per connection, up to 32 | page and JSON |
+| `rtl_tcp` | 1, and 1 for the client | raw samples for other programs |
+| sound | 1, on Windows and Linux | on macOS, the system calls the program instead |
+
+### The boundary now
+
+| Shared by both sides | How |
+|---|---|
+| `VER1`, `SDR1`, `SWP1`, `ZOM1` | `protocol.h` |
+| `PKT1`, `ADS1` | `nets.h` and `pulses.h` |
+| `RAW1` | no structure: 4 characters, then 16,384 samples of 4 bytes |
+| frequency table | `tuning.h` |
+| version | `PROTOCOL` in `protocol.h`, to be incremented with every change that breaks older versions |
 
 The commands themselves are not shared: the host writes them as text in `board.c`, the firmware parses them in `main.c`.
+
+### Around the program
+
+| Folder | Content |
+|---|---|
+| `scripts/` | flash and start with one command, `.sh` for macOS and Linux, `.bat` for Windows |
+| `tests/` | `test.sh` runs everything, `fake_board.py` simulates a board, `host.py` tests the program with it, `tuning.c` checks the frequency table |
+
+### Code added by this fork
+
+`protocol.h`, `serial.c`, `net.c`, `scripts/` and `tests/` are new files. Parts of the first three are code of the original that moved
+there. No code from other projects was added.

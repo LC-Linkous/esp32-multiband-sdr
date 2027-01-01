@@ -1,33 +1,56 @@
 # esp32-multiband-sdr
 
-An unmodified ESP32-C6 board as a software-defined radio, from 363 to 7321 MHz with gaps. **Receive only.**
+Turn an unmodified ESP32-C6 board into a software-defined radio. No soldering and no extra parts: new firmware, a USB cable and a web page.
+It tunes from 363 to 7321 MHz, with gaps. **Receive only.**
 
-This is a fork of [kbeckmann/esp32-multiband-sdr](https://github.com/kbeckmann/esp32-multiband-sdr) by Konrad Beckmann, whose original is
-not maintained. All credit for the radio work is his. The fork was started on 31 December 2026 to document the project and develop it
-further. Changes are listed in the [changelog](CHANGELOG.md).
+<img src="media/original/tuner.png" width="100%" alt="The web page: receiver controls on the left, spectrum and waterfall of the 2.4 GHz band on the right">
 
-<img src="media/original/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth">
+**[What you can receive](#what-you-can-receive)** · **[What you need](#what-you-need)** · **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[About this fork](#about-this-fork)** · **[Documentation](#documentation)**
 
-<sub>Measured by the original project. Orange and blue: reception verified. Gray: unverified.</sub>
+> **Status:** early. The original was used on macOS with one board. The changes in this fork have only been tested with a simulated board
+> so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
-## How it works
+## What you can receive
 
-The firmware tunes the 2.4 GHz receiver of the chip beyond its specified range, captures raw I/Q samples through an undocumented debug
-facility, and streams a bandwidth of 100 kHz over USB. A host program demodulates and decodes them and serves the user interface as a web
-page.
+| | Where | Tried with |
+|---|---|---|
+| Voice and tones: AM, FM, NFM, SSB, CW | any range [below](#how-it-works) | real signals (NFM) |
+| DMR calls and text messages | 70 cm band | real signals |
+| Wi-Fi networks and frames | 2.4 and 5 GHz | real signals |
+| Bluetooth LE devices | 2.4 GHz | real signals |
+| APRS, POCSAG pagers, unknown FSK signals | 363-492 MHz | generated signals only |
+| Aircraft (ADS-B) | 1090 MHz | generated signals only |
+| Drones (Remote ID) | 2.4 GHz | generated signals only |
 
-| Range, MHz | Reception of external signals |
-|---|---|
-| 363-492 | verified at 433 and 446 MHz |
-| 713-972, 1071-1461 | unverified |
-| 1800-2934 | verified |
-| 2934-4879 | unverified |
-| 4879-5367 | verified at 5190 and 5210 MHz, transmitter close to the board |
-| 5367-7321 | unverified |
+You can also sweep whole bands, record and replay, and use the board with gqrx or SDR++ through `rtl_tcp`.
+
+**What to expect:** you hear 100 kHz at a time, so no broadcast FM or video. The antenna is made for 2.4 GHz. On other bands, expect strong
+or nearby signals only.
+
+## What you need
+
+| Qty | Part | Notes |
+|---:|---|---|
+| 1 | ESP32-C6 board | see [Boards](#boards) |
+| 2 | USB cable, USB-C on the board's side | must carry data, some cables only charge. One is enough if you move it to the other port after flashing |
+| 1 | computer with Windows, macOS or Linux | several GB of free disk space for the tools |
+
+No soldering and no other parts. An antenna is only needed for boards with an antenna connector.
+
+### Boards
+
+A board fits if it has an **ESP32-C6**, **two USB ports** (UART and native USB) and at least **4 MB of flash**. Other ESP32 chips do not
+work: the firmware uses undocumented registers of the C6.
+
+| Board | Flash | Antenna | Status |
+|---|---:|---|---|
+| [ESP32-C6-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html) | 8 MB | on the board. The version with the module WROOM-1U has a connector instead | should work, not tested yet |
+| [ESP32-C6-DevKitM-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitm-1/index.html) | 4 MB | on the board | should work, not tested yet |
+
+The original project was developed with one ESP32-C6 board (chip revision v0.2), but does not name the model. Does yours work?
+[Tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose), and we add it here.
 
 ## Quick start
-
-**You need** an ESP32-C6 board with two USB ports, such as the ESP32-C6-DevKitC-1, two USB cables that carry data, and several GB of free disk space.
 
 **Connect both USB ports.** The one marked **UART** is for flashing, the one marked **USB** is for receiving. Flashing replaces what was on the board, and you only do it once.
 
@@ -119,12 +142,50 @@ On the page, press the preset **Xtal 2240**. You should see a steady line and, w
 - **Something is wrong?** See [If something goes wrong](docs/firmware-install.md#if-something-goes-wrong).
 - **No board yet?** `src/run --test` checks the program without one, and a [simulated board](docs/test-coverage.md#running-the-tests) lets you try the page.
 
-> **What is tested:** the original was used on macOS with one board. Windows and Linux have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
+## How it works
+
+The chip's radio is built for 2.4 GHz Wi-Fi and Bluetooth. The firmware tunes it beyond that range and reads the raw samples through an
+undocumented debug facility. It sends them over USB to a program on your computer, which does the decoding and serves the web page.
+[Oscillator theory](docs/oscillator-theory.md) explains how a 2.4 GHz chip hears 433 MHz.
+
+| Range, MHz | Reception of external signals |
+|---|---|
+| 363-492 | verified at 433 and 446 MHz |
+| 713-972, 1071-1461 | unverified |
+| 1800-2934 | verified |
+| 2934-4879 | unverified |
+| 4879-5367 | verified at 5190 and 5210 MHz, transmitter close to the board |
+| 5367-7321 | unverified |
+
+<img src="media/original/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth">
+
+<sub>Measured by the original project. Orange and blue: reception verified. Gray: unverified.</sub>
+
+## About this fork
+
+Forked on 31 December 2026 from [kbeckmann/esp32-multiband-sdr](https://github.com/kbeckmann/esp32-multiband-sdr) by Konrad Beckmann, who
+does not maintain the original. **All credit for the radio work is his.** This fork makes it easier to install and builds on it.
+
+| | Original | This fork |
+|---|---|---|
+| Frequency ranges, modes, decoders | | the same |
+| Windows | no | yes, without WSL |
+| macOS | yes | yes, changes not tested yet |
+| Linux | in the code, untested | yes |
+| Sound on Linux | through a pipe | direct |
+| Flash and start | scripts for macOS and Linux | one command on all three, finds the port and opens the page |
+| Firmware too old or too new | not noticed | reported in the terminal and on the page |
+| APRS on the map | positions | also objects, items and approximate positions |
+| Tests without a board | self-tests | also a simulated board |
+| Instructions | for users of ESP-IDF | step by step for each system |
+| **Used with a real board** | **yes** | **not yet** |
+
+It also fixes more than 20 bugs, see the [changelog](CHANGELOG.md).
 
 ## Documentation
 
 - [Installing the firmware](docs/firmware-install.md)
-- [Architecture](docs/architecture.md): block diagrams of firmware and host program, and where the code came from
+- [Architecture](docs/architecture.md): block diagrams of the original and of this fork, and where the code came from
 - [Oscillator theory](docs/oscillator-theory.md): how a 2.4 GHz chip receives 433 MHz
 - [Decoders and their sources](docs/decoders.md)
 - [Test coverage](docs/test-coverage.md)
