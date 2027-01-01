@@ -2,12 +2,15 @@
 /*
  * Dispatch to the decoders for the I/Q stream, common self-test.
  */
+#include <stdlib.h>
+
 #include "aprs.h"
 #include "decoders.h"
 #include "dmr.h"
 #include "fsk.h"
 #include "pocsag.h"
 #include "remote_id.h"
+#include "util.h"
 #include "voice.h"
 #include "wifi.h"
 
@@ -51,6 +54,17 @@ void decoders_feed(const int16_t iq[][2], int n, double middle, double dial)
 /* Return: number of failed tests. */
 int decoders_test(void)
 {
-	return fsk_test() + pocsag_test() + dmr_test() + aprs_test() +
-	       voice_test() + wifi_test() + remote_id_test();
+	static int (*const tests[])(void) = {
+		fsk_test,   pocsag_test, dmr_test,	 aprs_test,
+		voice_test, wifi_test,	 remote_id_test,
+	};
+	unsigned int i;
+	int bad = 0;
+
+	for (i = 0; i < ARRAY_SIZE(tests); i++) {
+		/* The same noise, regardless of changes in the other tests. */
+		srand(1);
+		bad += tests[i]();
+	}
+	return bad;
 }
