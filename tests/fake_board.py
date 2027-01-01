@@ -10,6 +10,7 @@ a fixed pattern in sweeps, and raw captures of zeros. Wi-Fi and Bluetooth scans
 find nothing. Zoom and ADS-B are accepted, but return nothing. See
 src/firmware/main/protocol.h for the formats.
 """
+import cmath
 import math
 import os
 import pty
@@ -42,11 +43,12 @@ class Board:
     @fault: "silent", "text": other firmware, "stuck": answers, but no samples,
         "radio": its receiver did not start
     @carrier: its frequency, Hz
+    @hidden: a setting of the registers divides the clock by 12, see _ratios()
     @boot: seconds after opening in which it does not answer, as it restarts
     """
 
     def __init__(self, protocol=PROTOCOL, cut=0, xiao=False,
-                 fault=None, boot=0, carrier=CARRIER):
+                 fault=None, boot=0, carrier=CARRIER, hidden=False):
         self.protocol = protocol
         self.cut = cut
         self.waiting = False  # a command has arrived
@@ -54,6 +56,11 @@ class Board:
         self.fault = fault
         self.boot = boot
         self.carrier = carrier
+        self.hidden = hidden
+        self.pll = 2440000  # kHz
+        # Block 0x62. Only the bits in KEPT can be changed.
+        self.registers = {16: 0x17, 17: 0x20, 18: 0x01, 2: 0x40}
+        self.upset = False  # by bit 0 of register 2, until it is tuned again
         self.broken = False  # the antenna makes no difference in sweeps
         self.opened = None
         self.antenna = 0
@@ -143,10 +150,68 @@ class Board:
             self.job = line.split()
         elif line[0] == "B":
             self.antenna = int(line[1:])
-        elif line[0] in "NI":
+        elif line[0] in "NF":
+            word = line.split()
+            self.upset = False
+            if line[0] == "N":
+                self.pll = int(word[1])
+                self._divider(word[2] == "1")
+            else:
+                self.pll = int(word[1]) * 1000 + int(word[2])
             self._write(b"=0\n")
+        elif line[0] in "iI":
+            self._register(line.split())
         elif line == "R80":
-            self._write(b"RAW1" + bytes(4 * 16384))
+            self._write(b"RAW1" + self._capture())
+
+    KEPT = {2: 0x01, 16: 0x1b, 17: 0x07, 18: 0x03}
+
+    def _divider(self, on):
+        self.registers[16] = self.registers[16] & ~8 | 8 * on
+
+    def _register(self, word):
+        block, number = int(word[1], 16), int(word[3])
+        value = self.registers.get(number, 0) if block == 0x62 else 0x30
+        if word[0] == "I" and block == 0x62:
+            kept = self.KEPT.get(number, 0)
+            value = value & ~kept | int(word[4], 16) & kept
+            if kept:
+                self.registers[number] = value
+            self.upset = self.upset or number == 2 and value & 1
+        self._write(b"=%02x\n" % value)
+
+    def _ratios(self):
+        """LO ratios and their level, as in docs/oscillator-theory.md.
+
+        The hidden divider needs two bits at once, and bit 3 of register 16.
+        """
+        divider = 4 if self.registers[16] & 8 else 2
+        if self.hidden and divider == 4 and self.registers[17] & 5 == 5:
+            divider = 12
+        for a in (1, -3):
+            for b in (1, -3, 5, -7, 9, -11):
+                ratio = (4 * a + 4 * b / divider) / 6
+                yield ratio, 120 / abs(a * b) / (1 if a * b == 1 else 2)
+
+    def _capture(self):
+        """0.2 ms at 80 MS/s, with the harmonics of the 40 MHz crystal."""
+        pll = self.pll / 1000 + 7.3 * bool(self.upset)
+        lines = [((1 if r > 0 else -1) * (side * 40 - abs(r) * pll) / 80,
+                  level) for r, level in self._ratios() for side in (0, 1)]
+        if not self.registers[16] & 2:
+            lines = []
+        samples = [complex(random.gauss(0, 3), random.gauss(0, 3))
+                   for _ in range(16384)]
+        for turn, level in lines:
+            step = cmath.exp(2j * math.pi * turn)
+            value = level
+            for i in range(16384):
+                samples[i] += value
+                value *= step
+        return struct.pack("<16384I", *(
+            max(-512, min(511, round(x.real))) & 1023 |
+            (max(-512, min(511, round(x.imag))) & 1023) << 10
+            for x in samples))
 
     @staticmethod
     def _frame(iq, count):

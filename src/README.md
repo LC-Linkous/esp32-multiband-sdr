@@ -305,6 +305,8 @@ Kernel coding style, checked with `checkpatch.pl --strict`.
 | `keep.c` | recordings started on the page |
 | `folder.c` | the folder for them |
 | `diagnose.c` | checks of a real board, report |
+| `flash.c` | writes the firmware to the board, `./run flash` |
+| `regsearch.c` | search for further LO ratios, `./run registers` |
 | `web.c`, `rtl_tcp.c` | web server; `rtl_tcp` server |
 | `serial.c`, `net.c` | USB port and sockets, for Windows, macOS and Linux |
 | `audio.c`, `util.c` | audio output and WAV files; helper functions |

@@ -26,6 +26,8 @@ int serial_open(const char *path);
 void serial_close(int fd);
 bool serial_write(int fd, const void *data, size_t n);
 int serial_read(int fd, void *data, size_t size, int ms);
+void serial_lines(int fd, bool dtr, bool rts);
+int serial_list_other(struct serial_port *list, int max);
 int serial_list(const char *port, struct serial_port *list, int max);
 
 #endif /* _SERIAL_H */

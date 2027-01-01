@@ -4,9 +4,9 @@
 
 | Version | Date | Tested on a board |
 |---|---|---|
+| [v0.9.0](v0.9.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
+| [v0.8.0](v0.8.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 | [v0.7.0](v0.7.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
-| [v0.6.0](v0.6.0) | 1 January 2027 | yes, XIAO ESP32-C6: connects, receives at 2.4 GHz, with sound. Same source as v0.3.0, only the version differs |
-| [v0.5.0](v0.5.0) | 1 January 2027 | yes, XIAO ESP32-C6: connects and receives at 2.4 GHz. Same source as v0.3.0, only the version differs |
 
 Version v0.2.0 is not here any more: it did not connect to the XIAO ESP32-C6.
 

@@ -52,6 +52,11 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Recordings: another folder can be chosen on the page. The choice is kept.
 - The page says which frequency you are listening to, or why there is no sound. This is in one group with the mute button and the volume.
 - The wide view labels the parts that the chip cannot tune to. Before, they were empty without a reason.
+- Register search: an experiment that looks for a way below 363 MHz in the undocumented registers of the oscillator, and writes a report. It works
+  with the present firmware. Tested with a simulated board only.
+- Register search: result of the first real board, no new ratio, and a table of what the registers do.
+- The program writes the firmware to the board itself: `src/run flash`, and `windows\flash-board.bat`. `esptool` and Python are no longer needed.
+  Compared with esptool v5.7.0 on a simulated bootloader: the same commands. Not tested on a real board yet.
 
 ### Changed
 

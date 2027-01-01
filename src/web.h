@@ -151,6 +151,7 @@ struct web {
 extern pthread_mutex_t web_lock;
 extern struct web web;
 
+const char *web_program_dir(void);
 bool web_start(int port, bool everyone);
 void spectrum_reset(void);
 void spectrum_feed(const int16_t iq[][2], int n);

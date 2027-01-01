@@ -99,7 +99,7 @@ Two steps: put the firmware on the board, once, then start the program on your c
 ### 1. Flash the board
 Only needed once, and again for a new version. Flashing replaces what was on the board.
 
-**Connect the board.** The XIAO has one USB port. On boards with two, use the one marked **UART**. Then choose one way:
+**Connect the board.** The XIAO has one USB port. On boards with two, use the one marked **USB**. No other tools are needed. Close the receiver program, then choose one way:
 
 > **No release, or an old one?** Take the firmware from the most recent [GitHub release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, or if it is not recent, a few recent backups are in [`src/firmware/bin`](src/firmware/bin), with their checksums.
 
@@ -111,7 +111,7 @@ git clone https://github.com/LC-Linkous/esp32-multiband-sdr
 cd esp32-multiband-sdr
 windows\flash-board.bat
 ```
-It lists the ports and asks for one, such as `COM5`. It worked if it ends with `Done`. Everything for Windows is [in the repository](windows/local/README.md): the program, the firmware and the flash tool.
+It finds the board by itself. It worked if you see `Verified`, then `Done`. Everything for Windows is [in the repository](windows/local/README.md): the program and the firmware.
 
 To choose where the files come from, run `setup.bat` first:
 
@@ -127,17 +127,17 @@ It shows the full path of everything it uses.
 **Windows, without Git or a terminal**
 1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, use *Code* > *Download ZIP* on the [main page](https://github.com/LC-Linkous/esp32-multiband-sdr), and its folder `windows`.
 2. Right-click it and choose *Extract All*.
-3. Double-click **`flash-board.bat`**. It lists the ports and asks for one, such as `COM5`.
+3. Double-click **`flash-board.bat`**. It finds the board by itself.
 
 **macOS and Linux, in the terminal**
 
-Download `esp32-multiband-sdr-esp32c6-….bin` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). On Linux, first do the part about `dialout` [below](#linux). Connect only the port for flashing, so that `esptool` finds it by itself:
+On Linux, first do the part about `dialout` [below](#linux). On macOS, install the [compiler](#macos) first. Then:
 ```sh
-python3 -m venv ~/esptool-env
-~/esptool-env/bin/pip install esptool
-~/esptool-env/bin/esptool --chip esp32c6 write-flash 0x0 ~/Downloads/esp32-multiband-sdr-esp32c6-*.bin
+git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+cd esp32-multiband-sdr
+src/run flash
 ```
-It worked if you see `Hash of data verified`.
+It compiles the program, finds the board, and writes the newest firmware of [`src/firmware/bin`](src/firmware/bin). It worked if you see `Verified`, then `Done`. For another file, write its name at the end: `src/run flash FILE.bin`.
 
 <details>
 <summary><b>Any system, in the browser</b> (Chrome or Edge)</summary>
@@ -152,7 +152,7 @@ It worked if you see `Hash of data verified`.
 **It does not connect?** Hold BOOT, press RESET, release BOOT, then try again. On the XIAO, these are the tiny buttons **B** and **R**. This is only needed if the board does not react, or if it still has the version v0.2.0. You can also [build the firmware yourself](docs/firmware-install.md#build-it-yourself).
 
 ### 2. Start the program
-**XIAO:** unplug it and plug it in again. **Boards with two USB ports:** plug a cable into the one marked **USB**, which is used for receiving.
+**Boards with two USB ports:** use the one marked **USB**. If the program does not find the board, unplug it and plug it in again.
 
 Go to your system: **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#linux)**
 
@@ -333,6 +333,7 @@ It also fixes more than 20 bugs, see the [changelog](CHANGELOG.md).
 - [Installing the firmware](docs/firmware-install.md)
 - [Architecture](docs/architecture.md): block diagrams of the original and of this fork, and where the code came from
 - [Oscillator theory](docs/oscillator-theory.md): how a 2.4 GHz chip receives 433 MHz
+- [Register search](docs/register-search.md): is there a way to 144 MHz? None was found in 10 623 settings
 - [Decoders and their sources](docs/decoders.md)
 - [Test coverage](docs/test-coverage.md)
 - [Software reference](src/README.md): options, user interface, USB protocol

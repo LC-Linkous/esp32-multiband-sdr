@@ -32,10 +32,12 @@
 #include "decoders.h"
 #include "demod.h"
 #include "diagnose.h"
+#include "flash.h"
 #include "folder.h"
 #include "netscan.h"
 #include "packets.h"
 #include "record.h"
+#include "regsearch.h"
 #include "rtl_tcp.h"
 #include "util.h"
 #include "voice.h"
@@ -56,6 +58,9 @@
  * @web: serve the web page
  * @adsb: ADS-B in the terminal
  * @diagnose: check the board and write a report
+ * @flash: write the firmware to the board
+ * @firmware: the file for it, NULL: the newest one
+ * @registers: search for LO ratios and write a report
  * @seconds: run time, s, 0: unlimited
  * @wav: write audio to this WAV file instead of the audio device, "-": stdout
  * @record: write raw I/Q samples to this file
@@ -70,6 +75,9 @@ struct options {
 	bool web;
 	bool adsb;
 	bool diagnose;
+	bool registers;
+	bool flash;
+	const char *firmware;
 	double seconds;
 	const char *wav;
 	const char *record;
@@ -951,6 +959,8 @@ static int print_usage(void)
 	      "       ./run [options] MHZ [MODE]         terminal only\n"
 	      "       ./run [options] adsb               ADS-B at 1090 MHz, experimental\n"
 	      "       ./run diagnose                     check the board, writes a report to send\n"
+	      "       ./run flash [FILE]                 write the firmware to the board\n"
+	      "       ./run registers                    search the oscillator for more ranges, hours\n"
 	      "       ./run --test                       self-tests, no board required\n"
 	      "MODE: am, fm, nfm, usb, lsb, cw\n"
 	      "MHZ:  363-492, 1800-2934 and 4879-5367 verified;\n"
@@ -1058,10 +1068,17 @@ static bool take_value(char option, const char *value)
 /* Parse a positional argument. Return: false if it is invalid. */
 static bool take_word(const char *word)
 {
-	if (!strcmp(word, "web")) {
+	if (opt.flash) {
+		opt.firmware = word;
+	} else if (!strcmp(word, "flash")) {
+		opt.flash = true;
+	} else if (!strcmp(word, "web")) {
 		opt.web = true;
 	} else if (!strcmp(word, "diagnose")) {
 		opt.diagnose = true;
+		opt.mhz = CRYSTAL_MHZ;
+	} else if (!strcmp(word, "registers")) {
+		opt.registers = true;
 		opt.mhz = CRYSTAL_MHZ;
 	} else if (!strcmp(word, "adsb")) {
 		opt.adsb = true;
@@ -1124,6 +1141,10 @@ int main(int argc, char **argv)
 		return print_usage();
 	if (opt.play)
 		return record_play(opt.play, opt.wav);
+	if (opt.flash) {
+		signal(SIGINT, on_signal);
+		return flash(opt.firmware, web_program_dir());
+	}
 	if (!check_options())
 		return print_usage();
 
@@ -1139,6 +1160,8 @@ int main(int argc, char **argv)
 	atexit(clean_up);
 	if (opt.diagnose)
 		return diagnose(VERSION);
+	if (opt.registers)
+		return regsearch(VERSION);
 	if (!opt.web && !board_find(NULL, corrected_dial(), radio.gain)) {
 		fputs("no board found, check the USB connection and the firmware, see docs/firmware-install.md\n",
 		      stderr);

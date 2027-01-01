@@ -54,17 +54,6 @@ Check 'diagnostics without a board' ($r.Status -eq 1 -and $report.Count -eq 1 -a
 	(Get-Content $report[0].FullName -Raw) -match 'FAIL  connection: No board') $r.Text
 $report | Remove-Item
 
-# The command that lists the ports, alone: the script around it waits for keys.
-$line = Get-Content (Join-Path $dir 'flash-board.bat') |
-	Where-Object { $_ -match '^powershell ' }
-$list = Join-Path $dir 'list-ports.bat'
-Set-Content $list "@echo off`r`n$line" -Encoding Ascii
-$r = Run 'list-ports.bat'
-Remove-Item $list
-Check 'list of the ports' ($r.Status -eq 0 -and $line -and
-	$r.Text -notmatch 'CategoryInfo|Exception') $r.Text
-Write-Host "     ports of this computer: $($r.Text.Trim())"
-
 $r = Run 'flash-board.bat foo'
 Check 'flash-board.bat: not a port' ($r.Status -ne 0 -and
 	$r.Text -match 'is not a port') $r.Text

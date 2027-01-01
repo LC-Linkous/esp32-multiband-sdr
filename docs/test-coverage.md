@@ -15,7 +15,7 @@ tools are missing are skipped with a message: `python3` for the simulated board,
 | `tests/test.sh` | builds the program, also with sanitizers, and runs everything below |
 | `src/run --test` | the self-tests of the demodulators and decoders, with synthetic signals. Approx. 20 s |
 | `tests/tuning.c` | the table in `tuning.h` against the model in [Oscillator theory](oscillator-theory.md) |
-| `tests/host.py` | the host program with a simulated board: page, sweep, retuning, channel occupancy, slow connections, `rtl_tcp`, versions, audio, recordings and their folder |
+| `tests/host.py` | the host program with a simulated board: page, sweep, retuning, channel occupancy, slow connections, `rtl_tcp`, versions, audio, recordings and their folder, register search, flashing |
 | `tests/fake_board.py` | the simulated board. Also useful by itself, to try the page without hardware |
 
 To work without hardware, on macOS or Linux:
@@ -75,7 +75,7 @@ Every push to `main` and every pull request runs [these tests](https://github.co
 
 The firmware and the zip file of each run can be downloaded at the bottom of its page for 14 days.
 
-**Release:** build the files with the three scripts named in `scripts/update-local.sh`, enter the new version where this script tells you, commit, and push a tag with the same name, for example `v0.7.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
+**Release:** build the files with the three scripts named in `scripts/update-local.sh`, enter the new version where this script tells you, commit, and push a tag with the same name, for example `v0.9.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
 
 ## The self-tests
 

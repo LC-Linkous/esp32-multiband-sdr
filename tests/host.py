@@ -10,6 +10,8 @@ import array
 import atexit
 import json
 import os
+import random
+import signal
 import socket
 import struct
 import subprocess
@@ -23,6 +25,7 @@ import urllib.parse
 import urllib.request
 
 from fake_board import PROTOCOL, RATE, Board
+from fake_rom import Rom
 
 program, port = sys.argv[1], int(sys.argv[2])
 failed = 0
@@ -543,6 +546,83 @@ def test_diagnose(folder):
           and "antenna check: left out" in text, r.stdout)
 
 
+def test_flash(folder):
+    """Write a firmware to the simulated bootloader."""
+    def run(rom, *file):
+        return subprocess.run([program, "-d", rom.port, "flash", *file],
+                              capture_output=True, text=True, timeout=120)
+
+    # All values, 0xc0 and 0xdb in particular, which need an escape.
+    image = bytearray(random.Random(1).randbytes(700001))
+    image[0] = 0xe9
+    image[12:14] = b"\x0d\0"
+    image[0x8000:0x8002] = b"\xaa\x50"
+    path = os.path.join(folder, "new.bin")
+    with open(path, "wb") as f:
+        f.write(image)
+    for fault in (None, "lost"):
+        rom = Rom(fault)
+        r = run(rom, path)
+        check(f"flash: {fault or 'whole file'}", r.returncode == 0
+              and "Verified" in r.stdout and not rom.errors
+              and rom.flash[:len(image)] == image, (r.stdout[-300:], rom.errors))
+    for fault, word in (("chip", "different chip"), ("locked", "locked"),
+                        ("bits", "differs from the file")):
+        rom = Rom(fault)
+        r = run(rom, path)
+        check(f"flash: {fault}", r.returncode == 1 and word in r.stdout
+              and (fault == "bits" or not rom.write), r.stdout[-300:])
+    r = run(Board(), path)
+    check("flash: no bootloader", r.returncode == 1
+          and "hold BOOT" in r.stdout, r.stdout)
+    for what, at, value in (("other chip", 12, 5), ("only a part", 0x8000, 0)):
+        bad = bytearray(image)
+        bad[at] = value
+        with open(path, "wb") as f:
+            f.write(bad)
+        rom = Rom()
+        r = run(rom, path)
+        check(f"flash: file for {what}" if at == 12 else f"flash: {what}",
+              r.returncode == 1 and "not a complete firmware" in r.stdout
+              and not rom.log, r.stdout)
+
+
+def test_registers(folder):
+    """Find a divider that only a combination of bits switches on."""
+    def run(board):
+        r = subprocess.run([program, "-d", board.port, "registers"],
+                           cwd=folder, capture_output=True, text=True,
+                           timeout=900)
+        name = r.stdout.split("Report: ")[-1].split("\n")[0]
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            text = f.read()
+        os.remove(os.path.join(folder, name))
+        return r, text
+
+    board = Board(xiao=True, hidden=True)
+    before = dict(board.registers)
+    r, text = run(board)
+    found = [line for line in text.split("\n") if line.startswith("Ratio ")]
+    check("registers: hidden divider found", r.returncode == 0
+          and "search is complete" in text
+          and any("Ratio 1/18, LO 119-163 MHz" in line and "received" in line
+                  for line in found), text)
+    check("registers: normal state again", board.registers == before
+          and board.antenna == 0, board.registers)
+    p = subprocess.Popen([program, "-d", board.port, "registers"], cwd=folder,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    time.sleep(3)
+    p.send_signal(signal.SIGINT)
+    said = p.communicate(timeout=30)[0].decode()
+    check("registers: Ctrl+C writes a report", "Report: " in said
+          and "does not answer" not in said
+          and board.registers == before, said)
+    r, text = run(Board())
+    check("registers: nothing to find", r.returncode == 0
+          and "No new ratio was found" in text
+          and "search is complete" in text, text)
+
+
 def test_audio(folder):
     wav = os.path.join(folder, "a.wav")
     p = start(Board(), "-w", wav, "-t", "2", "2440", "cw")
@@ -608,6 +688,8 @@ with tempfile.TemporaryDirectory() as tmp:
     test_slow_clients()
     test_old_firmware()
     test_diagnose(tmp)
+    test_flash(tmp)
+    test_registers(tmp)
     test_audio(tmp)
     test_recording(tmp)
 sys.exit(failed > 0)

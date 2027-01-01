@@ -79,6 +79,8 @@ A negative n means that the spectrum is mirrored. The host corrects this by nega
 **Do not read the ideal level as sensitivity.** Several pairs can yield the same n and add up, and real clocks are not ideal. The
 measured loss is higher: 13 to 24 dB at 1/6, approx. 28 dB at 2/6. The antenna and the LNA are also built for 2.4 GHz.
 
+Whether further ratios exist, below 1/6 in particular, is the question of the [register search](register-search.md).
+
 ## 4. Calculating the PLL frequency
 
 The wanted signal is not placed at 0 Hz, where the DC offset of the receiver is, but 4 MHz beside the LO:

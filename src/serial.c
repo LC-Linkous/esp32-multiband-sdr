@@ -128,6 +128,15 @@ void serial_close(int fd)
 	port = INVALID_HANDLE_VALUE;
 }
 
+/* Set the control lines, which can restart a chip. */
+void serial_lines(int fd, bool dtr, bool rts)
+{
+	(void)fd;
+	/* DTR first: some drivers send both only when RTS is set. */
+	EscapeCommFunction(port, dtr ? SETDTR : CLRDTR);
+	EscapeCommFunction(port, rts ? SETRTS : CLRRTS);
+}
+
 /* Return: true if all bytes were written. */
 bool serial_write(int fd, const void *data, size_t n)
 {
@@ -196,6 +205,33 @@ static void port_id(DEVINST dev, char *id, size_t size)
 		take_id(id, size, last + 1);
 }
 
+/* @boards: ports of the ESP32 series itself, or all others */
+static int list_ports(bool boards, struct serial_port *list, int max)
+{
+	SP_DEVINFO_DATA dev = { .cbSize = sizeof(dev) };
+	char id[1024];
+	HDEVINFO all;
+	int i, n = 0;
+
+	all = SetupDiGetClassDevsA(&GUID_DEVCLASS_PORTS, NULL, NULL,
+				   DIGCF_PRESENT);
+	if (all == INVALID_HANDLE_VALUE)
+		return 0;
+	for (i = 0; n < max && SetupDiEnumDeviceInfo(all, i, &dev); i++) {
+		memset(id, 0, sizeof(id));
+		if (SetupDiGetDeviceRegistryPropertyA(all, &dev,
+						      SPDRP_HARDWAREID, NULL,
+						      (BYTE *)id,
+						      sizeof(id) - 2, NULL) &&
+		    !strstr(id, BOARD_ID) != boards && port_name(all, &dev, list[n].path)) {
+			port_id(dev.DevInst, list[n].id, sizeof(list[n].id));
+			n++;
+		}
+	}
+	SetupDiDestroyDeviceInfoList(all);
+	return n;
+}
+
 /**
  * serial_list() - find the ports to try
  * @port: name given by the user, or NULL to search
@@ -208,33 +244,18 @@ static void port_id(DEVINST dev, char *id, size_t size)
  */
 int serial_list(const char *port, struct serial_port *list, int max)
 {
-	SP_DEVINFO_DATA dev = { .cbSize = sizeof(dev) };
-	char id[1024];
-	HDEVINFO all;
-	int i, n = 0;
-
 	if (port) {
 		snprintf(list[0].path, SERIAL_PATH, "%s", port);
 		list[0].id[0] = 0;
 		return 1;
 	}
-	all = SetupDiGetClassDevsA(&GUID_DEVCLASS_PORTS, NULL, NULL,
-				   DIGCF_PRESENT);
-	if (all == INVALID_HANDLE_VALUE)
-		return 0;
-	for (i = 0; n < max && SetupDiEnumDeviceInfo(all, i, &dev); i++) {
-		memset(id, 0, sizeof(id));
-		if (SetupDiGetDeviceRegistryPropertyA(all, &dev,
-						      SPDRP_HARDWAREID, NULL,
-						      (BYTE *)id,
-						      sizeof(id) - 2, NULL) &&
-		    strstr(id, BOARD_ID) && port_name(all, &dev, list[n].path)) {
-			port_id(dev.DevInst, list[n].id, sizeof(list[n].id));
-			n++;
-		}
-	}
-	SetupDiDestroyDeviceInfoList(all);
-	return n;
+	return list_ports(true, list, max);
+}
+
+/* All other ports, for example a separate USB chip on the board. */
+int serial_list_other(struct serial_port *list, int max)
+{
+	return list_ports(false, list, max);
 }
 
 #else
@@ -270,6 +291,8 @@ int serial_open(const char *path)
 		return -1;
 	}
 	cfmakeraw(&t);
+	/* Without effect on the USB port of the chip. */
+	cfsetspeed(&t, B115200);
 	t.c_cflag |= CLOCAL | CREAD;
 	/* Closing the port must not reset the board. */
 	t.c_cflag &= ~HUPCL;
@@ -294,9 +317,37 @@ void serial_close(int fd)
 	close(fd);
 }
 
+/* Return: false if it takes more than 1 s, because nobody reads. */
 bool serial_write(int fd, const void *data, size_t n)
 {
-	return fd >= 0 && write(fd, data, n) == (ssize_t)n;
+	struct pollfd p = { .fd = fd, .events = POLLOUT };
+	const char *b = data;
+	ssize_t done;
+
+	while (fd >= 0 && n) {
+		done = write(fd, b, n);
+		if (done < 0 && errno != EAGAIN && errno != EINTR)
+			return false;
+		if (done > 0) {
+			b += done;
+			n -= done;
+		} else if (poll(&p, 1, 1000) <= 0) {
+			return false;
+		}
+	}
+	return !n;
+}
+
+/* Both at once: some boards restart in between otherwise. */
+void serial_lines(int fd, bool dtr, bool rts)
+{
+	int now;
+
+	if (ioctl(fd, TIOCMGET, &now))
+		return;
+	now &= ~(TIOCM_DTR | TIOCM_RTS);
+	now |= (dtr ? TIOCM_DTR : 0) | (rts ? TIOCM_RTS : 0);
+	ioctl(fd, TIOCMSET, &now);
 }
 
 int serial_read(int fd, void *data, size_t size, int ms)
@@ -374,6 +425,27 @@ int serial_list(const char *port, struct serial_port *list, int max)
 			   sizeof(id)))
 			take_id(list[n].id, sizeof(list[n].id), id);
 		n++;
+	}
+	globfree(&g);
+	return n;
+}
+
+/* Ports of separate USB chips, which are on boards with two ports. */
+int serial_list_other(struct serial_port *list, int max)
+{
+	static const char *const patterns[] = {
+		"/dev/ttyUSB*", "/dev/ttyACM*", "/dev/cu.usbserial*",
+		"/dev/cu.wchusbserial*", "/dev/cu.SLAB*"
+	};
+	glob_t g = { 0 };
+	size_t i;
+	int n = 0;
+
+	for (i = 0; i < sizeof(patterns) / sizeof(*patterns); i++)
+		glob(patterns[i], i ? GLOB_APPEND : 0, NULL, &g);
+	for (i = 0; n < max && i < g.gl_pathc; i++) {
+		snprintf(list[n].path, SERIAL_PATH, "%s", g.gl_pathv[i]);
+		list[n++].id[0] = 0;
 	}
 	globfree(&g);
 	return n;

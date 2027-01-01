@@ -1182,6 +1182,12 @@ static bool find_page_dir(void)
 	return true;
 }
 
+/* Return: folder of the program, "." if it cannot be found. */
+const char *web_program_dir(void)
+{
+	return find_page_dir() ? page_dir : ".";
+}
+
 /**
  * web_start() - start the web server in a separate thread
  * @port: TCP port, default 8073
