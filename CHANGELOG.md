@@ -33,6 +33,11 @@ Entries marked **Reflash** require writing the firmware to the board again.
   last.
 - A DMR message with a position that is not a number stopped the packet list of the page until the program was restarted.
 - The `rtl_tcp` port took requests of web pages for commands, so that a page could retune the radio. Such connections are now closed.
+- Wi-Fi and Bluetooth LE scans could not be switched off separately, and adding the 5 GHz scan switched both off.
+- Digits typed into a text field changed the frequency if the mouse pointer was on the frequency display.
+- Every error in the script of the page was shown as "No connection to the host program". Errors now appear with their text, and in the
+  browser console.
+- DMR text messages lost their first character if it was, for example, a curly quote, a dash or a letter such as č.
 
 ## Start of the fork, 2026-12-31
 
