@@ -5,7 +5,7 @@ With these files and the firmware in [`src/firmware/bin`](../../src/firmware/bin
 | File | What | Version | Source |
 |---|---|---|---|
 | `esptool.exe` | flash tool by Espressif, unmodified. Only needed if `flash-board.bat` fails, as the program writes the firmware itself | v5.7.0 | [espressif/esptool, tag v5.7.0](https://github.com/espressif/esptool/tree/v5.7.0). From `esptool-v5.7.0-windows-amd64.zip` of [this release](https://github.com/espressif/esptool/releases/tag/v5.7.0) |
-| `sdr.exe`, `index.html`, `bands.js` | the host program and its page | v0.10.0 | the folder [`src`](../../src) of this repository |
+| `sdr.exe`, `index.html`, `bands.js` | the host program and its page | v0.11.0 | the folder [`src`](../../src) of this repository |
 | `VERSION.txt` | the version of these files. The scripts copy them again when it has changed | | |
 
 **Licenses:** `esptool.exe` is GPL-2.0 or later, see `LICENSE-esptool.txt`. The program is [GPL-3.0](../../LICENSE) and contains parts of mingw-w64, see `LICENSE-mingw-w64.txt`.

@@ -4,8 +4,8 @@
 # Build the ready-made Windows program of a release, on Linux:
 #
 #	sudo apt install gcc-mingw-w64-x86-64 python3 curl
-#	scripts/build-firmware.sh v0.10.0
-#	scripts/build-windows.sh v0.10.0
+#	scripts/build-firmware.sh v0.11.0
+#	scripts/build-windows.sh v0.11.0
 #
 # The result is a zip file in the folder build, with everything needed to flash
 # the board and to run the program. It requires no installation. To flash, it
@@ -15,7 +15,7 @@ set -e
 
 version=${1-}
 if [ $# != 1 ] || ! [[ $version =~ ^v[0-9][0-9A-Za-z.-]*$ ]]; then
-	echo "usage: scripts/build-windows.sh VERSION, for example v0.10.0" >&2
+	echo "usage: scripts/build-windows.sh VERSION, for example v0.11.0" >&2
 	exit 2
 fi
 

@@ -57,6 +57,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Register search: result of the first real board, no new ratio, and a table of what the registers do.
 - The program writes the firmware to the board itself: `src/run flash`, and `windows\flash-board.bat`. `esptool` and Python are no longer needed.
   Compared with esptool v5.7.0 on a simulated bootloader: the same commands. Tested with a XIAO on Linux.
+- README: table of all frequencies that the chip can tune to, with the gaps.
+- README: first reception of a handheld radio with the ratio 1/6, at 445, 446 and 449 MHz.
+- The sound can be played in the browser instead of by the program: click the line next to *Mute*.
 
 ### Changed
 

@@ -4,9 +4,9 @@
 
 | Version | Date | Tested on a board |
 |---|---|---|
+| [v0.11.0](v0.11.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 | [v0.10.0](v0.10.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 | [v0.9.0](v0.9.0) | 1 January 2027 | yes, XIAO ESP32-C6: flashed with `src/run flash`, connects, receives at 2.4 GHz. Same source as v0.3.0, only the version differs |
-| [v0.8.0](v0.8.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 
 Version v0.2.0 is not here any more: it did not connect to the XIAO ESP32-C6.
 
