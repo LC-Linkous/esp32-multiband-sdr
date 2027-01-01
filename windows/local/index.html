@@ -202,6 +202,21 @@ header {
 	color: var(--on);
 }
 
+#where {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+}
+
+#folder {
+	min-width: 0;
+}
+
+#foldersays.bad {
+	color: var(--bad);
+}
+
 #trouble {
 	padding: 5px 12px;
 	background: var(--wrong);
@@ -445,7 +460,47 @@ footer {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	flex: 0 1 200px;
+	flex: 0 0 270px;
+	padding: 2px 8px 2px 3px;
+	border: 1px solid var(--line);
+	border-radius: var(--round);
+}
+
+#sound div {
+	flex: 1;
+	min-width: 0;
+	line-height: 1.2;
+}
+
+#mute {
+	flex: none;
+	width: 64px;
+}
+
+#hear {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	color: var(--dim);
+}
+
+#hear.on {
+	color: var(--good);
+}
+
+#sound .level {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+#volv {
+	flex: none;
+	width: 34px;
+	font-size: 11px;
+	text-align: right;
 }
 
 #meter {
@@ -1033,8 +1088,22 @@ output {
 	margin: 6px 0;
 }
 
-#mine:empty {
-	display: none;
+/* More columns would cut off the names of saved presets. */
+#mine {
+	grid-template-columns: repeat(3, 1fr);
+}
+
+#ranges .label {
+	margin-top: 8px;
+}
+
+#mine + .label {
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
+
+#mine .dim {
+	grid-column: 1 / -1;
 }
 
 #jumps button,
@@ -1322,6 +1391,10 @@ details.off summary b {
 		min-width: 0;
 	}
 
+	#sound {
+		flex-basis: 100%;
+	}
+
 	button {
 		padding: 7px 10px;
 	}
@@ -1400,10 +1473,15 @@ details.off summary b {
 		<button id="packs" title="Packet list (P)">Packets</button>
 		<button id="fallon" title="Spectrum and waterfall (V)">Waterfall</button>
 	</div>
-	<div id="sound">
+	<div id="sound" role="group" aria-label="Sound">
 		<button id="mute" title="Mute (M)">Mute</button>
-		<input id="vol" type="range" min="0" max="200" aria-label="Volume" title="Volume">
-		<output id="volv"></output>
+		<div>
+			<span id="hear" title="The program plays the sound, not this page: it goes on when you close the page"></span>
+			<div class="level">
+				<input id="vol" type="range" min="0" max="200" aria-label="Volume" title="Volume">
+				<output id="volv"></output>
+			</div>
+		</div>
 	</div>
 	<canvas id="meter" title="Signal-to-noise ratio within the filter bandwidth"></canvas>
 </div>
@@ -1489,6 +1567,13 @@ details.off summary b {
 			</div>
 			<div class="label">Recordings</div>
 			<div id="recs" class="dim"></div>
+			<form id="where">
+				<label for="folder">Folder</label>
+				<input id="folder" class="grow" autocomplete="off" spellcheck="false" title="Full path. In Windows: right-click the folder, Copy as path, paste here">
+				<button id="folderset" hidden>Use</button>
+				<button id="folderno" type="button" title="The folder recordings, next to the program" hidden>Default</button>
+			</form>
+			<div id="foldersays" class="dim" role="status"></div>
 		</div>
 	</details>
 
@@ -1753,6 +1838,7 @@ details.off summary b {
  *   POST /record?...    sound=1, sound=0, iq=1, iq=0: start, stop a recording
  *   GET  /recordings    folder and its files
  *   GET  /recording?NAME  download
+ *   POST /folder?path=  folder of the recordings, empty: the default
  *   POST /link?...      on=0, on=1 or port=PORT: disconnect, connect
  *   POST /set?...       khz, mode, gain, ...; rejected as a whole if one value
  *                       is invalid
@@ -2081,6 +2167,7 @@ const DARK = {
 	hold: '#5b6670',
 	area: '#3fa9f544',
 	gap: '#101316aa',
+	shut: '#8b95a11f',
 	maybe: '#6fd39a66',
 	good: '#4fd17a',
 	on: '#3fa9f5',
@@ -2112,6 +2199,7 @@ const LIGHT = {
 	hold: '#a3adb7',
 	area: '#0b67ad33',
 	gap: '#dfe4e9aa',
+	shut: '#5a667322',
 	maybe: '#1b7a3d55',
 	good: '#176b36',
 	on: '#0b67ad',
@@ -2304,9 +2392,58 @@ async function recList() {
 			download: f.name,
 			title: 'Download'
 		}, `${f.name}, ${size(f.bytes)}`)),
-		make('div', {}, done.length ? 'All files are in: ' + r.folder :
-					      'None yet'));
+		done.length > 8 ? `and ${done.length - 8} more in the folder` : '',
+		done.length ? '' : 'None yet in this folder');
+	/* Not while the user types. */
+	if ($('folder').value === folderNow || folderNow === null)
+		$('folder').value = r.folder;
+	folderNow = r.folder;
+	$('folder').disabled = !r.local;
+	$('folderno').hidden = r.standard || !r.local;
+	folderTyped();
 }
+
+/* The folder in use, as the program reports it. */
+let folderNow = null;
+
+function folderTyped() {
+	$('folderset').hidden = $('folder').value.trim() === folderNow;
+}
+
+function folderSays(text, bad) {
+	$('foldersays').textContent = text;
+	$('foldersays').classList.toggle('bad', !!bad);
+}
+
+/* @path: empty for the default */
+async function folderUse(path) {
+	try {
+		const r = await fetch('/folder?path=' + encodeURIComponent(path), {
+			method: 'POST', headers: {'X-Sdr': '1'}
+		});
+
+		if (!r.ok) {
+			folderSays(await r.text(), true);
+			return;
+		}
+	} catch {
+		folderSays('The program does not answer.', true);
+		return;
+	}
+	folderNow = null;
+	folderSays(path ? 'New recordings go there.' : '');
+	recList();
+}
+
+$('folder').oninput = () => {
+	folderSays('');
+	folderTyped();
+};
+$('where').onsubmit = e => {
+	e.preventDefault();
+	folderUse($('folder').value.trim());
+};
+$('folderno').onclick = () => folderUse('');
 
 [0, 1].forEach(i => {
 	$('rec' + i).onclick = async () => {
@@ -2578,7 +2715,23 @@ function showSliders() {
 		$('offset').value = off;
 	$('offsetv').textContent = (off > 0 ? '+' : '') + off + ' kHz';
 	$('vol').value = s.vol;
-	$('volv').textContent = +s.mute ? 'muted' : s.vol + '%';
+	$('volv').textContent = s.vol + '%';
+	showHear();
+}
+
+/* Can something be heard now, and on which frequency? */
+function showHear() {
+	const no = !s.board ? 'No sound: no board' :
+		   +s.scan || +s.job ? 'No sound in this view' :
+		   !reach(s.khz / 1e3) ? 'No sound: cannot tune here' :
+		   s.silent ? 'No sound: no samples' :
+		   +s.mute ? 'Muted' :
+		   !+s.vol ? 'No sound: the volume is 0' : '';
+
+	$('hear').textContent = no ||
+		`Now listening to ${mhzText(s.khz)} MHz`;
+	$('hear').classList.toggle('on', !no);
+	$('mute').textContent = +s.mute ? 'Unmute' : 'Mute';
 }
 
 /* Update the controls. Called for every /state reply and local change. */
@@ -3229,11 +3382,12 @@ const mhzText = khz => (khz / 1e3).toFixed(6).replace(/0{1,3}$/, '');
 const starred = () => mine.find(m => Math.abs(m.khz - s.khz) < .05);
 
 function showMine() {
-	$('mine')?.replaceChildren(...mine.map(m => make('button', {
+	$('mine')?.replaceChildren(...mine.length ? mine.map(m => make('button', {
 		textContent: m.name,
 		title: `${m.name}: ${mhzText(m.khz)} MHz ${m.mode}`,
 		onclick: () => jump(m.khz / 1e3, m.mode)
-	})));
+	})) : [make('span', {className: 'dim'},
+		    'None yet. \u2606 Save at the top adds the present frequency.')]);
 }
 
 function keepMine() {
@@ -5895,6 +6049,28 @@ function tuneInView(khz) {
 	tune(khz);
 }
 
+/* Label the parts of the wide view that the receiver cannot tune to. */
+function drawGaps(g, w, h, x) {
+	const lines = [['The chip cannot tune here'], ['Cannot tune', 'here']];
+	let end = 0;
+
+	g.textAlign = 'center';
+	for (const [a, b] of [...reached(), [1e5, 1e5]]) {
+		const x0 = Math.max(0, x(end)), x1 = Math.min(w, x(a)),
+		      text = lines.find(l => l.every(
+			      t => g.measureText(t).width + 16 < x1 - x0));
+
+		end = b;
+		if (x1 - x0 < 1)
+			continue;
+		g.fillStyle = C.shut;
+		g.fillRect(x0, 0, x1 - x0, h - AXIS);
+		g.fillStyle = C.text;
+		text?.forEach((t, i) => g.fillText(
+			t, (x0 + x1) / 2, (h - AXIS) / 2 + i * 15));
+	}
+}
+
 /* Draw spectrum and waterfall of the wide view. */
 function drawView() {
 	const {mid, span} = wide, f0 = mid - span / 2, z = pieceNow(),
@@ -5908,6 +6084,7 @@ function drawView() {
 	drawViewScale(g, w, h, f0, span);
 	if (!zoom)
 		drawEdges(g, w, h, wparts, x);
+	drawGaps(g, w, h, x);
 	if ($('peaks').checked)
 		drawViewLine(g, w, h,
 			     zoom ? {...zoom, d: zoom.top} : COARSE_HIGH, y,
@@ -5918,13 +6095,10 @@ function drawView() {
 		g.fillStyle = '#ff4d4d';
 		g.fillRect(dialAt, 0, 1, h - 17);
 	}
-	if (!own.some(v => v)) {
+	if (!own.some(v => v) && overlap(f0, f0 + span)) {
 		g.fillStyle = C.dim;
 		g.textAlign = 'center';
-		g.fillText(overlap(f0, f0 + span) ?
-				   'Measuring' :
-				   'Outside the tuning range',
-			   w / 2, h / 2);
+		g.fillText('Measuring', w / 2, 24);
 	}
 	pointer(g, w, h, p => f0 + p / w * span);
 	viewScale = [lo, hi];
@@ -6403,7 +6577,12 @@ function rangesInit() {
 
 	$('ranges').append(
 		...sure.map(rangeRow),
+		make('div', {
+			className: 'label',
+			title: 'To rename or remove one, select it and press \u2605 Saved at the top'
+		}, 'Saved presets'),
 		make('div', {id: 'mine'}),
+		make('div', {className: 'label'}, 'Built-in presets'),
 		make('div', {id: 'jumps'},
 		     ...JUMPS.filter(j => reach(j[1]))
 			     .map(([name, mhz, mode]) => make('button', {
