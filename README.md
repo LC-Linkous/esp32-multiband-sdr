@@ -1,6 +1,8 @@
 # esp32-multiband-sdr
 
 [![Tests](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml/badge.svg)](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml)
+[![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](#about-this-fork)
+[![Board reports: welcome](https://img.shields.io/badge/board%20reports-welcome-brightgreen)](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new?template=hardware_report.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Board: XIAO ESP32-C6](https://img.shields.io/badge/board-XIAO%20ESP32--C6-00979d)](#boards)
 [![Firmware: ESP-IDF 6.1](https://img.shields.io/badge/ESP--IDF-6.1-e7352c)](docs/firmware-install.md#build-it-yourself)
@@ -21,8 +23,8 @@ No soldering, no extra parts. It covers 363 to 7321 MHz, with gaps, and **only r
 > **The firmware is based on [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr)** since January 2027: its start, its USB
 > connection and its report of the board's health. The radio part is that of Konrad Beckmann. See [Architecture](docs/architecture.md#code-added-by-this-fork).
 
-> **Status:** early. The original was used on macOS with one board. The changes in this fork have only been tested with a simulated board
-> so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
+> **Status:** experimental. On 1 January 2027, a XIAO ESP32-C6 connected to Windows and received its first signals at 2.4 GHz. Most other functions
+> of this fork have only been tested with a simulated board so far, see [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
 ## What you can receive
 
@@ -69,7 +71,7 @@ work: the firmware uses undocumented registers of the C6.
 
 | Board | USB ports | Flash | Antenna | Status |
 |---|---:|---:|---|---|
-| **[Seeed XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)** | 1 | 4 MB | on the board, and a U.FL connector for your own. [Selected on the page](#antenna-of-the-xiao) | **main board of this fork,** test in progress |
+| **[Seeed XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)** | 1 | 4 MB | on the board, and a U.FL connector for your own. [Selected on the page](#antenna-of-the-xiao) | **main board of this fork.** Connects and receives at 2.4 GHz, other bands not tested yet |
 | [ESP32-C6-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html) | 2 | 8 MB | on the board. The version with the module WROOM-1U has a connector instead | should work, not tested yet |
 | [ESP32-C6-DevKitM-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitm-1/index.html) | 2 | 4 MB | on the board | should work, not tested yet |
 
@@ -201,7 +203,7 @@ On the page, press the preset **Xtal 2240**. You should see a steady line and, w
 
 ### The page in brief
 
-| Top of the page | What it does |
+| Part of the page | What it does |
 |---|---|
 | **Connect board** / **Disconnect** | The program connects by itself. Disconnect to flash the board, or to use the port for something else |
 | **Name of the board** | Click it to change to another board at this computer |
@@ -209,9 +211,29 @@ On the page, press the preset **Xtal 2240**. You should see a steady line and, w
 | **Back** | The previous frequency. Key `B` |
 | **Lock** | The mouse does not change the frequency. Presets, channels and typing still do. Key `K` |
 | **Save** | Your own presets, with a name. They appear under *Tuning* and stay in this browser |
+| **Hide controls** | More room for the spectrum. The same button brings them back. Key `T` |
+| **Light theme** | Light colors. The waterfall stays dark |
+| **Bands at the bottom** | Point at a band to see its name, click to tune. Drag to open that part in the wide view |
+| **Record**, at the left | see below |
 
 **To swap boards,** unplug one and plug in the other. The program finds it and goes on at the same frequency. With several boards connected, click
 the name of the board and choose.
+
+### Record and save
+
+Open the section **Record** at the left:
+
+| Button | File | Size |
+|---|---|---:|
+| **Record sound** | what you hear, as WAV | 6 MB per minute |
+| **Record raw signal** | everything in the received 100 kHz, as [SigMF](https://sigmf.org) archive. For decoding again, or for other SDR programs | 24 MB per minute |
+| **Picture**, **Spectrum**, **Packets** | what is shown now, as PNG or CSV. Your browser saves these | small |
+
+Recordings are in the folder `recordings`, next to the program: `windows\recordings` or `src/recordings`. The page lists them for download. A red
+mark at the top shows that a recording is running, also if you close the page. In the wide view and during scans, it pauses. To decode a raw
+recording again: `windows\sdr.exe -R FILE`, or `src/run -R FILE`.
+
+Recordings can contain conversations of other people. In many countries, you must not publish them.
 
 ### Check the board, and send a report
 
@@ -276,7 +298,27 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | APRS on the map | positions | also objects, items and approximate positions |
 | Tests without a board | self-tests | also a simulated board |
 | Instructions | for users of ESP-IDF | step by step for each system |
-| **Used with a real board** | **yes** | **not yet** |
+| **Used with a real board** | **yes** | **started:** the XIAO receives at 2.4 GHz |
+
+**The page, and what you can do with it:**
+
+| | Original | This fork |
+|---|---|---|
+| Connection | found at the start, no control | bar at the top: connect, disconnect, state, name, ID, port and firmware of the board |
+| Several boards | the first one found | choose from a list, or swap them while the program runs |
+| Without a board | empty spectrum | the page says what is wrong and what to do |
+| Antenna of the XIAO | none | onboard, U.FL or off |
+| Colors | dark | dark or light |
+| Controls at the left | button *Tuner* | *Hide controls* and *Show controls*. Only two sections are open at the start |
+| Type a frequency | in MHz | with or without a unit: `446.00625`, `1.09 GHz`, `433920 kHz` |
+| Accidental tuning | | *Lock* against it, *Back* to the previous frequency |
+| Presets | built in | also your own, with names |
+| Overview of all bands at the bottom | a click opens the band plan | a click tunes to the band, dragging opens a part in the wide view. The bands that can be received have more room |
+| Record sound or the raw signal | options of the command line | buttons on the page, with a list of the files |
+| Format of raw recordings | its own | also [SigMF](https://sigmf.org), which other programs can read |
+| Save a picture, the spectrum or the packets | no | yes, as PNG and CSV |
+| Status line | numbers | words, with the numbers in a tooltip |
+| Check of the board | no | `diagnose`, writes a [report to send](#check-the-board-and-send-a-report) |
 
 It also fixes more than 20 bugs, see the [changelog](CHANGELOG.md).
 

@@ -22,7 +22,7 @@ Follow the [quick start](../README.md#1-flash-the-board): on Windows with `flash
 **With your own `esptool`,** on any system with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
 ```sh
 python -m pip install esptool
-python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.5.0.bin
+python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.6.0.bin
 ```
 On macOS and Linux, write `python3`. Linux may ask for a virtual environment first. `esptool` 4 and older spell the command `write_flash`.
 
@@ -30,12 +30,12 @@ On macOS and Linux, write `python3`. Linux may ask for a virtual environment fir
 
 **Check the download,** if you like. The result must be the line in `SHA256SUMS.txt` of the release:
 ```sh
-sha256sum esp32-multiband-sdr-esp32c6-v0.5.0.bin      # Linux
-shasum -a 256 esp32-multiband-sdr-esp32c6-v0.5.0.bin  # macOS
-Get-FileHash esp32-multiband-sdr-esp32c6-v0.5.0.bin   # PowerShell, prints capital letters
+sha256sum esp32-multiband-sdr-esp32c6-v0.6.0.bin      # Linux
+shasum -a 256 esp32-multiband-sdr-esp32c6-v0.6.0.bin  # macOS
+Get-FileHash esp32-multiband-sdr-esp32c6-v0.6.0.bin   # PowerShell, prints capital letters
 ```
 
-**Where it comes from:** `scripts/build-firmware.sh v0.5.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
+**Where it comes from:** `scripts/build-firmware.sh v0.6.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
 
 Then [start the program](../README.md#2-start-the-program).
 
@@ -232,7 +232,7 @@ It builds the program the first time. Open <http://localhost:8073> in your brows
 ```
 for gqrx: rtl_tcp=127.0.0.1:1234
 http://localhost:8073
-board on COM6, firmware v0.5.0, antenna: onboard, last restart: usb
+board on COM6, firmware v0.6.0, antenna: onboard, last restart: usb
 ```
 
 **2. Does it receive?** On the page, press the preset **Xtal 2240**. You should hear a constant tone and see a steady line in the spectrum. It is a harmonic of the crystal on the board, so it needs no antenna and no transmitter.
@@ -300,9 +300,9 @@ On Windows and Linux, the program recognizes the board by its USB ID. On macOS, 
 | Host program builds, self-tests pass | yes, under Wine | by the original project | yes, Ubuntu 24.04 |
 | Page, sweep and `rtl_tcp` with a simulated board | yes, under Wine | not yet | yes |
 | Sound | yes, under Wine | by the original project | yes, with a virtual sound card |
-| Ready-made file, flashed on a board | **not yet** | **not yet** | **not yet** |
+| Ready-made file, flashed on a board | yes, XIAO ESP32-C6, firmware v0.5.0 | **not yet** | **not yet** |
 | Ready-made program | yes, under Wine | none | none |
 | Firmware builds | not yet | by the original project | yes, ESP-IDF 6.1 |
-| **With a real board** | **not yet** | by the original project | **not yet** |
+| **With a real board** | connects, receives the crystal at 2440 MHz and signals at 2.4 GHz. Other bands, sound and decoders: **not yet** | by the original project | **not yet** |
 
-31 December 2026. The changes of this fork have not run on macOS yet. If you fill a gap, please [tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose).
+1 January 2027. The changes of this fork have not run on macOS yet. If you fill a gap, please [tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose).
