@@ -353,6 +353,12 @@ static bool take_batch(struct pager_rx *rx)
 			finish_page(rx);
 			continue;
 		}
+		/*
+		 * Within a message, a word with two errors is more likely a
+		 * damaged part of the message than the address of another one.
+		 */
+		if (wrong[i] == 2 && !(word >> 31) && page->on)
+			wrong[i] = -1;
 		if (wrong[i] >= 0 && !(word >> 31)) {
 			take_address(rx, word, i / 2);
 			page->repaired += wrong[i];
@@ -627,6 +633,10 @@ static int test_encode(const struct test_page *page, uint32_t *word)
 	return n;
 }
 
+/* Replaces the codeword at TEST_DAMAGED if not 0. */
+#define TEST_DAMAGED 20
+static uint32_t test_damage;
+
 static void test_send(struct test_tx *tx, const struct test_page *page)
 {
 	uint32_t word[256], v;
@@ -640,6 +650,8 @@ static void test_send(struct test_tx *tx, const struct test_page *page)
 			test_bit(tx, SYNC >> k & 1);
 		/* Two bit errors in every third codeword. */
 		v = i % 3 ? word[i] : word[i] ^ 1u << i % 31 ^ 1u << 31;
+		if (test_damage && i == TEST_DAMAGED)
+			v = test_damage;
 		for (k = 31; k >= 0; k--)
 			test_bit(tx, v >> k & 1);
 	}
@@ -664,6 +676,25 @@ static bool test_one(int baud, double dev, const struct test_page *page)
 	     !strncmp(p->info, to, strlen(to));
 	printf("%s POCSAG: %d baud, %s: %.40s\n", ok ? "ok  " : "FAIL", baud,
 	       packet_log.n ? p->info : "no packet", packet_log.n ? p->text : "");
+	return ok;
+}
+
+/* A damaged codeword that resembles an address must not split the message. */
+static bool test_split(const struct test_page *page)
+{
+	struct test_tx tx = { .baud = 1200, .dev = -4500 };
+	const struct packet_entry *p = &packet_log.list[0];
+	bool ok;
+
+	pocsag_reset();
+	packet_log.n = 0;
+	test_damage = test_word(12345u << 13) ^ 1 << 5 ^ 1 << 20;
+	test_send(&tx, page);
+	test_damage = 0;
+	ok = packet_log.n == 1 && p->crc == CRC_UNKNOWN &&
+	     strstr(p->info, "1 codewords invalid");
+	printf("%s POCSAG: damaged codeword within a message: %s\n",
+	       ok ? "ok  " : "FAIL", packet_log.n ? p->info : "no packet");
 	return ok;
 }
 
@@ -705,6 +736,7 @@ int pocsag_test(void)
 	bad += !test_one(2400, -4500, &text);
 	bad += !test_one(1200, 4500, &number);
 	bad += !test_one(1200, -2500, &beep);
+	bad += !test_split(&text);
 	bad += !test_silence();
 	pocsag_reset();
 	packet_log.n = 0;
