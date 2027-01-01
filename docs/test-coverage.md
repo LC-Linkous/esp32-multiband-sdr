@@ -27,6 +27,37 @@ src/run -d PORT web              # in another terminal
 
 It sends a constant carrier at 2440 MHz. On Windows, `tests/test.sh` runs in the MSYS2 UCRT64 terminal, without the simulated board.
 
+## Checks of a real board
+
+`windows\diagnose.bat` and `scripts/diagnose.sh` start `sdr diagnose`, in `src/diagnose.c`. It is for everybody with a board, and needs nothing
+else. The checks follow [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr): `tools/hw_collect.py`, and the antenna
+check of its page, `web/js/ui/hwcheck.js`.
+
+| Check | `FAIL` if |
+|---|---|
+| connection | no board, no answer, or the receiver did not start. The reason is in the report |
+| samples, 5 s at 2440 MHz | the rate is wrong by more than 3%, or samples are lost |
+| gain | never, a note only: the noise should follow the gain |
+| crystal at 2240 MHz | the harmonic of the crystal on the board is less than 15 dB above the noise. This needs no antenna, so it shows whether the receiver itself works. Three others are notes |
+| sweep of all ranges | it stops. The report has the floor and the strongest level for every 20 MHz |
+| decoded | never: the number of Wi-Fi networks and Bluetooth LE devices within 15 s. One is enough to prove the path from the antenna to the decoder |
+| antennas | there are signals, but they do not change when the onboard antenna is switched off |
+
+**The antenna check** measures five bands, five times in turn with each antenna and with none. A signal counts if it is stronger with the antenna
+in all readings, by 3 dB or more. Wi-Fi comes and goes by itself, so the program calculates how often luck alone would give the same result, and
+requires less than 1 in 20. Harmonics of the crystal are left out. Boards without a switch ask you to cover the antenna with your hand instead.
+
+| Word in the report | Meaning |
+|---|---|
+| `follows` | the antenna receives this band |
+| `likely` | the same, but it can be luck |
+| `slight` | a small difference, 1 to 3 dB |
+| `unsteady` | a large difference, but not every time |
+| `none` | there are signals, but no difference |
+| `quiet` | no signal in this band here |
+
+The levels are relative: they compare two states of one board, not two boards.
+
 ## On GitHub
 
 Every push to `main` and every pull request runs [these tests](https://github.com/LC-Linkous/esp32-multiband-sdr/actions/workflows/tests.yml) on GitHub's computers, without a board:
@@ -44,7 +75,7 @@ Every push to `main` and every pull request runs [these tests](https://github.co
 
 The firmware and the zip file of each run can be downloaded at the bottom of its page for 14 days.
 
-**Release:** build the files with the three scripts named in `scripts/update-local.sh`, enter the new version where this script tells you, commit, and push a tag with the same name, for example `v0.4.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
+**Release:** build the files with the three scripts named in `scripts/update-local.sh`, enter the new version where this script tells you, commit, and push a tag with the same name, for example `v0.5.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
 
 ## The self-tests
 

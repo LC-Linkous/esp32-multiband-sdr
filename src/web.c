@@ -31,10 +31,6 @@
 #include "packets.h"
 #include "web.h"
 
-#ifndef VERSION
-#define VERSION "built from source"
-#endif
-
 #define SPECTRUM_MEAN 19 /* FFTs averaged: approx. 10 spectra per second */
 #define FILE_MAX 1048576
 #define CLIENTS_MAX 32 /* simultaneous connections */

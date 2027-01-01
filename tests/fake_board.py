@@ -13,6 +13,7 @@ src/firmware/main/protocol.h for the formats.
 import math
 import os
 import pty
+import random
 import select
 import struct
 import threading
@@ -40,17 +41,20 @@ class Board:
     @xiao: the board has an antenna switch
     @fault: "silent", "text": other firmware, "stuck": answers, but no samples,
         "radio": its receiver did not start
+    @carrier: its frequency, Hz
     @boot: seconds after opening in which it does not answer, as it restarts
     """
 
     def __init__(self, protocol=PROTOCOL, cut=0, xiao=False,
-                 fault=None, boot=0):
+                 fault=None, boot=0, carrier=CARRIER):
         self.protocol = protocol
         self.cut = cut
         self.waiting = False  # a command has arrived
         self.xiao = xiao
         self.fault = fault
         self.boot = boot
+        self.carrier = carrier
+        self.broken = False  # the antenna makes no difference in sweeps
         self.opened = None
         self.antenna = 0
         self.samples = 0  # sent in listen mode
@@ -166,8 +170,11 @@ class Board:
     def _stream(self, job, count):
         # The samples are centered 4 MHz above the LO.
         center = lo_ratio(int(job[1]), int(job[2])) + 4e6
-        turn = (CARRIER - center) / RATE
-        level = AMPLITUDE if abs(turn) < 0.5 else 0
+        turn = (self.carrier - center) / RATE
+        gain = int(job[3]) if len(job) > 3 else -1
+        down = 10 ** ((60 - gain) / 20) if gain >= 0 else 1
+        level = AMPLITUDE / down if abs(turn) < 0.5 else 0
+        noise = int(100 / down)
         if self.antenna == 2:
             level /= 20  # 26 dB less without an antenna
         start = time.time()
@@ -176,8 +183,10 @@ class Board:
             iq = []
             for i in range(count, count + FRAME):
                 angle = 2 * math.pi * ((turn * i) % 1)
-                iq += [int(level * math.cos(angle)),
-                       int(level * math.sin(angle))]
+                iq += [int(level * math.cos(angle)) +
+                       random.randint(-noise, noise),
+                       int(level * math.sin(angle)) +
+                       random.randint(-noise, noise)]
             count += FRAME
             sent += FRAME
             with self.lock:
@@ -202,12 +211,15 @@ class Board:
         for part in job[3:]:
             first, last = (int(v) for v in part.split("-"))
             for mhz in range(first, last, 20):
-                level = bytes((mhz // 20 + i) % 200 for i in range(256))
+                level = [(mhz // 20 + i) % 200 for i in range(256)]
+                if self.antenna or self.broken:
+                    # 20 dB less, down to the noise of the receiver
+                    level = [max(v - 40, 60) for v in level]
                 with self.lock:
                     if self.job is not job:
                         return
                     self._write(struct.pack("<4sHBB", b"SWP1", mhz, 45, 0) +
-                                level)
+                                bytes(level))
 
 
 if __name__ == "__main__":

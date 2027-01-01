@@ -602,6 +602,16 @@ int netscan_mhz(void)
 	return net.at;
 }
 
+/* Number of Wi-Fi networks, or of Bluetooth LE devices. */
+int netscan_count(bool ble)
+{
+	int i, n = 0;
+
+	for (i = 0; i < NETS; i++)
+		n += net.list[i].seen && net.list[i].ble == ble;
+	return n;
+}
+
 /* Snapshot of the results. The caller must free it. */
 struct netscan *netscan_copy(void)
 {

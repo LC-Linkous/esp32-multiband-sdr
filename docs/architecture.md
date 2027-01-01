@@ -238,6 +238,7 @@ there.
 | Files | Source |
 |---|---|
 | `health.c`, `health.h` | [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr), `firmware/sdr-xw/main/common/xw_health.c`, by LC Linkous. GPL-3.0-or-later |
+| `src/diagnose.c` | the same, `tools/hw_collect.py` and `web/js/ui/hwcheck.js`, by LC Linkous. Written again in C. GPL-3.0-only |
 | `lines.c`, `lines.h`, sequence in `radio_init()` | the same, `common/burst_serial.c` and `families/c5_c6_c61/receiver.c`. These are modified copies of [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS, commit `3ab3b65`. GPL-3.0-or-later |
 
 Taken from commit `145fe7c` of yet-another-esp32-sdr and changed for this project. **Not taken over:** its receiver, which on the C6 covers

@@ -754,6 +754,7 @@ static void ask_health(void)
 
 	board.restart[0] = 0;
 	board.receiver[0] = 0;
+	board.health[0] = 0;
 	if (!(board.features & FEATURE_HEALTH))
 		return;
 	in_len = 0;
@@ -776,6 +777,10 @@ static void ask_health(void)
 				    sizeof(board.restart));
 			health_text(p, "\"receiver\":\"", board.receiver,
 				    sizeof(board.receiver));
+			snprintf(board.health, sizeof(board.health), "%.*s",
+				 (int)strcspn(p, "\n") -
+					 (int)strlen(HEALTH) + 1,
+				 p + strlen(HEALTH) - 1);
 			return;
 		}
 	}

@@ -358,6 +358,47 @@ def sound(data):
     return array.array("h", data[44:44 + (len(data) - 44) // 2 * 2])
 
 
+def test_diagnose(folder):
+    """The report must tell a good board from one with a dead antenna."""
+    def run(board, answers=""):
+        r = subprocess.run([program, "-d", board.port, "diagnose"],
+                           cwd=folder, input=answers, capture_output=True,
+                           text=True, timeout=150)
+        name = r.stdout.split("Report: ")[-1].split("\n")[0]
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            text = f.read()
+        os.remove(os.path.join(folder, name))
+        return r, text, json.loads(text.split("For programs:\n")[1])
+
+    def failed(text):
+        """The simulated board can be slower than a real one."""
+        return [line for line in text.split("\n") if line.startswith("FAIL")
+                and "samples:" not in line]
+
+    r, text, data = run(Board(xiao=True, carrier=2240e6))
+    check("diagnose: good board", not failed(text)
+          and r.returncode == (data["failed"] > 0) and "antenna onboard: it receives" in text
+          and "The receiver works" in text
+          and data["health"]["receiver"] == "ok"
+          and len(data["sweep"]["ranges"]) == 12, r.stdout)
+    check("diagnose: antenna that is not there",
+          data["antenna U.FL"][0]["verdict"] == "none", data["antenna U.FL"])
+
+    board = Board(xiao=True, carrier=2300e6)
+    board.broken = True  # the antenna makes no difference
+    r, text, data = run(board)
+    check("diagnose: deaf board", r.returncode == 1 and len(failed(text)) == 2
+          and "FAIL  crystal" in text and "FAIL  antenna onboard" in text,
+          r.stdout)
+    r, text, data = run(Board(fault="radio"))
+    check("diagnose: receiver that does not start", r.returncode == 1
+          and "step: radio" in text and "step: radio" in data["problem"]
+          and data["health"]["reset"] == "power-on", r.stdout)
+    r, text, data = run(Board(carrier=2240e6), "n\n")
+    check("diagnose: board without a switch", not failed(text)
+          and "antenna check: left out" in text, r.stdout)
+
+
 def test_audio(folder):
     wav = os.path.join(folder, "a.wav")
     p = start(Board(), "-w", wav, "-t", "2", "2440", "cw")
@@ -420,6 +461,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test_occupancy()
     test_slow_clients()
     test_old_firmware()
+    test_diagnose(tmp)
     test_audio(tmp)
     test_recording(tmp)
 sys.exit(failed > 0)

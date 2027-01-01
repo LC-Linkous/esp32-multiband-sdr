@@ -11,6 +11,9 @@
 # Optional library for DMR voice
 /src/mbelib
 
+# Reports of the diagnostics
+esp32-diagnostics-*.txt
+
 # Raw recordings (-r) and WAV files (-w)
 *.rec
 *.wav

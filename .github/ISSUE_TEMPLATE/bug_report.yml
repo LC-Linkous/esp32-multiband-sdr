@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Common problems are listed in the [installation guide](https://github.com/LC-Linkous/esp32-multiband-sdr/blob/main/docs/firmware-install.md#if-something-goes-wrong).
+        Does it concern the board? Then add the report of `windows\diagnose.bat` or `scripts/diagnose.sh`.
         Nothing received on one frequency? Use the reception report instead.
   - type: dropdown
     id: part

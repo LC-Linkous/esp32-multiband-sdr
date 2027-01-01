@@ -39,6 +39,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
   frees the port, for example to flash the board.
 - *Lock* keeps the mouse from changing the frequency, and *Back* returns to the previous one.
 - Presets of your own, with names.
+- Diagnostics for real boards: `windows\diagnose.bat` and `scripts/diagnose.sh` check the connection, the receiver, all ranges and the antennas,
+  and write a report to send, with a form for it. Taken over from
+  [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr), without the need for Python.
 
 ### Changed
 
@@ -54,6 +57,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - **Reflash:** the host can restart the board over USB, so that the XIAO can be flashed again without its buttons.
 - The page starts with the sections Receiver and Tuning open. This also closes the others once in browsers that have used it before.
 - The status line says in words how the reception is. The numbers are in its tooltip.
+- README: new badges, tag line and screenshot.
 
 ### Fixed
 

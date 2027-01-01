@@ -1,0 +1,49 @@
+name: Board report
+description: Send the report of the diagnostics, whether everything works or not
+title: "Board report: "
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Run `windows\diagnose.bat` on Windows, `scripts/diagnose.sh` on macOS and Linux. It takes 2 to 4 minutes.
+        Reports of boards that work are as useful as those of boards that do not.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Drop the file `esp32-diagnostics-….txt` here, or paste its text. It has levels and counts only, no names and no addresses.
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      placeholder: Seeed XIAO ESP32-C6
+    validations:
+      required: true
+  - type: input
+    id: antenna
+    attributes:
+      label: Antenna
+      description: If you have connected your own, which one?
+      placeholder: on the board
+    validations:
+      required: true
+  - type: dropdown
+    id: place
+    attributes:
+      label: Where was the board?
+      description: The antenna check needs signals. They are weaker in a basement or in the country.
+      options:
+        - In a building, with Wi-Fi nearby
+        - In a building, without Wi-Fi nearby
+        - Outside
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: What did you hear or see on the page? Was the board on a hub, or warm?

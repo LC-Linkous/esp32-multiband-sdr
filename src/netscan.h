@@ -32,6 +32,7 @@ void netscan_forget_levels(void);
 bool netscan_due(double now);
 void netscan_command(int job, double now, struct text *out);
 int netscan_mhz(void);
+int netscan_count(bool ble);
 struct netscan *netscan_copy(void);
 void netscan_json(const struct netscan *net, double now, struct text *out);
 

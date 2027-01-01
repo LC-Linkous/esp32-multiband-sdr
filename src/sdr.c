@@ -30,6 +30,7 @@
 #include "board.h"
 #include "decoders.h"
 #include "demod.h"
+#include "diagnose.h"
 #include "netscan.h"
 #include "packets.h"
 #include "record.h"
@@ -52,6 +53,7 @@
  * @mode: AM ... CW, -1: not given
  * @web: serve the web page
  * @adsb: ADS-B in the terminal
+ * @diagnose: check the board and write a report
  * @seconds: run time, s, 0: unlimited
  * @wav: write audio to this WAV file instead of the audio device, "-": stdout
  * @record: write raw I/Q samples to this file
@@ -65,6 +67,7 @@ struct options {
 	int mode;
 	bool web;
 	bool adsb;
+	bool diagnose;
 	double seconds;
 	const char *wav;
 	const char *record;
@@ -895,6 +898,7 @@ static int print_usage(void)
 	fputs("usage: ./run [options] web [MHZ] [MODE]   user interface in the browser\n"
 	      "       ./run [options] MHZ [MODE]         terminal only\n"
 	      "       ./run [options] adsb               ADS-B at 1090 MHz, experimental\n"
+	      "       ./run diagnose                     check the board, writes a report to send\n"
 	      "       ./run --test                       self-tests, no board required\n"
 	      "MODE: am, fm, nfm, usb, lsb, cw\n"
 	      "MHZ:  363-492, 1800-2934 and 4879-5367 verified;\n"
@@ -1004,6 +1008,9 @@ static bool take_word(const char *word)
 {
 	if (!strcmp(word, "web")) {
 		opt.web = true;
+	} else if (!strcmp(word, "diagnose")) {
+		opt.diagnose = true;
+		opt.mhz = CRYSTAL_MHZ;
 	} else if (!strcmp(word, "adsb")) {
 		opt.adsb = true;
 		opt.mhz = ADSB_KHZ / 1e3;
@@ -1076,6 +1083,8 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN);
 #endif
 	atexit(clean_up);
+	if (opt.diagnose)
+		return diagnose(VERSION);
 	if (!opt.web && !board_find(NULL, corrected_dial(), radio.gain)) {
 		fputs("no board found, check the USB connection and the firmware, see docs/firmware-install.md\n",
 		      stderr);

@@ -47,6 +47,13 @@ $r = Run "esptool.exe --chip esp32c6 image-info $($firmware[0].Name)"
 Check 'flash tool reads the firmware' ($r.Status -eq 0 -and
 	$r.Text -match 'ESP32-C6 Image Header') $r.Text
 
+# Without a board, there must be a report that says so.
+$r = Run 'sdr.exe diagnose'
+$report = @(Get-ChildItem $dir -Filter 'esp32-diagnostics-*.txt')
+Check 'diagnostics without a board' ($r.Status -eq 1 -and $report.Count -eq 1 -and
+	(Get-Content $report[0].FullName -Raw) -match 'FAIL  connection: No board') $r.Text
+$report | Remove-Item
+
 # The command that lists the ports, alone: the script around it waits for keys.
 $line = Get-Content (Join-Path $dir 'flash-board.bat') |
 	Where-Object { $_ -match '^powershell ' }

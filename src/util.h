@@ -12,6 +12,11 @@
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
+/* Set by src/run and scripts/build-windows.sh. */
+#ifndef VERSION
+#define VERSION "built from source"
+#endif
+
 /* Compile-time check of the arguments against the format string. */
 #ifndef __printf
 #if defined(_WIN32) && !defined(__clang__)
