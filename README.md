@@ -48,7 +48,7 @@ work: the firmware uses undocumented registers of the C6.
 | [ESP32-C6-DevKitM-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitm-1/index.html) | 4 MB | on the board | should work, not tested yet |
 
 The original project was developed with one ESP32-C6 board (chip revision v0.2), but does not name the model. Does yours work?
-[Tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose), and we add it here.
+[Tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose), and we'll add it here.
 
 ## Quick start
 
@@ -57,32 +57,62 @@ The original project was developed with one ESP32-C6 board (chip revision v0.2),
 Go to your system: **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#linux)**. The [installation guide](docs/firmware-install.md) explains every step in detail.
 
 ### Windows
-Windows 10 or 11, 64 bit, no WSL needed.
+Windows 10 or 11, 64 bit, no WSL needed. **Suggested: do everything in VS Code if this section makes you hesitate.** It keeps the files and both terminals in one window, and 
+gives you Linux commands such as `ls` and `grep`. It also works without, see the second option in steps 4 and 5.
 
-**1. Install the tools, once.** In PowerShell:
+**1. Install the tools, once.** In PowerShell. Leave out the last line if you do not want VS Code:
 ```powershell
 winget install Espressif.EIM
 winget install MSYS2.MSYS2
+winget install Microsoft.VisualStudioCode
 ```
-Open **ESP-IDF Installation Manager** from the Start menu and install version **v6.1** for **esp32c6** (*Custom Installation*). Then open **MSYS2 UCRT64** from the Start menu and install the compiler:
+Open **ESP-IDF Installation Manager** from the Start menu and install version **v6.1** for **esp32c6** (*Custom Installation*). It also offers to install Git. Then open **MSYS2 UCRT64** from the Start menu and install the compiler:
 ```sh
 pacman -S mingw-w64-ucrt-x86_64-gcc
 ```
 
-**2. Flash the firmware.** Look up the number of the UART port in the **Device Manager** under *Ports (COM & LPT)*. It is the entry that is *not* called `USB Serial Device`. In the installation manager, choose *Open Dashboard* > *Open IDF Terminal*, and use your number in place of `COM5`:
+**2. Download the project.** In a new PowerShell window:
 ```powershell
 mkdir C:\esp
 cd C:\esp
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
-cd esp32-multiband-sdr
-scripts\flash.bat COM5
 ```
 
-**3. Run.** In any terminal, or with a double-click on `start.bat` in the folder `scripts`:
+**3. Set up VS Code, once.** Skip this step if you do not use it.
+1. *File* > *Open Folder*, choose `C:\esp\esp32-multiband-sdr`, and trust the folder.
+2. Press `Ctrl+Shift+X`, search for **ESP-IDF** and install the extension by Espressif Systems.
+3. Press `F1` (or `Ctrl+Shift+P`), run **Preferences: Open Workspace Settings (JSON)**, paste this and save:
+   ```json
+   {
+       "idf.extensionActivationMode": "always",
+       "terminal.integrated.profiles.windows": {
+           "MSYS2 UCRT64": {
+               "path": "cmd.exe",
+               "args": [
+                   "/c",
+                   "C:\\msys64\\msys2_shell.cmd -defterm -here -no-start -ucrt64"
+               ]
+           }
+       }
+   }
+   ```
+   The first setting is needed because the firmware is in a subfolder, where the extension does not look. The second adds the terminal with Linux commands.
+4. Press `F1`, run **Developer: Reload Window**, then **ESP-IDF: Select Current ESP-IDF Version** and choose v6.1.
+
+**4. Flash the firmware.** Look up the number of the UART port in the **Device Manager** under *Ports (COM & LPT)*. It is the entry that is *not* called `USB Serial Device`. Open a terminal with ESP-IDF:
+- **VS Code:** press `F1` and run **ESP-IDF: Open ESP-IDF Terminal**.
+- **Without:** in the installation manager, choose *Open Dashboard* > *Open IDF Terminal*.
+
+In it, with your number in place of `COM5`:
 ```powershell
 cd C:\esp\esp32-multiband-sdr
-scripts\start.bat
+scripts\flash.bat COM5
 ```
+Use this script, not the build and flash buttons of the extension: they expect the firmware in the main folder.
+
+**5. Run.**
+- **VS Code:** open the menu next to the **+** of the terminal panel, choose **MSYS2 UCRT64**, and type `src/run web`.
+- **Without:** double-click `start.bat` in the folder `scripts`, or run `scripts\start.bat` in any terminal.
 
 ### macOS
 **1. Install the tools, once.** With [Homebrew](https://brew.sh/):

@@ -5,6 +5,9 @@
 /src/firmware/sdkconfig
 /src/firmware/sdkconfig.old
 
+# Ready-made firmware, built by scripts/build-firmware.sh
+/build/
+
 # Optional library for DMR voice
 /src/mbelib
 
