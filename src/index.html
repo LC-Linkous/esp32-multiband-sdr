@@ -2738,17 +2738,18 @@ $('wch').onchange = () =>
 	send({khz: 2407e3 + 5e3 * $('wch').value, job: FRAMES});
 
 /*
- * Start or stop a job. ADS-B, frame capture and Remote ID are exclusive. Other
- * jobs are bits and can be combined.
+ * Start or stop a job. ADS-B and frame capture are exclusive. Other jobs are
+ * bits and can be combined. Remote ID is the combination of Wi-Fi and Bluetooth
+ * LE: with both on, each of them can still be switched off separately.
  */
 function toggleJob(j, mhz) {
 	if (!s)
 		return;
 
-	const old = +s.job, alone = [1, FRAMES, DRONES];
+	const old = +s.job, alone = [1, FRAMES];
 	let n;
 
-	if (alone.includes(j))
+	if (alone.includes(j) || j === DRONES)
 		n = old === j && (!mhz || mhz < 3000 === s.khz < 3e6) ? 0 : j;
 	else
 		n = (alone.includes(old) ? 0 : old) ^ j;
