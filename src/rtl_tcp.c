@@ -200,7 +200,7 @@ static void take_command(int cmd, uint32_t v)
 		set_gain(v * 79 / 13.);
 		break;
 	case RTL_PPM:
-		if (abs((int32_t)v) > 200)
+		if ((int32_t)v < -200 || (int32_t)v > 200)
 			break;
 		web.ppm = (int32_t)v;
 		web.changed |= SET_PPM;
@@ -222,6 +222,24 @@ static void set_client(int fd)
 	pthread_mutex_unlock(&rtl.lock);
 }
 
+/*
+ * Web pages can send requests to any local port. Their bytes would be taken for
+ * commands: recognize HTTP and TLS by the first bytes. @b: first command.
+ */
+static bool is_browser(const uint8_t *b)
+{
+	static const char *const methods[] = {
+		"GET ", "POST", "HEAD", "PUT ", "OPTI", "DELE", "PATC", "CONN",
+	};
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(methods); i++) {
+		if (!memcmp(b, methods[i], 4))
+			return true;
+	}
+	return b[0] == 0x16 && b[1] == 3;
+}
+
 /* Serve one client until it disconnects. */
 static void serve(int fd)
 {
@@ -230,6 +248,7 @@ static void serve(int fd)
 		'R', 'T', 'L', '0', 0, 0, 0, 1, 0, 0, 0, 14,
 	};
 	uint8_t b[5];
+	bool first = true;
 
 	net_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);
 	net_option(fd, SOL_SOCKET, SO_KEEPALIVE, 1);
@@ -238,9 +257,13 @@ static void serve(int fd)
 		return;
 
 	set_client(fd);
-	while (net_receive_all(fd, b, sizeof(b)))
+	while (net_receive_all(fd, b, sizeof(b))) {
+		if (first && is_browser(b))
+			break;
+		first = false;
 		take_command(b[0], (uint32_t)b[1] << 24 | b[2] << 16 |
 					   b[3] << 8 | b[4]);
+	}
 	set_client(-1);
 }
 
