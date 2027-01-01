@@ -84,17 +84,25 @@ For example in the terminal of VS Code. You only need [Git](https://git-scm.com/
 ```powershell
 git clone https://github.com/LC-Linkous/esp32-multiband-sdr
 cd esp32-multiband-sdr
-windows\setup.bat
 windows\flash-board.bat
 ```
-`setup.bat` downloads the program, the firmware and the flash tool into the folder `windows`. If you already have the zip file of the release, add its name: `windows\setup.bat C:\Users\me\Downloads\esp32-multiband-sdr-windows-v0.2.0.zip`. `flash-board.bat` lists the ports and asks for one, such as `COM5`.
+It lists the ports and asks for one, such as `COM5`. It worked if it ends with `Done`. Everything for Windows is [in the repository](windows/local/README.md): the program, the firmware and the flash tool.
+
+To choose where the files come from, run `setup.bat` first:
+
+| Command | Takes the files from |
+|---|---|
+| `windows\setup.bat` | the release on GitHub. If there is none, or no connection, from the repository |
+| `windows\setup.bat --local` | the repository, without a download |
+| `windows\setup.bat FILE.zip` | a zip file of a release |
+| `windows\setup.bat FILE.bin` | the repository, but with this firmware |
+
+It shows the full path of everything it uses.
 
 **Windows, without Git or a terminal**
-1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
+1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, use *Code* > *Download ZIP* on the [main page](https://github.com/LC-Linkous/esp32-multiband-sdr), and its folder `windows`.
 2. Right-click it and choose *Extract All*.
 3. Double-click **`flash-board.bat`**. It lists the ports and asks for one, such as `COM5`.
-
-Both ways contain everything, there is nothing else to install. It worked if it ends with `Done`.
 
 **macOS and Linux, in the terminal**
 
@@ -127,7 +135,7 @@ Go to your system: **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#
 Windows 10 or 11, 64 bit. No WSL needed.
 
 - **In an IDE or a terminal:** `windows\run-sdr.bat`, in the folder `esp32-multiband-sdr`.
-- **With the zip file:** double-click **`run-sdr.bat`** in the folder you extracted.
+- **With a zip file:** double-click **`run-sdr.bat`** in the folder you extracted.
 
 This may take a moment, then a window opens in your default browser.
 

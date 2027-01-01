@@ -38,9 +38,9 @@ jobs:
       - run: sh tests/test.sh
       - name: Links between the documents
         run: python3 tests/links.py
-      - name: Checksums of the firmware backups
+      - name: Checksums of the ready-made files
         run: |
-          for sums in src/firmware/bin/*/SHA256SUMS.txt; do
+          for sums in windows/local/SHA256SUMS.txt src/firmware/bin/*/SHA256SUMS.txt; do
             (cd "$(dirname "$sums")" && sha256sum -c SHA256SUMS.txt)
           done
 
@@ -146,10 +146,26 @@ jobs:
         with:
           name: release-files
           path: release
+      # No setup: flash-board.bat and run-sdr.bat do it in a new copy.
+      - name: Set up from the repository
+        shell: cmd
+        run: |
+          call windows\flash-board.bat COM250
+          if not exist windows\sdr.exe exit /b 1
+          exit /b 0
+      - name: Test the files of the repository
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows.ps1
+      - name: Set up without a release, or with it
+        shell: cmd
+        run: |
+          echo.| call windows\setup.bat
+          if not exist windows\esptool.exe exit /b 1
+          exit /b 0
       - name: Set up from the zip file
         shell: cmd
         run: for %%f in (release\*.zip) do call windows\setup.bat %%f
-      - name: Test
+      - name: Test the files of the zip file
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows.ps1
 

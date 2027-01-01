@@ -19,4 +19,4 @@ In PowerShell, compare the output of `Get-FileHash *.bin` with `SHA256SUMS.txt`.
 
 ## Add a version
 
-Copy the `.bin` file of the release here, into a folder with the name of the version, and create the sums with `sha256sum *.bin >SHA256SUMS.txt`. Add a line to the table. Keep the last three versions and delete older ones: Git keeps every file in its history, about 1 MB per version.
+Copy the `.bin` file of the release here, into a folder with the name of the version, and create the sums with `sha256sum *.bin >SHA256SUMS.txt`, or use `scripts/update-local.sh`. Add a line to the table. Keep the last three versions and delete older ones: Git keeps every file in its history, about 1 MB per version.

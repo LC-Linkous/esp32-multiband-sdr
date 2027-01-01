@@ -27,6 +27,8 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - **Reflash:** support for the Seeed XIAO ESP32-C6, now the main board of this fork. The firmware recognizes it and switches its antenna on.
   The page has buttons for the onboard antenna, the U.FL connector and none. Option `-a` does the same.
 - `src/firmware/bin`: backups of the last ready-made firmware files, in case there is no recent release.
+- `windows/local`: the Windows program and the flash tool, so that a copy of the repository works without a release. `setup.bat` uses them
+  if there is no release, or with `--local`, and shows the full paths.
 
 ### Changed
 

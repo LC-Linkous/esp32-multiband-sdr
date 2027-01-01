@@ -6,6 +6,9 @@ title esp32-multiband-sdr: flash the board
 cd /d "%~dp0"
 set "status=1"
 set "port=%~1"
+rem In a copy of the repository, take the files from there.
+set "SDR_AUTO=1"
+if not exist esptool.exe if exist setup.bat call setup.bat --local
 set "file="
 for %%f in (esp32-multiband-sdr-esp32c6-*.bin) do set "file=%%f"
 if not exist esptool.exe goto not_unzipped
@@ -36,7 +39,7 @@ if "%port:~3%"=="" goto bad_port
 for /f "delims=0123456789" %%i in ("%port:~3%") do goto bad_port
 
 echo.
-echo Writing %file%
+echo Writing %~dp0%file%
 echo Do not unplug the board. This takes about a minute.
 echo.
 esptool.exe --chip esp32c6 --port %port% --baud 460800 write-flash 0x0 "%file%"
@@ -52,8 +55,9 @@ echo "%port%" is not a port. It looks like COM5.
 goto end
 
 :not_unzipped
-echo Files are missing. With the zip file: unzip the whole folder first. In a
-echo copy of the repository: run windows\setup.bat first.
+echo Files are missing in:
+echo   %~dp0
+echo With the zip file: unzip the whole folder first.
 goto end
 
 :failed

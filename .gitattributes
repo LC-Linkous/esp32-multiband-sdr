@@ -12,6 +12,9 @@
 *.pdf binary
 # Ready-made firmware
 *.bin binary
+*.exe binary
+# Copies, see windows/local/README.md
+windows/local/** linguist-vendored
 # Raw recordings (-r) and WAV files (-w)
 *.rec binary
 *.wav binary
