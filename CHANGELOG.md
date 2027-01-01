@@ -118,6 +118,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - The page said *Now listening* also if there was no audio output. It now says why there is none.
 - Linux: the sound goes through PipeWire or PulseAudio if possible, so that it uses the output and the volume of the desktop. It also starts later, if
   there was no output at the start.
+- The program says what to do if it is already running. Before, it only said that the address is in use.
 
 ## Start of the fork, 2026-12-31
 

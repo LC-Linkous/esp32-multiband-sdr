@@ -289,6 +289,7 @@ report helps us to help you.
 | `The firmware is newer than this program` | `git pull`, then start again |
 | `cannot open the port: ... in use` | the program is already running, or another one uses 8073. Choose another: `./run -P 8080 web` |
 | `gcc: command not found`, on Windows | wrong terminal: open **MSYS2 UCRT64** |
+| `cannot open port 8073` | the program is already running. Open <http://localhost:8073>, or end it with Ctrl+C in its terminal. On macOS and Linux, if you cannot find it: `pkill -x sdr` |
 | `no sound: …` | the reason follows. On Linux, install `alsa-utils` or `pulseaudio-utils`. The program then starts the sound by itself |
 | no reaction from the board any more | wait a few seconds: the firmware recovers from the one known cause. Otherwise press RESET, as it runs without a watchdog |
 | the page does not open from another computer | on purpose. `-A` allows it, **without a password:** only in a network you trust |

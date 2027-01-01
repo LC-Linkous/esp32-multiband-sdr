@@ -702,9 +702,11 @@ def test_recording(folder):
         busy.bind(("127.0.0.1", port))
         busy.listen()
         p = start(Board(), "-w", "/dev/null", "-r", path, "web")
-        p.communicate(timeout=20)
+        said = p.communicate(timeout=20)[1].decode()
     check("a failed start keeps the recording",
           p.returncode == 1 and os.path.getsize(path) == size)
+    check("a port in use is explained", f"port {port}" in said
+          and "already running" in said, said)
 
 
 with tempfile.TemporaryDirectory() as tmp:

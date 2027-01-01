@@ -443,8 +443,13 @@ static bool page_start(void)
 {
 	web.set = current_settings();
 	web.center = radio.khz;
-	if (!web_start(opt.web_port, opt.everyone))
+	if (!web_start(opt.web_port, opt.everyone)) {
+		fprintf(stderr,
+			"Is the program already running? Then open http://localhost:%d, or end it with\n"
+			"Ctrl+C in its terminal. To start a second one: -P %d -T %d\n",
+			opt.web_port, opt.web_port + 1, opt.rtl_port + 1);
 		return false;
+	}
 	rtl_start(opt.rtl_port, opt.everyone);
 	fprintf(stderr, "http://localhost:%d\n", opt.web_port);
 	open_browser();

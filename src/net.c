@@ -155,7 +155,10 @@ int listen_on(int port, bool everyone, int backlog)
 #endif
 	if (bind(fd, (const struct sockaddr *)&a, sizeof(a)) ||
 	    listen(fd, backlog)) {
-		net_error("cannot open the port");
+		char what[40];
+
+		snprintf(what, sizeof(what), "cannot open port %d", port);
+		net_error(what);
 		net_close(fd);
 		return -1;
 	}
