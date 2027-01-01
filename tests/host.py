@@ -231,16 +231,20 @@ def rtl_connect():
         return s, b"no answer"
 
 
-def receive(s, seconds):
-    """Return: number of bytes."""
+def receive(s, size):
+    """Receive at least @size bytes. Return: their number, less after 60 s."""
     n = 0
-    end_time = time.time() + seconds
-    while time.time() < end_time:
-        n += len(s.recv(65536))
+    end_time = time.time() + 60
+    while n < size and time.time() < end_time:
+        try:
+            n += len(s.recv(65536))
+        except TimeoutError:
+            pass
     return n
 
 
 def test_rtl(board):
+    """The amount of data is given, not the time: the computer can pause."""
     s, hello = rtl_connect()
     check("rtl_tcp: greeting", hello[:4] == b"RTL0", hello)
     s.sendall(struct.pack(">BIBI", 2, 250000, 1, 433450000))
@@ -248,10 +252,10 @@ def test_rtl(board):
     second, greeting = rtl_connect()
     check("rtl_tcp: second client is rejected", greeting == b"", greeting)
     second.close()
-    receive(s, 1)  # until the buffers are in a steady state
+    receive(s, 500000)  # 1 s, until the buffers are in a steady state
     before = board.samples
     begin = time.time()
-    got = receive(s, 3) / 2  # 2 bytes per sample
+    got = receive(s, 1500000) / 2  # 3 s, 2 bytes per sample
     sent = board.samples - before
     speed = sent / RATE / (time.time() - begin)
     # Compared with what the board has sent, because a busy computer can be
