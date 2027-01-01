@@ -59,12 +59,23 @@ Only needed once, and again for a new version. Flashing replaces what was on the
 
 **Plug a USB cable into the port marked UART.** Then choose one way:
 
-**Windows**
-1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). It contains everything, there is nothing to install.
-2. Right-click it and choose *Extract All*.
-3. Double-click **`flash-board.bat`**, and type the port it asks for, such as `COM5`. In a terminal: `.\flash-board.bat COM5`.
+**Windows, in an IDE or a terminal** (suggested)
 
-It worked if it ends with `Done`.
+For example in the terminal of VS Code. You only need [Git](https://git-scm.com/download/win):
+```powershell
+git clone https://github.com/LC-Linkous/esp32-multiband-sdr
+cd esp32-multiband-sdr
+windows\setup.bat
+windows\flash-board.bat
+```
+`setup.bat` downloads the program, the firmware and the flash tool into the folder `windows`. If you already have the zip file of the release, add its name: `windows\setup.bat C:\Users\me\Downloads\esp32-multiband-sdr-windows-v0.1.0.zip`. `flash-board.bat` lists the ports and asks for one, such as `COM5`.
+
+**Windows, without Git or a terminal**
+1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
+2. Right-click it and choose *Extract All*.
+3. Double-click **`flash-board.bat`** and type the port it asks for, such as `COM5`.
+
+Both ways contain everything, there is nothing else to install. It worked if it ends with `Done`.
 
 **macOS and Linux, in the terminal**
 
@@ -94,17 +105,12 @@ It worked if you see `Hash of data verified`.
 Go to your system: **[Windows](#windows)** · **[macOS](#macos)** · **[Linux](#linux)**
 
 #### Windows
-Windows 10 or 11, 64 bit. No WSL needed. In the folder from step 1, double-click **`run-sdr.bat`**. This may take a moment, then a window opens in your default browser.
+Windows 10 or 11, 64 bit. No WSL needed.
 
-**In an IDE or a terminal:** you can do all of this inside a copy of the repository, for example in the terminal of VS Code. You only need [Git](https://git-scm.com/download/win):
-```powershell
-git clone https://github.com/LC-Linkous/esp32-multiband-sdr
-cd esp32-multiband-sdr
-windows\setup.bat          # once: downloads the program, the firmware and the flash tool
-windows\flash-board.bat    # once: cable in the port marked UART
-windows\run-sdr.bat        # cable in the port marked USB
-```
-If you already have the zip file, `windows\setup.bat` takes its name and downloads nothing.
+- **In an IDE or a terminal:** `windows\run-sdr.bat`, in the folder `esp32-multiband-sdr`.
+- **With the zip file:** double-click **`run-sdr.bat`** in the folder you extracted.
+
+This may take a moment, then a window opens in your default browser.
 
 > **Note: this is a ready-made program.** It is the source in `src`, compiled for you, so that you do not need a compiler. It is not signed, so Windows may warn about an unknown publisher: choose *More info* > *Run anyway*. The folder also contains `esptool.exe` by Espressif, which writes the firmware. Some antivirus programs report it by mistake. To check the download, compare it with `SHA256SUMS.txt` of the release. You can also [compile the program yourself](docs/firmware-install.md#compile-the-program-on-windows), for example to change it: `run-sdr.bat` does not use your changes in `src`, `scripts\start.bat` does.
 
