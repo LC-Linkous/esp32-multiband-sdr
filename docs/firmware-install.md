@@ -242,7 +242,7 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 | no reaction from the board any more | press RESET. The firmware runs without a watchdog, so it does not recover by itself |
 | the page does not open from another computer | on purpose. `-A` allows it, **without a password:** only in a network you trust |
 
-`-r FILE` overwrites an existing recording at once, even if the program then fails to start. Use a new name each time.
+`-r FILE` overwrites an existing recording without asking. Use a new name each time.
 
 With several serial devices connected, name the port with `-d` on macOS and Linux. The search sends a command to every `/dev/cu.usbmodem*` or `/dev/ttyACM*` device in turn. On Windows it recognizes the board by its USB ID.
 

@@ -759,18 +759,17 @@ static int run_radio(void)
 {
 	double now;
 
-	if (opt.record && !record_start(opt.record))
+	if (!opt.wav && !sound_start())
 		return 1;
-	if (opt.wav) {
-		if (!wav_start())
-			return 1;
-	} else if (!sound_start()) {
-		return 1;
-	}
-	keys_start();
-	radio.start = seconds_now();
 	if (opt.web && !page_start())
 		return 1;
+	/* Last, because this overwrites existing files. */
+	if (opt.record && !record_start(opt.record))
+		return 1;
+	if (opt.wav && !wav_start())
+		return 1;
+	keys_start();
+	radio.start = seconds_now();
 
 	while (!quit) {
 		if (opt.web) {
