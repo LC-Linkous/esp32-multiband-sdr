@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Builds and tests everything that does not need a board. For a tag such as
-# v0.1.0, it also prepares a release as a draft: nothing is public until
+# v0.2.0, it also prepares a release as a draft: nothing is public until
 # somebody publishes it.
 
 name: Tests

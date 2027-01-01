@@ -29,6 +29,10 @@
  * @pieces: 802.11 frames received by the chip, or raw captures searched
  * @protocol: version reported by the firmware, 0: none, it is too old to do so
  * @build: source version of the firmware, empty if unknown
+ * @features: FEATURE_... of the board
+ * @antenna: ANTENNA_..., selected antenna
+ * @antenna_set: @antenna was chosen by the user
+ * @antenna_force: use the switch even if the board does not report one
  * @other: board_read() has processed data other than samples
  */
 struct board {
@@ -43,6 +47,10 @@ struct board {
 	unsigned int pieces;
 	int protocol;
 	char build[32];
+	int features;
+	int antenna;
+	bool antenna_set;
+	bool antenna_force;
 	bool other;
 };
 
@@ -86,6 +94,8 @@ void board_tune(double khz, int gain);
 void board_retune(void);
 bool board_tuned(void);
 void board_restart_dc(void);
+bool board_has_antennas(void);
+void board_select_antenna(void);
 void job_start(double khz, int gain);
 void job_next(void);
 bool sweep_part(int range, int from, int to, int *a, int *b);

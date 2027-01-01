@@ -1203,12 +1203,29 @@ static bool command_frames(const char *line)
 
 static bool command_version(const char *line)
 {
-	struct version v = { .magic = VERSION_MAGIC, .protocol = PROTOCOL };
+	struct version v = {
+		.magic = VERSION_MAGIC,
+		.protocol = PROTOCOL,
+		.features = antenna_found() ? FEATURE_ANTENNA : 0,
+	};
 
 	if (strcmp(line, "V"))
 		return false;
 	strlcpy(v.build, esp_app_get_description()->version, sizeof(v.build));
 	say(&v, sizeof(v));
+	return true;
+}
+
+/* Works on any board, so that the host can switch if it was not recognized. */
+static bool command_antenna(const char *line)
+{
+	int which;
+
+	if (line[0] != 'B')
+		return false;
+	if (sscanf(line + 1, " %d", &which) == 1 && which >= 0 &&
+	    which < ANTENNAS)
+		antenna_select(which);
 	return true;
 }
 
@@ -1298,9 +1315,7 @@ static const char *read_line(void)
 void app_main(void)
 {
 	usb_replug();
-#ifdef ANTENNA_EXTERNAL
 	antenna_init();
-#endif
 	txq = need(sizeof(*txq));
 	filter_init();
 	sweep_init();
@@ -1314,7 +1329,8 @@ void app_main(void)
 
 		if (debug(line) || command_sweep(line) || command_zoom(line) ||
 		    command_networks(line) || command_frames(line) ||
-		    command_version(line) || command_memory(line))
+		    command_version(line) || command_antenna(line) ||
+		    command_memory(line))
 			continue;
 		command_stream(line);
 	}

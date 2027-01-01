@@ -109,6 +109,48 @@ def test_cut():
               good and "disconnected" not in said, said)
 
 
+def test_antenna():
+    board = Board(xiao=True)
+    p = start(board, "-w", "/dev/null", "web", "2440", "cw")
+    if not wait_for(lambda: state()["board"] and state()["db"] > 50):
+        check("antenna: board found", False, end(p))
+        return
+    now = state()
+    check("antenna: onboard at the start", now["antennas"] and
+          now["antenna"] == 0 and not now["chosen"], board.commands)
+    loud = now["db"]
+    request("/set?antenna=2", True)
+    check("antenna: off", wait_for(lambda: state()["db"] < loud - 15)
+          and board.antenna == 2, state()["db"])
+    request("/set?antenna=1", True)
+    check("antenna: connector", wait_for(
+        lambda: state()["db"] > loud - 3 and board.antenna == 1
+        and state()["antenna"] == 1 and state()["chosen"]), state()["db"])
+    # The selection ends a sweep, which must continue.
+    request("/set?scan=1&from=2400&to=2483", True)
+    wait_for(lambda: json.loads(request("/sweep"))["n"] > 1)
+    request("/set?antenna=0", True)
+    check("antenna: a sweep continues", wait_for(
+        lambda: board.antenna == 0
+        and json.loads(request("/sweep"))["n"] > 2), board.commands)
+    check("antenna is shown in the terminal", "antenna: onboard" in end(p))
+
+    board = Board()
+    p = start(board, "-w", "/dev/null", "web", "2440", "cw")
+    wait_for(lambda: state()["board"])
+    request("/set?antenna=1", True)
+    time.sleep(0.5)
+    check("antenna: nothing is sent to other boards", not state()["antennas"]
+          and not any(c[0] == "B" for c in board.commands), board.commands)
+    end(p)
+    board = Board()
+    p = start(board, "-a", "ufl", "-w", "/dev/null", "web", "2440", "cw")
+    check("antenna: option -a for any board",
+          wait_for(lambda: state()["board"] and state()["antennas"])
+          and board.antenna == 1, board.commands)
+    end(p)
+
+
 def test_occupancy():
     """The lowest cells at 5 GHz are measured like all others."""
     p = start(Board(), "-w", "/dev/null", "web")
@@ -271,6 +313,7 @@ def test_recording(folder):
 with tempfile.TemporaryDirectory() as tmp:
     test_web()
     test_cut()
+    test_antenna()
     test_occupancy()
     test_slow_clients()
     test_old_firmware()

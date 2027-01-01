@@ -9,20 +9,20 @@ Two ways:
 
 **One or two USB ports.** The **Seeed XIAO ESP32-C6** has one, for both. Boards with two are flashed through the port marked **UART**, and receive through the other one, marked **USB**.
 
-**The XIAO needs its own firmware.** Its antenna switch is off until the firmware switches it on. Ready-made, this is a separate file. If you build it yourself, add the board: `scripts\flash.bat COM5 xiao` or `scripts/flash.sh --xiao`. For your own antenna on the small round connector, it is `xiao-external`.
+**The same firmware is for all boards.** It recognizes the XIAO and switches its antenna on.
 
 **Flashing replaces what was on the board.** The hardware is not modified, and you can flash something else later.
 
 ## Ready-made file
 
-For boards with an ESP32-C6 and at least 4 MB of flash. Other ESP32 chips do not work. The files are in the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, or if it is not recent, take one of the [backups](../src/firmware/bin/README.md), which also explain which file is for which board.
+For boards with an ESP32-C6 and at least 4 MB of flash. Other ESP32 chips do not work. The files are in the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, or if it is not recent, take one of the [backups](../src/firmware/bin/README.md).
 
 Follow the [quick start](../README.md#1-flash-the-board): on Windows with `flash-board.bat`, on macOS and Linux with `esptool`, or in the browser.
 
 **With your own `esptool`,** on any system with [Python](https://www.python.org/) and your port in place of `COM5`, for example `/dev/ttyUSB0`. Run it in the folder with the downloaded file, and put the name of that file at the end:
 ```sh
 python -m pip install esptool
-python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.1.0.bin
+python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 esp32-multiband-sdr-esp32c6-v0.2.0.bin
 ```
 On macOS and Linux, write `python3`. Linux may ask for a virtual environment first. `esptool` 4 and older spell the command `write_flash`.
 
@@ -30,12 +30,12 @@ On macOS and Linux, write `python3`. Linux may ask for a virtual environment fir
 
 **Check the download,** if you like. The result must be the line in `SHA256SUMS.txt` of the release:
 ```sh
-sha256sum esp32-multiband-sdr-esp32c6-v0.1.0.bin      # Linux
-shasum -a 256 esp32-multiband-sdr-esp32c6-v0.1.0.bin  # macOS
-Get-FileHash esp32-multiband-sdr-esp32c6-v0.1.0.bin   # PowerShell, prints capital letters
+sha256sum esp32-multiband-sdr-esp32c6-v0.2.0.bin      # Linux
+shasum -a 256 esp32-multiband-sdr-esp32c6-v0.2.0.bin  # macOS
+Get-FileHash esp32-multiband-sdr-esp32c6-v0.2.0.bin   # PowerShell, prints capital letters
 ```
 
-**Where it comes from:** `scripts/build-firmware.sh v0.1.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
+**Where it comes from:** `scripts/build-firmware.sh v0.2.0`, with ESP-IDF 6.1, from the source at the tag of the release. The same source gives the same file, byte for byte, so that you can check this yourself.
 
 Then [start the program](../README.md#2-start-the-program).
 
@@ -69,7 +69,7 @@ The first time takes a while, mostly for downloads. After that, a new firmware t
 
 **You need**
 - **an ESP32-C6 board** with at least 4 MB of flash, see [Boards](../README.md#boards). Other ESP32 chips do not work: the firmware uses undocumented registers of the C6
-- **two USB cables that carry data** (some cables only charge)
+- **a USB cable that carries data** (some cables only charge). Two for boards with two USB ports
 - several GB of free disk space for ESP-IDF, Espressif's toolkit for building ESP32 firmware
 - **ESP-IDF 6.1.** The version matters: the firmware calls functions inside Espressif's radio library that differ between versions
 
@@ -111,10 +111,10 @@ cd esp32-multiband-sdr
 ```powershell
 scripts\flash.bat
 ```
-It lists the ports and asks for one. Type the one **without** the note, here `COM5`. For the XIAO, type the one with the note:
+It lists the ports and asks for one. XIAO: type the one with the note, here `COM6`. Board with two USB ports: type the other one, here `COM5`:
 ```
   Silicon Labs CP210x USB to UART Bridge (COM5)
-  USB Serial Device (COM6)   built-in USB of the chip: for the XIAO only
+  USB Serial Device (COM6)   built-in USB of the chip
 ```
 The first time takes several minutes. **It worked if you see `Done`.**
 
@@ -274,7 +274,7 @@ Start the program again, it rebuilds itself. **Flash again only if it asks for i
 
 | You see | Try |
 |---|---|
-| XIAO: only very strong signals | is it the firmware for the XIAO? The terminal must show `firmware v…-xiao`, or `-xiao-external` with your own antenna |
+| XIAO: only very strong signals | the terminal must show `antenna: onboard`, or `U.FL connector` with your own antenna. Otherwise the board was not recognized: start with `-a onboard` or `-a ufl`, and please tell us |
 | `no board found`, or the page says `No receiver` | connect the native **USB** port as well. On Linux: did you log out after `usermod`? Otherwise name the port: `./run -d COM6 web` |
 | `The firmware is older than this program` | flash again. The program continues, but may not work correctly |
 | `The firmware is newer than this program` | `git pull`, then start again |

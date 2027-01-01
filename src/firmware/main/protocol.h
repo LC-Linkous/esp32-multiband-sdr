@@ -35,20 +35,26 @@
 #define ZOOM_LEVELS 640 /* per narrow segment */
 #define RAW_SAMPLES 16384 /* per raw capture */
 
+/* Parameter of the command B. */
+enum { ANTENNA_ONBOARD, ANTENNA_CONNECTOR, ANTENNA_OFF, ANTENNAS };
+
+/* Flags in struct version. */
+#define FEATURE_ANTENNA 1 /* the board has an antenna switch */
+
 /**
  * struct version - reply to the command V
  * @magic: VERSION_MAGIC
  * @protocol: PROTOCOL of the firmware
- * @zero: unused
+ * @features: FEATURE_..., 0 in firmware from before these existed
  * @build: version of the source, from git describe, terminated by 0
  *
- * This struct must never change, so that all versions can read it. Firmware
+ * The layout of this struct must never change, so that all versions can read it. Firmware
  * without the command V does not reply.
  */
 struct version {
 	uint32_t magic;
 	uint16_t protocol;
-	uint16_t zero;
+	uint16_t features;
 	char build[32];
 };
 

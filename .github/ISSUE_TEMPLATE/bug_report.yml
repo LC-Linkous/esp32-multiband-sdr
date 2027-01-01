@@ -62,7 +62,7 @@ body:
     attributes:
       label: Board and chip revision
       description: esptool prints the revision when flashing. Write "none" if no board is involved.
-      placeholder: ESP32-C6-DevKitC-1, v0.2
+      placeholder: Seeed XIAO ESP32-C6
     validations:
       required: true
   - type: input

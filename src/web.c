@@ -273,7 +273,7 @@ static void send_state(int fd)
 	struct web *w;
 	int i;
 
-	if (!text_alloc(fd, &t, SPECTRUM * 9 + 1200))
+	if (!text_alloc(fd, &t, SPECTRUM * 9 + 1300))
 		return;
 	w = web_copy();
 	if (!w) {
@@ -289,6 +289,9 @@ static void send_state(int fd)
 		 w->lost);
 	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
 		 json_bool(w->match));
+	text_add(&t, ",\"antennas\":%s,\"antenna\":%d,\"chosen\":%s",
+		 json_bool(w->antennas), w->set.antenna,
+		 json_bool(w->antenna_set));
 	text_add(&t, ",\"center\":%.3f", w->center);
 	text_add(&t, ",\"silent\":%s,\"tcp\":%d", json_bool(w->silent), w->tcp);
 	text_add(&t, ",\"pieces\":%u,\"gained\":%d", w->pieces, w->gain_used);
@@ -502,6 +505,7 @@ static const struct order orders[] = {
 	{ "offset", SET_OFFSET, AS_ROUND, -45, 45, PLACE(offset) },
 	{ "hold", SET_HOLD, AS_SWITCH, 0, 1, PLACE(hold) },
 	{ "dc", SET_DC, AS_SWITCH, 0, 1, PLACE(dc) },
+	{ "antenna", SET_ANTENNA, AS_WHOLE, 0, ANTENNAS - 1, PLACE(antenna) },
 	{ "job", SET_JOB, AS_WHOLE, 0, JOB_FRAMES, PLACE(job) },
 	{ "scan", SET_SCAN, AS_SWITCH, 0, 1, PLACE(scan) },
 	{ "from", 0, AS_DOWN, 0, 7400, PLACE(from) },

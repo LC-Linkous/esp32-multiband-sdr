@@ -46,12 +46,26 @@ work: the firmware uses undocumented registers of the C6.
 
 | Board | USB ports | Flash | Antenna | Status |
 |---|---:|---:|---|---|
-| [Seeed XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) | 1 | 4 MB | on the board, or your own on the small round connector. **Needs its own firmware file,** which switches the antenna on | used for this fork, test in progress |
+| **[Seeed XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)** | 1 | 4 MB | on the board, and a U.FL connector for your own. [Selected on the page](#antenna-of-the-xiao) | **main board of this fork,** test in progress |
 | [ESP32-C6-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html) | 2 | 8 MB | on the board. The version with the module WROOM-1U has a connector instead | should work, not tested yet |
 | [ESP32-C6-DevKitM-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitm-1/index.html) | 2 | 4 MB | on the board | should work, not tested yet |
 
-The original project was developed with one ESP32-C6 board (chip revision v0.2), but does not name the model. Does yours work?
+The same firmware file is for all of them.
+
+The original project used one board with two USB ports and chip revision v0.2, but does not name the model. Does yours work?
 [Tell us](https://github.com/LC-Linkous/esp32-multiband-sdr/issues/new/choose), and we add it here.
+
+### Antenna of the XIAO
+
+The XIAO has a switch between its antenna and the connector. On the page, choose under *Receiver* > *Antenna*:
+
+| Setting | Use |
+|---|---|
+| **Onboard** | the antenna on the board, made for 2.4 GHz. Selected at the start |
+| **U.FL** | your own antenna on the small round connector, for example one for 433 MHz. Without an antenna there, you receive very little |
+| **Off** | no antenna, as a check: a signal that stays as strong comes from the board itself, not from the air |
+
+The firmware recognizes the XIAO by itself. On other boards, the setting is hidden.
 
 ## Quick start
 
@@ -73,37 +87,29 @@ cd esp32-multiband-sdr
 windows\setup.bat
 windows\flash-board.bat
 ```
-`setup.bat` downloads the program, the firmware and the flash tool into the folder `windows`. If you already have the zip file of the release, add its name: `windows\setup.bat C:\Users\me\Downloads\esp32-multiband-sdr-windows-v0.1.0.zip`. `flash-board.bat` asks which board you have, lists the ports and asks for one, such as `COM5`.
+`setup.bat` downloads the program, the firmware and the flash tool into the folder `windows`. If you already have the zip file of the release, add its name: `windows\setup.bat C:\Users\me\Downloads\esp32-multiband-sdr-windows-v0.2.0.zip`. `flash-board.bat` lists the ports and asks for one, such as `COM5`.
 
 **Windows, without Git or a terminal**
 1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
 2. Right-click it and choose *Extract All*.
-3. Double-click **`flash-board.bat`**. It asks which board you have and for the port, such as `COM5`.
+3. Double-click **`flash-board.bat`**. It lists the ports and asks for one, such as `COM5`.
 
 Both ways contain everything, there is nothing else to install. It worked if it ends with `Done`.
 
 **macOS and Linux, in the terminal**
 
-Download the `.bin` file for your board:
-
-| Board | File |
-|---|---|
-| XIAO, antenna on the board | `esp32-multiband-sdr-xiao-esp32c6-….bin` |
-| XIAO, own antenna on the connector | `esp32-multiband-sdr-xiao-esp32c6-external-antenna-….bin` |
-| boards with two USB ports | `esp32-multiband-sdr-esp32c6-….bin` |
-
-On Linux, first do the part about `dialout` [below](#linux). Connect only the port for flashing, so that `esptool` finds it by itself, and put the name of your file at the end:
+Download `esp32-multiband-sdr-esp32c6-….bin` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). On Linux, first do the part about `dialout` [below](#linux). Connect only the port for flashing, so that `esptool` finds it by itself:
 ```sh
 python3 -m venv ~/esptool-env
 ~/esptool-env/bin/pip install esptool
-~/esptool-env/bin/esptool --chip esp32c6 write-flash 0x0 ~/Downloads/esp32-multiband-sdr-xiao-esp32c6-v0.1.0.bin
+~/esptool-env/bin/esptool --chip esp32c6 write-flash 0x0 ~/Downloads/esp32-multiband-sdr-esp32c6-*.bin
 ```
 It worked if you see `Hash of data verified`.
 
 <details>
 <summary><b>Any system, in the browser</b> (Chrome or Edge)</summary>
 
-1. Download the `.bin` file for your board, see the table above.
+1. Download the `.bin` file from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
 2. Open <https://espressif.github.io/esptool-js/>, press **Connect** and choose the board. The XIAO is called `USB JTAG/serial debug unit`, the UART port of other boards usually `CP210x` or `CH343`.
 3. **Change *Flash Address* from `0x1000` to `0x0`.** Set *Flash Size* to `keep` if the page offers it.
 4. Choose the file and press **Program**. When it is done, press **Disconnect**.
@@ -196,6 +202,7 @@ does not maintain the original. **All credit for the radio work is his.** This f
 | Flash | build it with ESP-IDF | ready-made file, in the terminal or the browser. Or build it, also on Windows |
 | Start | `./run web` on macOS and Linux | one command, or a double-click on Windows |
 | Firmware too old or too new | not noticed | reported in the terminal and on the page |
+| Seeed XIAO ESP32-C6 | receives very little | supported, with a choice of the antenna |
 | APRS on the map | positions | also objects, items and approximate positions |
 | Tests without a board | self-tests | also a simulated board |
 | Instructions | for users of ESP-IDF | step by step for each system |

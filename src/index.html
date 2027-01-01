@@ -1141,6 +1141,12 @@ details.off summary b {
 				<label for="offset">LO offset</label>
 				<input id="offset" type="range" min="-45" max="45" step="5" title="Local oscillator offset from the tuned frequency">
 				<output id="offsetv"></output>
+				<label id="antennal" for="antenna" hidden>Antenna</label>
+				<div id="antenna" class="seg wide2 fill" role="group" aria-label="Antenna" hidden>
+					<button title="Antenna on the board, made for 2.4 GHz">Onboard</button>
+					<button title="Your own antenna on the small round connector">U.FL</button>
+					<button title="No antenna. A signal that stays comes from the board itself">Off</button>
+				</div>
 			</div>
 			<div class="togs five">
 				<button id="auto" title="Automatic gain control. Release time 10 s">AGC</button>
@@ -1680,6 +1686,40 @@ for (const m of ['AM', 'FM', 'NFM', 'USB', 'LSB', 'CW'])
 		onclick: () => send({mode: m})
 	}));
 
+/*
+ * Antenna switch of the XIAO ESP32-C6: 0 onboard, 1 connector, 2 off. The first
+ * two are remembered, and used again if nothing was selected since the start of
+ * the program.
+ */
+for (const [i, b] of [...$('antenna').children].entries()) {
+	b.onclick = () => {
+		send({antenna: i});
+		try {
+			if (i < 2)
+				localStorage.setItem('antenna', i);
+		} catch {
+			/* Storage can be disabled. */
+		}
+	};
+}
+
+let antennaAsked = false;
+
+function antennaAgain() {
+	let old = null;
+
+	if (antennaAsked || !s.board || !s.antennas)
+		return;
+	antennaAsked = true;
+	try {
+		old = localStorage.getItem('antenna');
+	} catch {
+		/* Storage can be disabled. */
+	}
+	if (old === '1' && !s.chosen)
+		send({antenna: 1});
+}
+
 /* Display of the state */
 
 /* Job: 802.11 frame capture, 2.4 or 5 GHz. JOB_FRAMES in netscan.h. */
@@ -1790,6 +1830,10 @@ function show() {
 	$('dc').checked = !!+s.dc;
 	for (const b of $('modes').children)
 		b.classList.toggle('on', b.textContent === s.mode);
+	$('antenna').hidden = $('antennal').hidden = !s.board || !s.antennas;
+	for (const [i, b] of [...$('antenna').children].entries())
+		b.classList.toggle('on', i === +s.antenna);
+	antennaAgain();
 	/*
 	 * Job 1 is ADS-B. The others are bits: network scans can be combined.
 	 * Remote ID is a fixed combination and has to match exactly. The two
@@ -6050,7 +6094,7 @@ $('search').oninput = $('cat').onchange = $('reach').onchange = build;
 /* Settings made by the page. Outdated replies must not overwrite them. */
 const SETTINGS = [
 	'khz', 'mode', 'gain', 'vol', 'sql', 'mute', 'scan', 'from', 'to',
-	'width', 'job', 'offset', 'hold', 'dc'
+	'width', 'job', 'offset', 'hold', 'dc', 'antenna'
 ];
 
 /* Fill the range menu of the scanner from the first state reply. */

@@ -201,6 +201,21 @@ bool board_tuned(void)
 	return last_tuning != 0;
 }
 
+/* Return: true if the antenna can be selected. */
+bool board_has_antennas(void)
+{
+	return board.features & FEATURE_ANTENNA || board.antenna_force;
+}
+
+/* Use @board.antenna. Ends the current operation. */
+void board_select_antenna(void)
+{
+	if (!board_has_antennas())
+		return;
+	board_command("\nB %d\n", board.antenna);
+	board_retune();
+}
+
 /* 1090 MHz is received through the LO ratio 3/6, with the LO above it. */
 static void adsb_start(int gain)
 {
@@ -493,6 +508,7 @@ static void take_version(const uint8_t *p)
 
 	memcpy(&v, p, sizeof(v));
 	board.protocol = v.protocol;
+	board.features = v.features;
 	snprintf(board.build, sizeof(board.build), "%.*s",
 		 (int)sizeof(v.build) - 1, v.build);
 }
@@ -680,6 +696,7 @@ static void ask_version(void)
 
 	board.protocol = 0;
 	board.build[0] = 0;
+	board.features = 0;
 	in_len = 0;
 	board_send("\nV\n", 3);
 	while (!board.protocol && seconds_now() < end && !quit) {
@@ -699,9 +716,17 @@ static void ask_version(void)
 
 static void tell_version(const char *path)
 {
+	static const char *const antennas[] = {
+		[ANTENNA_ONBOARD] = "onboard",
+		[ANTENNA_CONNECTOR] = "U.FL connector",
+		[ANTENNA_OFF] = "off",
+	};
+
 	fprintf(stderr, "board on %s", path);
 	if (*board.build)
 		fprintf(stderr, ", firmware %s", board.build);
+	if (board_has_antennas())
+		fprintf(stderr, ", antenna: %s", antennas[board.antenna]);
 	fputc('\n', stderr);
 	if (board.protocol < PROTOCOL)
 		fputs("The firmware is older than this program. Flash it again, see docs/firmware-install.md\n",
@@ -720,6 +745,7 @@ static bool try_port(const char *path, double khz, int gain)
 	if (board.fd < 0)
 		return false;
 	ask_version();
+	board_select_antenna();
 	board_retune();
 	board_tune(khz, gain);
 	in_len = 0;

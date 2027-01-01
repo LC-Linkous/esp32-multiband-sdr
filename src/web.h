@@ -32,6 +32,7 @@
  * @offset: LO offset, kHz, see struct board
  * @hold: keep the LO while tuning, see struct board
  * @dc: DC notch enabled
+ * @antenna: ANTENNA_...
  */
 struct settings {
 	double khz;
@@ -51,6 +52,7 @@ struct settings {
 	int offset;
 	int hold;
 	int dc;
+	int antenna;
 };
 
 /* Flags for changed settings. */
@@ -68,6 +70,7 @@ enum {
 	SET_HOLD = 1 << 10,
 	SET_DC = 1 << 11,
 	SET_PPM = 1 << 12,
+	SET_ANTENNA = 1 << 13,
 };
 
 /**
@@ -77,6 +80,8 @@ enum {
  * @ppm: crystal correction set by an rtl_tcp client, ppm
  * @board: a board is connected
  * @match: its firmware has the protocol version of this program
+ * @antennas: the antenna can be selected
+ * @antenna_set: it was chosen by the user, see struct board
  * @cpu: CPU load of the board, percent
  * @gaps: interruptions of the sampling on the board
  * @lost: samples lost in transfer
@@ -100,6 +105,8 @@ struct web {
 	int gain_used;
 	bool board;
 	bool match;
+	bool antennas;
+	bool antenna_set;
 	int cpu;
 	int gaps;
 	unsigned int lost;

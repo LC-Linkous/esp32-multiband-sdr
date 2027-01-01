@@ -26,6 +26,7 @@ Installation is described in the [main README](../README.md#quick-start), the th
 | `-p PPM` | crystal correction | 0 |
 | `-o KHZ` | LO offset from the tuned frequency, -45 to 45 | 25 |
 | `-D` | disable the DC notch | |
+| `-a NAME` | antenna of the XIAO ESP32-C6: `onboard`, `ufl` or `off`. Also for a board that was not recognized | `onboard` |
 | `-w FILE` | write audio to a WAV file, `-` for stdout, without audio output. Volume and mute apply to `-` only | |
 | `-r FILE` | record raw I/Q samples, 25 MB per minute | |
 | `-R FILE` | decode such a recording, no board required; with `-w`: write the DMR voice in it | |
@@ -262,7 +263,7 @@ The settings are defined in `firmware/main/tuning.h`. Frequencies between the ra
   `-p -9.9`.
 - **Range limits:** the lowest 3 MHz of 363-492 MHz and the lowest 10 MHz of 1800-2206 MHz are at the limit of the PLL. Other boards may
   not reach them.
-- **Antenna:** designed for 2.4 GHz. Sensitivity decreases with distance from that band.
+- **Antenna:** the one on the board is designed for 2.4 GHz. Sensitivity decreases with distance from that band.
 
 ## Gain
 
@@ -307,6 +308,7 @@ Kernel coding style, checked with `checkpatch.pl --strict`.
 | `index.html`, `bands.js` | user interface; band plan |
 | `firmware/main/main.c` | capture loop, decimation, AGC, sweeps, USB commands |
 | `firmware/main/radio.c` | PLL, LO divider, gain, low-pass, capture unit |
+| `firmware/main/antenna.c` | antenna switch of the XIAO ESP32-C6 |
 | `firmware/main/nets.c` | 802.11 and Bluetooth LE through the hardware decoders of the chip |
 | `firmware/main/*.h` | `protocol.h`, `tuning.h`, `pulses.h` and `nets.h` are shared with the host program |
 
@@ -323,7 +325,8 @@ operation in progress. All binary data is little endian.
 | `Z <pll below> <pll above> <divider> <gain> <passes> <fine>` | sweep of a narrow span, with the LO below and above it, reversed for negative LO ratios; `fine` 0 or 1 | `ZOM1` |
 | `W <ms> <ms BLE> <MHz>,<pll>,<divider> ...` | receive beacons at these channels, then Bluetooth LE | `PKT1` |
 | `L <MHz>,<pll>,<divider>` | transfer all 802.11 frames of a channel | `PKT1` |
-| `V` | version of the firmware | `VER1` |
+| `B <n>` | antenna of the XIAO ESP32-C6: 0 onboard, 1 connector, 2 off | |
+| `V` | version of the firmware, and whether the board has an antenna switch | `VER1` |
 | `M` | free memory | text |
 | `X` | stop | |
 

@@ -36,11 +36,14 @@ class Board:
     @protocol: version to report, 0: like firmware without the command V
     @cut: bytes of the next frame that are sent when a command ends the stream,
         like the original firmware
+    @xiao: the board has an antenna switch
     """
 
-    def __init__(self, protocol=PROTOCOL, cut=0):
+    def __init__(self, protocol=PROTOCOL, cut=0, xiao=False):
         self.protocol = protocol
         self.cut = cut
+        self.xiao = xiao
+        self.antenna = 0
         self.samples = 0  # sent in listen mode
         self.lock = threading.Lock()  # replies and frames do not mix
         self.commands = []
@@ -87,10 +90,12 @@ class Board:
     def _command(self, line):
         self.commands.append(line)
         if line == "V" and self.protocol:
-            self._write(struct.pack("<4sHH32s", b"VER1", self.protocol, 0,
-                                    b"simulated"))
+            self._write(struct.pack("<4sHH32s", b"VER1", self.protocol,
+                                    int(self.xiao), b"simulated"))
         elif line[0] in "TSW":
             self.job = line.split()
+        elif line[0] == "B":
+            self.antenna = int(line[1:])
         elif line[0] in "NI":
             self._write(b"=0\n")
         elif line == "R80":
@@ -120,6 +125,8 @@ class Board:
         center = lo_ratio(int(job[1]), int(job[2])) + 4e6
         turn = (CARRIER - center) / RATE
         level = AMPLITUDE if abs(turn) < 0.5 else 0
+        if self.antenna == 2:
+            level /= 20  # 26 dB less without an antenna
         start = time.time()
         sent = 0
         while self.job is job and not self.stopped:

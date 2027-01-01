@@ -4,8 +4,8 @@
 # Build the ready-made Windows program of a release, on Linux:
 #
 #	sudo apt install gcc-mingw-w64-x86-64 python3 curl
-#	scripts/build-firmware.sh v0.1.0
-#	scripts/build-windows.sh v0.1.0
+#	scripts/build-firmware.sh v0.2.0
+#	scripts/build-windows.sh v0.2.0
 #
 # The result is a zip file in the folder build, with everything needed to flash
 # the board and to run the program. It requires no installation. To flash, it
@@ -15,14 +15,14 @@ set -e
 
 version=${1-}
 if [ $# != 1 ] || ! [[ $version =~ ^v[0-9][0-9A-Za-z.-]*$ ]]; then
-	echo "usage: scripts/build-windows.sh VERSION, for example v0.1.0" >&2
+	echo "usage: scripts/build-windows.sh VERSION, for example v0.2.0" >&2
 	exit 2
 fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 name=esp32-multiband-sdr-windows-$version
 dir=$root/build/$name
-boards="esp32c6 xiao-esp32c6 xiao-esp32c6-external-antenna"
+firmware=esp32-multiband-sdr-esp32c6-$version.bin
 notices=/usr/share/doc/mingw-w64-x86-64-dev/copyright
 
 # To change the version, download the file, check it and enter its SHA-256.
@@ -30,13 +30,11 @@ esptool=v5.7.0
 esptool_sum=c97911246149141eab535b3a6dd5367cd3c16ba17098bce27ac6af780708c9e9
 esptool_zip=esptool-$esptool-windows-amd64.zip
 
-for board in $boards; do
-	if [ ! -f "$root/build/esp32-multiband-sdr-$board-$version.bin" ]; then
-		echo "The firmware is missing, first run:" \
-			"scripts/build-firmware.sh $version" >&2
-		exit 1
-	fi
-done
+if [ ! -f "$root/build/$firmware" ]; then
+	echo "build/$firmware is missing, first run:" \
+		"scripts/build-firmware.sh $version" >&2
+	exit 1
+fi
 
 if ! grep -q "^set \"version=$version\"" "$root/windows/setup.bat"; then
 	echo "Enter $version in windows/setup.bat as well" >&2
@@ -62,9 +60,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         with open(f"{sys.argv[2]}/{to}", "wb") as f:
             f.write(z.read("esptool-windows-amd64/" + name))
 EOF
-for board in $boards; do
-	cp "esp32-multiband-sdr-$board-$version.bin" "$dir"
-done
+cp "$firmware" "$dir"
 cd "$root"
 
 # Without the time of the build, the same source and compiler give the same file.

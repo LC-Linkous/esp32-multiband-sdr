@@ -6,11 +6,6 @@
 #
 #	scripts/flash.sh
 #	scripts/flash.sh /dev/ttyUSB0
-#	scripts/flash.sh --xiao [PORT]
-#	scripts/flash.sh --xiao-external [PORT]
-#
-# --xiao: Seeed XIAO ESP32-C6, antenna on the board. --xiao-external: the same
-# board, antenna on the connector.
 #
 # On Windows, use flash.bat.
 
@@ -18,21 +13,13 @@ set -e
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-board=
-case ${1-} in
---xiao | --xiao-external)
-	board=${1#--}
-	shift
-	;;
-esac
-
 if [ $# -gt 1 ] || [ "${1#-}" != "${1-}" ]; then
-	echo "usage: scripts/flash.sh [--xiao | --xiao-external] [PORT]" >&2
+	echo "usage: scripts/flash.sh [PORT]" >&2
 	exit 2
 fi
 
-# The built-in USB port of the chip. Boards with two ports are flashed through
-# the other one. The XIAO has only this one.
+# The built-in USB port of the chip. The XIAO has only this one. Boards with two
+# ports are flashed through the other one.
 is_native() {
 	local usb=${SYS_TTY:-/sys/class/tty}/${1##*/}/device/..
 
@@ -47,8 +34,7 @@ find_ports() {
 	ports=()
 	for p in ${PORTS:-/dev/ttyUSB* /dev/ttyACM* /dev/cu.usb* /dev/cu.wch* \
 		/dev/cu.SLAB*}; do
-		[ -e "$p" ] || continue
-		if [ -n "$board" ] || ! is_native "$p"; then
+		if [ -e "$p" ]; then
 			ports+=("$p")
 		fi
 	done
@@ -59,18 +45,22 @@ choose_port() {
 
 	find_ports
 	if [ ${#ports[@]} = 0 ]; then
-		echo "No port found. Connect the UART port of the board with a" \
-			"cable that carries data." >&2
+		echo "No port found. Connect the board with a cable that" \
+			"carries data. If it has two USB ports, use UART." >&2
 		exit 1
 	fi
 	if [ ${#ports[@]} = 1 ]; then
 		port=${ports[0]}
 		return
 	fi
-	echo "Several ports. To find the right one, unplug the UART cable of" \
-		"the board and see which one disappears:"
+	echo "Several ports. XIAO: take the one with the built-in USB of the" \
+		"chip. Board with two USB ports: take the other one."
 	for i in "${!ports[@]}"; do
-		echo "  $((i + 1))) ${ports[i]}"
+		if is_native "${ports[i]}"; then
+			echo "  $((i + 1))) ${ports[i]}   built-in USB of the chip"
+		else
+			echo "  $((i + 1))) ${ports[i]}"
+		fi
 	done
 	read -r -p "Number: " n
 	if ! [[ $n =~ ^[0-9]+$ ]] || [ "$n" -lt 1 ] ||
@@ -95,14 +85,11 @@ if [ ! -w "$port" ]; then
 fi
 
 echo "Flashing the board on $port. This replaces what is on it."
-if ! "$root/src/flash" -DSDR_BOARD="$board" -p "$port"; then
-	[ -z "$board" ] || echo "If this firmware is already on the XIAO: hold B," \
-		"press R, release B, then try again." >&2
+if ! "$root/src/flash" -p "$port"; then
+	echo "If this firmware is already on the XIAO: hold B, press R," \
+		"release B, then try again." >&2
 	exit 1
 fi
 echo
-if [ -n "$board" ]; then
-	echo "Next: unplug the board, plug it in again and run scripts/start.sh"
-else
-	echo "Next: connect the native USB port as well and run scripts/start.sh"
-fi
+echo "Next: unplug the XIAO and plug it in again. On a board with two USB" \
+	"ports, connect the one marked USB. Then run scripts/start.sh"

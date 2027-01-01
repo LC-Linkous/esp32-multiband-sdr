@@ -27,7 +27,7 @@ body:
     id: board
     attributes:
       label: Board, chip revision and antenna
-      placeholder: ESP32-C6-DevKitC-1, v0.2, PCB antenna
+      placeholder: Seeed XIAO ESP32-C6, antenna on the board
     validations:
       required: true
   - type: input

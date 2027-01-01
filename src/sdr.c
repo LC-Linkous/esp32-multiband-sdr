@@ -202,6 +202,7 @@ static struct settings current_settings(void)
 		.offset = lrint(board.offset),
 		.hold = board.hold,
 		.dc = board.dc_off,
+		.antenna = board.antenna,
 	};
 }
 
@@ -244,6 +245,11 @@ static void apply_tuning(const struct settings *s, unsigned int changed)
 		board.dc_off = s->dc;
 		board_restart_dc();
 	}
+	if (changed & SET_ANTENNA) {
+		board.antenna = s->antenna;
+		board.antenna_set = true;
+		board_select_antenna();
+	}
 	if (changed & SET_SCAN) {
 		sweep.on = s->scan;
 		sweep.from = s->from;
@@ -265,7 +271,10 @@ static void order_board(unsigned int changed)
 	const unsigned int tuning = SET_KHZ | SET_MODE | SET_GAIN | SET_PPM |
 				    SET_OFFSET;
 
-	if (sweep.on) {
+	if (changed & SET_ANTENNA) {
+		/* Switching has ended the current operation. */
+		restart();
+	} else if (sweep.on) {
 		if (changed & (SET_SCAN | SET_GAIN))
 			sweep_start(radio.gain, radio.ppm);
 	} else if (board.job) {
@@ -287,6 +296,8 @@ static void publish(void)
 	web.set = current_settings();
 	web.board = board.fd >= 0;
 	web.match = board.protocol == PROTOCOL;
+	web.antennas = board_has_antennas();
+	web.antenna_set = board.antenna_set;
 	web.db = demod_level();
 	web.lost = radio.missing;
 	web.hop = sweep.mhz;
@@ -857,6 +868,7 @@ static int print_usage(void)
 	      "  -p PPM    crystal correction\n"
 	      "  -o KHZ    LO offset from the tuned frequency, -45 to 45 (default 25)\n"
 	      "  -D        disable the DC notch\n"
+	      "  -a NAME   antenna of the XIAO ESP32-C6: onboard (default), ufl or off\n"
 	      "  -w FILE   write audio to a WAV file, - for stdout, without audio output\n"
 	      "  -r FILE   record raw I/Q samples, 25 MB per minute\n"
 	      "  -R FILE   decode such a recording, no board required\n"
@@ -886,6 +898,24 @@ static double number(const char *name, const char *value, double lo, double hi,
 	exit(2);
 }
 
+/* Also for a board that does not report a switch. */
+static bool take_antenna(const char *name)
+{
+	static const char *const names[ANTENNAS] = { "onboard", "ufl", "off" };
+	int i;
+
+	for (i = 0; i < ANTENNAS; i++) {
+		if (strcmp(name, names[i]))
+			continue;
+		board.antenna = i;
+		board.antenna_set = true;
+		board.antenna_force = true;
+		return true;
+	}
+	fprintf(stderr, "-a %s: expected onboard, ufl or off\n", name);
+	exit(2);
+}
+
 /* Parse an option with a value. Return: false if the option is unknown. */
 static bool take_value(char option, const char *value)
 {
@@ -903,6 +933,8 @@ static bool take_value(char option, const char *value)
 	case 'o':
 		board.offset = number(name, value, -45, 45, false);
 		return true;
+	case 'a':
+		return take_antenna(value);
 	case 'w':
 		opt.wav = value;
 		return true;

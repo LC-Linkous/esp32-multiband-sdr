@@ -5,12 +5,12 @@ rem Put the ready-made Windows program, the firmware and the flash tool into
 rem this folder. Needed once after git clone, and again for a new release:
 rem
 rem	windows\setup.bat
-rem	windows\setup.bat C:\Users\me\Downloads\esp32-multiband-sdr-windows-v0.1.0.zip
+rem	windows\setup.bat C:\Users\me\Downloads\esp32-multiband-sdr-windows-v0.2.0.zip
 rem
 rem Without a file, it downloads the version below from GitHub.
 
 setlocal
-set "version=v0.1.0"
+set "version=v0.2.0"
 set "name=esp32-multiband-sdr-windows-%version%.zip"
 set "url=https://github.com/LC-Linkous/esp32-multiband-sdr/releases/download/%version%/%name%"
 set "status=1"

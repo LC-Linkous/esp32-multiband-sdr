@@ -24,7 +24,8 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - `windows/`: scripts to set up, flash and start inside a copy of the repository on Windows, without installing tools.
 - GitHub runs the tests on Linux, macOS and Windows with every change, builds the firmware and the Windows package, and prepares releases
   as drafts.
-- Firmware for the Seeed XIAO ESP32-C6, which switches its antenna on: for the antenna on the board and for an external one.
+- **Reflash:** support for the Seeed XIAO ESP32-C6, now the main board of this fork. The firmware recognizes it and switches its antenna on.
+  The page has buttons for the onboard antenna, the U.FL connector and none. Option `-a` does the same.
 - `src/firmware/bin`: backups of the last ready-made firmware files, in case there is no recent release.
 
 ### Changed

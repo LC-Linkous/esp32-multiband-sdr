@@ -1,47 +1,29 @@
 @echo off
-rem Writes the firmware in this folder to the board. The port and the number of
-rem the board in the list below can be given:
-rem flash-board.bat COM5 2
+rem Writes the firmware in this folder to the board. The port can be given:
+rem flash-board.bat COM5
 setlocal
 title esp32-multiband-sdr: flash the board
 cd /d "%~dp0"
 set "status=1"
 set "port=%~1"
-set "board=%~2"
+set "file="
+for %%f in (esp32-multiband-sdr-esp32c6-*.bin) do set "file=%%f"
 if not exist esptool.exe goto not_unzipped
+if not defined file goto not_unzipped
 
 echo This writes the firmware to the board and replaces what is on it.
 echo It is needed once, and again for a new version.
 echo.
-if defined board goto check_board
-echo Which board is it?
-echo   1  two USB ports, marked UART and USB, such as ESP32-C6-DevKitC-1
-echo   2  Seeed XIAO ESP32-C6, antenna on the board
-echo   3  Seeed XIAO ESP32-C6, own antenna on the small round connector
-echo.
-set /p "board=Type the number and press Enter: "
-echo.
-
-:check_board
-set "pattern="
-if "%board%"=="1" set "pattern=esp32-multiband-sdr-esp32c6-v*.bin"
-if "%board%"=="2" set "pattern=esp32-multiband-sdr-xiao-esp32c6-v*.bin"
-if "%board%"=="3" set "pattern=esp32-multiband-sdr-xiao-esp32c6-external-antenna-v*.bin"
-if not defined pattern goto bad_board
-set "file="
-for %%f in (%pattern%) do set "file=%%f"
-if not defined file goto not_unzipped
 if defined port goto check_port
 
-if "%board%"=="1" echo Plug a USB cable into the port of the board that is marked UART.
-if not "%board%"=="1" echo Plug in the board.
+echo Plug in the board. If it has two USB ports, use the one marked UART.
 pause
 echo.
 echo Ports:
 powershell -NoProfile -Command "Get-CimInstance Win32_PnPEntity | Where-Object Name -match '\(COM\d+\)' | ForEach-Object { if ($_.DeviceID -match 'VID_303A&PID_1001') { '  ' + $_.Name + '   built-in USB of the chip' } else { '  ' + $_.Name } }"
 echo.
-if "%board%"=="1" echo It is the one that is NOT the built-in USB of the chip.
-if not "%board%"=="1" echo It is the one with the built-in USB of the chip.
+echo XIAO: type the one with the built-in USB of the chip.
+echo Board with two USB ports: type the other one.
 echo Nothing in the list? Try another cable, it must carry data. Then start
 echo this file again.
 echo.
@@ -61,12 +43,8 @@ esptool.exe --chip esp32c6 --port %port% --baud 460800 write-flash 0x0 "%file%"
 set "status=%errorlevel%"
 echo.
 if not "%status%"=="0" goto failed
-if "%board%"=="1" echo Done. Now plug a cable into the port marked USB and start run-sdr.bat.
-if not "%board%"=="1" echo Done. Now unplug the board, plug it in again and start run-sdr.bat.
-goto end
-
-:bad_board
-echo "%board%" is not a board. Type 1, 2 or 3.
+echo Done. XIAO: unplug it and plug it in again. Board with two USB ports: plug a
+echo cable into the one marked USB. Then start run-sdr.bat.
 goto end
 
 :bad_port

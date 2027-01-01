@@ -158,11 +158,11 @@ The [modes](#modes) and the [listen mode](#listen-mode) are unchanged. New:
 
 - **`protocol.h`** holds the formats of `SDR1`, `SWP1`, `ZOM1` and `VER1`, and the number `PROTOCOL`. Both sides include this file. A wrong
   size stops the build.
-- **Command `V`:** the board replies with `VER1`, its `PROTOCOL` and the version of the source.
+- **Command `V`:** the board replies with `VER1`: its `PROTOCOL`, the version of the source, and whether it has an antenna switch.
 - **Clean end of a stream:** a command ends listening. The board drops the complete frames that are still queued, but sends the rest of
   the one in progress. The next reply thus starts where the host expects it.
-- **`antenna.c`**, only in the firmware for the XIAO: switches on the supply of its antenna switch and selects the antenna, before the
-  receiver is calibrated. Selected at build time with `SDR_BOARD`.
+- **`antenna.c`** recognizes the Seeed XIAO ESP32-C6 by two resistors on its pins, and then switches its antenna on before the receiver is
+  calibrated. Command `B` selects the antenna. On other boards, these pins are not driven.
 - **Recovery:** interrupts are off while listening, and there is no watchdog. If the capture unit has not filled its memory bank after
   10 ms, normally 0.8 ms, the board leaves the mode and accepts commands again.
 

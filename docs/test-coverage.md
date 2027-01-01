@@ -36,7 +36,7 @@ Every push to `main` and every pull request runs [these tests](https://github.co
 | Linux, gcc and clang | `tests/test.sh`, and the links between the documents with `tests/links.py` |
 | macOS | `tests/test.sh` |
 | Windows, compiled with MSYS2 | `tests/test.sh`, without the simulated board |
-| Firmware | builds the three ready-made firmware files with ESP-IDF 6.1 |
+| Firmware | builds the ready-made firmware file with ESP-IDF 6.1 |
 | Windows package | builds the zip file for Windows |
 | Windows, ready-made package | `windows\setup.bat` with this zip file, then `tests/windows.ps1`: self-tests, flash tool, list of the ports, page |
 
@@ -44,7 +44,7 @@ Every push to `main` and every pull request runs [these tests](https://github.co
 
 The firmware and the zip file of each run can be downloaded at the bottom of its page for 14 days.
 
-**Release:** enter the new version in `windows/setup.bat`, commit, and push a tag with the same name, for example `v0.1.1`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
+**Release:** enter the new version in `windows/setup.bat`, commit, and push a tag with the same name, for example `v0.2.0`. If all jobs pass, the files appear as a *draft* under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). Test the firmware on a board, then publish the draft.
 
 ## The self-tests
 
