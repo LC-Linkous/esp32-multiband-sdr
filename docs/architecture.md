@@ -182,6 +182,7 @@ Two files separate the operating systems from the rest:
 |---|---|---|---|---|
 | `keep.c` | recordings started on the page: WAV and SigMF |
 | `folder.c` | the folder for them |
+| `crystal.c` | the correction of the crystal for each board |
 | `flash.c` | writes the firmware to the board, through the bootloader in the ROM |
 | `regsearch.c` | [search for further LO ratios](register-search.md) |
 | `serial.c` | find, open, read and write the USB port, read the serial number (not on macOS) | by USB ID | tries every `/dev/cu.usbmodem*` | by USB ID |

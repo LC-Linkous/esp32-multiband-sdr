@@ -1,0 +1,1 @@
+558b8c0b7171aaa53491c5491cff79a8e2ad129fb5ade70060c6c74d8f222dba  esp32-multiband-sdr-esp32c6-v0.12.0.bin

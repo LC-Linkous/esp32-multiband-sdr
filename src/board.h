@@ -41,6 +41,7 @@
  * @antenna_set: @antenna was chosen by the user
  * @antenna_force: use the switch even if the board does not report one
  * @problem: why no board was found, without quotes and backslashes, or empty
+ * @busy: share of the time in which the program does not wait for the board
  * @other: board_read() has processed data other than samples
  */
 struct board {
@@ -65,6 +66,7 @@ struct board {
 	bool antenna_set;
 	bool antenna_force;
 	char problem[200];
+	double busy;
 	bool other;
 };
 
@@ -109,6 +111,8 @@ void board_tune(double khz, int gain);
 void board_retune(void);
 bool board_tuned(void);
 void board_restart_dc(void);
+double board_behind(void);
+void board_skip(void);
 bool board_has_antennas(void);
 void board_select_antenna(void);
 void job_start(double khz, int gain);

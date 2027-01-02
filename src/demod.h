@@ -35,6 +35,7 @@ enum { AM, FM, NFM, USB, LSB, CW, MODES };
  * @deemph: state of the FM deemphasis
  * @voice: state of the additional NFM low-pass
  * @squelch: output is muted below this level, dB
+ * @squelch_auto: @squelch follows the noise, see demod_follow_noise()
  * @audio: last demodulated samples, stored twice like @x
  * @resample: polyphase filter, one row per position between two input samples
  * @audio_at: write index into @audio
@@ -56,6 +57,7 @@ struct demod {
 	float deemph;
 	float voice;
 	float squelch;
+	bool squelch_auto;
 	float audio[2 * RESAMPLE_TAPS];
 	float resample[RESAMPLE_STEPS + 1][RESAMPLE_TAPS];
 	int audio_at;
@@ -77,7 +79,8 @@ int mode_by_name(const char *name);
 void demod_init(void);
 void demod_set_mode(int mode);
 void demod_set_width(int width);
-void demod_set_squelch(bool on);
+void demod_set_squelch(int how);
+void demod_follow_noise(float noise);
 float demod_level(void);
 bool demod_sample(float complex s, float *out);
 int demod_test(void);

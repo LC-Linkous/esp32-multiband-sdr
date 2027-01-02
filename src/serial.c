@@ -167,6 +167,21 @@ int serial_read(int fd, void *data, size_t size, int ms)
 	return n;
 }
 
+/* Return: bytes received, but not read yet. */
+size_t serial_waiting(int fd)
+{
+	DWORD errors;
+	COMSTAT now;
+
+	return fd >= 0 && ClearCommError(port, &errors, &now) ? now.cbInQue : 0;
+}
+
+void serial_discard(int fd)
+{
+	if (fd >= 0)
+		PurgeComm(port, PURGE_RXCLEAR);
+}
+
 /* Read the name of a port, for example COM5. */
 static bool port_name(HDEVINFO all, SP_DEVINFO_DATA *dev, char *name)
 {
@@ -456,6 +471,25 @@ int serial_read(int fd, void *data, size_t size, int ms)
 	broken = store.broken;
 	pthread_mutex_unlock(&store.lock);
 	return n ? (int)n : broken ? -1 : 0;
+}
+
+size_t serial_waiting(int fd)
+{
+	size_t n;
+
+	pthread_mutex_lock(&store.lock);
+	n = fd >= 0 ? store.in - store.out : 0;
+	pthread_mutex_unlock(&store.lock);
+	return n;
+}
+
+void serial_discard(int fd)
+{
+	if (fd < 0)
+		return;
+	pthread_mutex_lock(&store.lock);
+	store.out = store.in;
+	pthread_mutex_unlock(&store.lock);
 }
 
 /* USB Serial/JTAG unit of the ESP32 series, the native USB port. */

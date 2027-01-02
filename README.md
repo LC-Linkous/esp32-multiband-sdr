@@ -23,8 +23,8 @@ No soldering, no extra parts. It covers 363 to 7321 MHz, with [gaps](#frequencie
 > **The firmware is based on [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr)** since January 2027: its start, its USB
 > connection and its report of the board's health. The radio part is that of Konrad Beckmann. See [Architecture](docs/architecture.md#code-added-by-this-fork).
 
-> **Status:** experimental. On 1 January 2027, a XIAO ESP32-C6 received its first signals on Windows and Linux: at 2.4 GHz, and a handheld radio at
-> 445, 446 and 449 MHz. Most other functions of this fork have only been tested with a simulated board so far, see
+> **Status:** experimental. On 1 January 2027, a XIAO ESP32-C6 received its first signals on Windows and Linux: Wi-Fi and Bluetooth at 2.4 GHz, phone
+> towers near 2 GHz, and the voice of a handheld radio at 446 MHz. Most decoders have only been tested with a simulated board so far, see
 > [Tested](docs/firmware-install.md#tested). Reports are welcome.
 
 ## What you can receive
@@ -254,6 +254,8 @@ are few results from real boards so far. It has levels and counts only, no names
 
 ### Known issues
 
+- **Loud static while nobody transmits.** This is normal for FM. Press **Auto squelch** in the section *Receiver*: the sound, also in recordings, is then
+  silent until there is a signal.
 - **I hear nothing.** Click the line next to **Mute**, which says *Now listening* or why there is no sound, and choose *in this browser*. The browser
   then plays it, like any other page. Otherwise the program plays it, through the default output of the computer. On Linux, it needs `pulseaudio-utils`
   or `alsa-utils` for this. If it still cannot be heard, it goes to an [output without a loudspeaker](docs/firmware-install.md#if-something-goes-wrong).
@@ -281,11 +283,11 @@ Wi-Fi does:
 | | *below 363* | *FM radio, air traffic, 2 m band* | ***cannot tune*** |
 | 1/6 | **363-492** | military aircraft, 70 cm band, 433 MHz sensors, PMR446, FRS/GMRS | yes, at 433 and 446 MHz. With this fork at 445, 446 and 449 MHz |
 | | *492-713* | *television* | ***cannot tune*** |
-| 2/6 | **713-972** | phone towers, 868 and 915 MHz sensors, LoRa | not yet |
+| 2/6 | **713-972** | phone towers, 868 and 915 MHz sensors, LoRa | not yet, only the crystal of the board |
 | | *972-1071* | *distance measuring of aircraft* | ***cannot tune*** |
-| 3/6 | **1071-1461** | aircraft (ADS-B), 23 cm band, radar, satellite navigation | not yet |
+| 3/6 | **1071-1461** | aircraft (ADS-B), 23 cm band, radar, satellite navigation | not yet, only the crystal of the board |
 | | *1461-1800* | *GPS at 1575 MHz, Inmarsat, Iridium, weather satellites* | ***cannot tune*** |
-| 5/6 | **1800-2206** | phone towers, DECT | yes |
+| 5/6 | **1800-2206** | phone towers, DECT | yes, phone towers near 1950 and 2140 MHz |
 | 6/6 | **2206-2934** | Wi-Fi, Bluetooth, Zigbee, 13 cm band. **The chip is made for this** | yes |
 | 7/6 | **2934-3414** | radar | not yet |
 | 9/6 | **3414-4399** | 5G, aircraft altimeters | not yet |
@@ -306,13 +308,17 @@ ratios exist above 7321 MHz, but are not used. A [search for lower ones](docs/re
 <sub>Measured with a XIAO ESP32-C6 and its onboard antenna, 1 January 2027, 1225 to 2100 MHz. The signals from 1930 to 1990 MHz are probably phone towers. The
 narrow lines every 40 MHz come from the crystal on the board.</sub>
 
-**A handheld radio at 446 MHz,** received with the ratio 1/6:
+**A handheld radio at 446 MHz,** received with the ratio 1/6. The voice could be understood in the recording:
 
 <img src="media/handheld-446.png" width="100%" alt="Spectrum and waterfall around 446 MHz with one strong signal, which is switched on and off">
 
-<sub>Measured with a XIAO ESP32-C6 and its onboard antenna, 1 January 2027. The radio was a short distance away. It was set to 446.000 MHz and appears at 446.002 MHz.
-At 445 and 449 MHz, the difference was the same, 2.0 to 2.5 kHz. This is the error of both crystals together, approx. 5 ppm, see
+<sub>Measured with a XIAO ESP32-C6 and its onboard antenna, 1 January 2027. The radio was a short distance away. It was set to 446.000 MHz and appears at 446.003 MHz.
+At 445 and 449 MHz, the difference was similar, 2.0 to 2.5 kHz. This is the error of both crystals together, approx. 5 ppm, see
 [Crystal error](docs/oscillator-theory.md#7-crystal-error).</sub>
+
+**Is it a signal, or the board?** A thin, steady line at a multiple of 40 MHz, such as 800, 960, 1200 or 1880 MHz, is the crystal of the board. Press
+**Antenna on** at the top, or the key X, to switch the antenna off: what stays comes from the board itself. Signals from outside usually change over time. Phone towers are wide blocks with sharp edges, Wi-Fi is
+short stripes approx. 20 MHz wide, and Bluetooth LE small dots at 2402, 2426 and 2480 MHz.
 
 ### All ranges over time
 
@@ -358,6 +364,8 @@ That project is in turn based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) 
 | Controls at the left | button *Tuner* | *Hide controls* and *Show controls*. Only two sections are open at the start |
 | Type a frequency | in MHz | with or without a unit: `446.00625`, `1.09 GHz`, `433920 kHz` |
 | Accidental tuning | | *Lock* against it, *Back* to the previous frequency |
+| Squelch | fixed threshold | also *Auto squelch*, which follows the noise |
+| Error of the crystal | option `-p` | also *Calibrate*: measures it with a known transmitter, and keeps it for each board |
 | Presets | built in | also your own, with names, in a separate group |
 | Sound | volume and mute | grouped, with the line *Now listening to*, or the reason why there is no sound |
 | Where the sound is played | by the program | by the program or in the browser |

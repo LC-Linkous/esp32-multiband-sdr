@@ -62,9 +62,18 @@ static int spectrum_blocks;
 static float blocks[BLOCKS_KEPT][SPECTRUM];
 static unsigned int block_at;
 
+static float noise = NAN; /* see spectrum_noise() */
+
+/* Return: noise within a width of 1 Hz, dB, NAN if it is not known yet. */
+float spectrum_noise(void)
+{
+	return noise;
+}
+
 /* Discard all samples and spectra, after tuning. */
 void spectrum_reset(void)
 {
+	noise = NAN;
 	spectrum_samples = 0;
 	spectrum_blocks = 0;
 	memset(blocks, 0, sizeof(blocks));
@@ -191,6 +200,14 @@ void spectrum_feed(const int16_t iq[][2], int n)
 			web.spec[i] =
 				10 * log10f(sum[i] / SPECTRUM_MEAN + .000001f);
 		pthread_mutex_unlock(&web_lock);
+
+		/*
+		 * Most bins contain noise only: take the median. The window
+		 * makes them 1.5 times as wide.
+		 */
+		qsort(sum, SPECTRUM, sizeof(*sum), compare_power);
+		noise = 10 * log10f(sum[SPECTRUM / 2] / SPECTRUM_MEAN + 1e-6f) -
+			10 * log10f(1.5f * FS / SPECTRUM);
 	}
 }
 
@@ -281,7 +298,7 @@ static void settings_json(const struct settings *s, struct text *t)
 	text_add(t, ",\"hold\":%d,\"dc\":%d,\"job\":%d,\"scan\":%d", s->hold,
 		 s->dc, s->job, s->scan);
 	text_add(t, ",\"from\":%d,\"to\":%d", s->from, s->to);
-	text_add(t, ",\"speaker\":%d", s->speaker);
+	text_add(t, ",\"speaker\":%d,\"ppm\":%d", s->speaker, s->ppm);
 	text_add(t, ",\"wmin\":%d,\"wmax\":%d", width_limits[s->mode].min,
 		 width_limits[s->mode].max);
 }
@@ -308,7 +325,9 @@ static void send_state(int fd)
 		 isfinite(w->db) ? w->db : -90);
 	text_add(&t, ",\"cpu\":%d,\"gaps\":%d,\"lost\":%u", w->cpu, w->gaps,
 		 w->lost);
-	text_add(&t, ",\"unsent\":%u", w->unsent);
+	text_add(&t, ",\"unsent\":%u,\"skipped\":%u", w->unsent, w->skipped);
+	text_add(&t, ",\"quiet\":%s", json_bool(w->quiet));
+	text_add(&t, ",\"busy\":%.2f,\"behind\":%.2f", w->busy, w->behind);
 	text_add(&t, ",\"board\":%s,\"match\":%s", json_bool(w->board),
 		 json_bool(w->match));
 	text_add(&t, ",\"problem\":\"%s\"", w->board ? "" : w->problem);
@@ -540,13 +559,14 @@ static const struct order orders[] = {
 	{ "mode", SET_MODE, AS_MODE, 0, 0, PLACE(mode) },
 	{ "gain", SET_GAIN, AS_WHOLE, -1, 79, PLACE(gain) },
 	{ "vol", SET_VOL, AS_ROUND, 0, 200, PLACE(vol) },
-	{ "sql", SET_SQL, AS_SWITCH, 0, 1, PLACE(sql) },
+	{ "sql", SET_SQL, AS_WHOLE, 0, 2, PLACE(sql) },
 	{ "mute", SET_MUTE, AS_SWITCH, 0, 1, PLACE(mute) },
 	{ "width", SET_WIDTH, AS_ROUND, 50, 40000, PLACE(width) },
 	{ "offset", SET_OFFSET, AS_ROUND, -45, 45, PLACE(offset) },
 	{ "hold", SET_HOLD, AS_SWITCH, 0, 1, PLACE(hold) },
 	{ "dc", SET_DC, AS_SWITCH, 0, 1, PLACE(dc) },
 	{ "antenna", SET_ANTENNA, AS_WHOLE, 0, ANTENNAS - 1, PLACE(antenna) },
+	{ "ppm", SET_CRYSTAL, AS_ROUND, -20000, 20000, PLACE(ppm) },
 	{ "speaker", SET_SPEAKER, AS_SWITCH, 0, 1, PLACE(speaker) },
 	{ "job", SET_JOB, AS_WHOLE, 0, JOB_FRAMES, PLACE(job) },
 	{ "scan", SET_SCAN, AS_SWITCH, 0, 1, PLACE(scan) },

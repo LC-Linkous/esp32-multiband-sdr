@@ -304,6 +304,7 @@ Kernel coding style, checked with `checkpatch.pl --strict`.
 | `packets.c`, `record.c` | packet log; raw recordings |
 | `keep.c` | recordings started on the page |
 | `folder.c` | the folder for them |
+| `crystal.c` | the correction of the crystal for each board |
 | `diagnose.c` | checks of a real board, report |
 | `flash.c` | writes the firmware to the board, `./run flash` |
 | `regsearch.c` | search for further LO ratios, `./run registers` |

@@ -60,6 +60,10 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - README: table of all frequencies that the chip can tune to, with the gaps.
 - README: first reception of a handheld radio with the ratio 1/6, at 445, 446 and 449 MHz.
 - The sound can be played in the browser instead of by the program: click the line next to *Mute*.
+- README: how to tell signals from lines of the board itself, and what was received.
+- *Auto squelch*: silent until there is a signal, without a threshold to set.
+- *Calibrate*: corrects the error of the crystal with a transmitter of which you know the frequency. Kept for each board.
+- A button at the top switches the antenna of the XIAO off and on again, to see what comes from the board itself.
 
 ### Changed
 
@@ -125,6 +129,9 @@ Entries marked **Reflash** require writing the firmware to the board again.
 - Linux and macOS: samples were lost if the program was held up for a moment. They are now read separately and stored. The status line says whether
   the board could not send them, or whether they were lost later.
 - The status line in a narrow terminal began a new line with every update.
+- The display and the sound were late after the program had been held up. It now continues with the present, and the tooltip of the status line has the
+  delay and the load of the computer. Nothing is skipped while you record.
+- Wide view: single stripes that fill exactly 20 MHz, a disturbance in the chip, are left out.
 
 ## Start of the fork, 2026-12-31
 

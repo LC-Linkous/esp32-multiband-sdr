@@ -472,6 +472,14 @@ footer {
 	line-height: 1.2;
 }
 
+#calf p {
+	margin: 4px 0;
+}
+
+#calf .togs {
+	margin: 6px 0;
+}
+
 #mute {
 	flex: none;
 	width: 64px;
@@ -1352,7 +1360,7 @@ details.off summary b {
 	opacity: .45;
 }
 
-@media (max-width: 1440px) {
+@media (max-width: 1580px) {
 	#bar {
 		flex-wrap: wrap;
 	}
@@ -1467,6 +1475,7 @@ details.off summary b {
 		<span id="unit">MHz</span>
 		<button id="back" title="Previous frequency (B)" disabled>Back</button>
 		<button id="lock" title="Lock the frequency: the mouse does not change it in the spectrum, the waterfall and the band display (K)">Lock</button>
+		<button id="ant" title="Switch the antenna off and on: what stays comes from the board itself (X)" hidden>Antenna on</button>
 		<span class="pop">
 			<button id="star" title="Your own presets">&#9734; Save</button>
 			<form id="naming" class="menu" hidden>
@@ -1559,13 +1568,31 @@ details.off summary b {
 					<button title="No antenna. A signal that stays comes from the board itself">Off</button>
 				</div>
 			</div>
-			<div class="togs five">
+			<div class="togs three">
 				<button id="auto" title="Automatic gain control. Release time 10 s">AGC</button>
-				<button id="sql" title="Squelch. Threshold is set 6 dB above the present level">Squelch</button>
+				<button id="sql" title="Squelch. Threshold is set 6 dB above the present level: press it while nobody transmits">Squelch</button>
+				<button id="sqa" title="Squelch that follows the noise by itself. Silent until there is a signal">Auto squelch</button>
 				<label title="Keep the LO also when tuning with the dial, within the captured bandwidth"><input type="checkbox" id="hold">LO hold</label>
 				<label title="DC offset removal, 30 Hz notch at the LO frequency"><input type="checkbox" id="dc">DC block</label>
 				<label title="Select the demodulator from the band plan when tuning"><input type="checkbox" id="auto_mode" checked>Auto demod</label>
 			</div>
+			<div class="set">
+				<span>Crystal</span>
+				<button id="cal" aria-expanded="false" title="Correct the error of the crystal of this board">Calibrate</button>
+				<output id="ppm"></output>
+			</div>
+			<form id="calf" hidden>
+				<p class="dim">Tune to a transmitter of which you know the exact frequency, for example a handheld radio. Keep it transmitting, without speaking.</p>
+				<div class="row">
+					<label for="calmhz">It sends at</label>
+					<input id="calmhz" class="grow" inputmode="decimal" autocomplete="off"> MHz
+				</div>
+				<div class="togs two">
+					<button id="calgo">Correct</button>
+					<button id="calno" type="button">No correction</button>
+				</div>
+				<div id="calsays" role="status"></div>
+			</form>
 			<button id="fake" title="Shifts the LO and classifies the signals in view as valid or spurious (I)">Spurious signal test</button>
 			<div id="verdict" role="status"></div>
 		</div>
@@ -1772,6 +1799,8 @@ details.off summary b {
 				<dd>previous frequency, lock the frequency</dd>
 				<dt><kbd>i</kbd></dt>
 				<dd>spurious signal test</dd>
+				<dt><kbd>x</kbd></dt>
+				<dd>antenna off and on</dd>
 			</dl>
 		</div>
 	</details>
@@ -2158,6 +2187,98 @@ for (const [i, b] of [...$('antenna').children].entries()) {
 		}
 	};
 }
+
+/* Off, and back to the one that was used before. */
+let antennaLast = 0;
+
+$('ant').onclick = () => {
+	if (!s?.antennas)
+		return;
+	if (+s.antenna < 2)
+		antennaLast = +s.antenna;
+	send({antenna: +s.antenna === 2 ? antennaLast : 2});
+};
+
+/* Calibration: compare a received carrier with its true frequency. */
+
+function calSays(text, bad) {
+	$('calsays').textContent = text;
+	$('calsays').style.color = bad ? 'var(--bad)' : '';
+}
+
+$('cal').onclick = () => {
+	$('calf').hidden = !$('calf').hidden;
+	$('cal').setAttribute('aria-expanded', !$('calf').hidden);
+	calSays('');
+	if (!$('calf').hidden) {
+		/* The channels of most radios are multiples of 12.5 kHz. */
+		$('calmhz').value = +(Math.round(s.khz / 12.5) * .0125).toFixed(4);
+		$('calmhz').select();
+	}
+};
+
+/* Return: [frequency in kHz, SNR in dB] of the signal near the dial. */
+async function carrier() {
+	const sum = new Float64Array(s.spec.length), center = s.center;
+
+	for (let i = 0; i < 12; i++) {
+		await new Promise(f => setTimeout(f, 110));
+		if (!s.board || s.center !== center || +s.scan || +s.job)
+			return [0, 0];
+		s.spec.forEach((v, k) => {
+			sum[k] += 10 ** (v / 10);
+		});
+	}
+	const n = sum.length, khz = k => center - 50 + k / n * 100,
+	      noise = [...sum].sort((a, b) => a - b)[n >> 1];
+	let top = -1, p = 0, at = 0;
+
+	sum.forEach((v, k) => {
+		if (Math.abs(khz(k) - s.khz) < 10 && (top < 0 || v > sum[top]))
+			top = k;
+	});
+	if (top < 0)
+		return [0, 0];
+	/* Center of the signal: it can be wider than one line. */
+	sum.forEach((v, k) => {
+		if (Math.abs(k - top) <= 15 && v > sum[top] / 100) {
+			p += v;
+			at += v * khz(k);
+		}
+	});
+	return [at / p, 10 * Math.log10(sum[top] / noise)];
+}
+
+$('calf').onsubmit = async e => {
+	e.preventDefault();
+	const want = +$('calmhz').value.trim().replace(',', '.') * 1e3;
+
+	if (!s?.board || !(want > 0)) {
+		calSays('Enter the frequency in MHz, for example 446.000.', true);
+		return;
+	}
+	if (Math.abs(want / 4e4 - Math.round(want / 4e4)) * 4e4 < 20) {
+		calSays('This is a line of the crystal itself, which has the same error. Use a signal from outside.', true);
+		return;
+	}
+	calSays('Measuring...');
+	const [khz, db] = await carrier(), old = s.ppm / 100,
+	      raw = s.center * (1 - old / 1e6),
+	      ppm = 1e6 * (1 - raw / (want - (khz - s.center)));
+
+	if (db < 15)
+		calSays('No signal near the dial. Keep it transmitting, and tune to it.', true);
+	else if (Math.abs(ppm) > 40)
+		calSays(`The signal is at ${(khz / 1e3).toFixed(4)} MHz, too far away for an error of the crystal. Is the frequency right?`, true);
+	else {
+		send({ppm: Math.round(ppm * 100)});
+		calSays(`It was at ${(khz / 1e3).toFixed(4)} MHz. Corrected, and kept for this board.`);
+	}
+};
+$('calno').onclick = () => {
+	send({ppm: 0});
+	calSays('No correction.');
+};
 
 let antennaAsked = false;
 
@@ -2700,7 +2821,10 @@ function losing() {
 /* The same with numbers, as a tooltip. */
 const statusNumbers = () => !s.board ? '' :
 	`Level ${(s.db - FULL).toFixed(0)} dBFS, SNR ${snr.toFixed(0)} dB, ` +
-	`CPU of the board ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}`;
+	`CPU of the board ${s.cpu}%, gaps ${s.gaps}, lost ${s.lost}` +
+	(s.lost ? `, of which ${s.unsent} were not fetched from the board in time ` +
+		`and ${s.skipped} skipped to keep up` : '') +
+	`. This computer: ${(s.busy * 100).toFixed(0)}% busy, ${s.behind.toFixed(1)} s behind`;
 
 /* Update the digits. Leading zeros are dimmed. */
 function showDial() {
@@ -2862,9 +2986,9 @@ function showHear() {
 		   +s.mute ? 'Muted' :
 		   !+s.vol ? 'No sound: the volume is 0' : '';
 
-	$('hear').textContent = (no ||
-		`Now listening to ${mhzText(s.khz)} MHz`) + ' \u25be';
-	$('hear').classList.toggle('on', !no);
+	$('hear').textContent = (no || (s.quiet ? 'Waiting for a signal' :
+		`Now listening to ${mhzText(s.khz)} MHz`)) + ' \u25be';
+	$('hear').classList.toggle('on', !no && !s.quiet);
 	$('hear').classList.toggle('bad', !sound && !!s.deaf);
 	$('mute').textContent = +s.mute ? 'Unmute' : 'Mute';
 }
@@ -2882,7 +3006,12 @@ function show() {
 	on('wide', wideOn());
 	on('auto', s.gain < 0);
 	on('mute', +s.mute);
-	on('sql', +s.sql);
+	on('sql', +s.sql === 1);
+	on('sqa', +s.sql === 2);
+	$('ppm').textContent = (s.ppm / 100).toFixed(1) + ' ppm';
+	$('ant').hidden = !s.board || !s.antennas;
+	$('ant').textContent = 'Antenna ' + (+s.antenna === 2 ? 'off' : 'on');
+	on('ant', +s.antenna === 2);
 	on('scan', +s.scan && !wideOn());
 	on('autoscan', auto_);
 	$('dc').checked = !!+s.dc;
@@ -3876,7 +4005,8 @@ $('hold').onchange = () => saved();
 $('auto').onclick = () => send({gain: s.gain < 0 ? +$('gain').value : -1});
 $('vol').oninput = e => send({vol: +e.target.value, mute: 0});
 $('mute').onclick = () => send({mute: +s.mute ? 0 : 1});
-$('sql').onclick = () => send({sql: +s.sql ? 0 : 1});
+$('sql').onclick = () => send({sql: +s.sql === 1 ? 0 : 1});
+$('sqa').onclick = () => send({sql: +s.sql === 2 ? 0 : 2});
 
 /*
  * Release the focus after use of a control with the pointer, as the keyboard
@@ -3909,6 +4039,7 @@ const KEYS = {
 	b: () => $('back').click(),
 	k: () => $('lock').click(),
 	i: () => $('fake').click(),
+	x: () => $('ant').click(),
 	p: () => $('packs').click(),
 	v: () => $('fallon').click(),
 	t: () => $('sideon').click(),
@@ -7481,7 +7612,8 @@ $('search').oninput = $('cat').onchange = $('reach').onchange = build;
 /* Settings made by the page. Outdated replies must not overwrite them. */
 const SETTINGS = [
 	'khz', 'mode', 'gain', 'vol', 'sql', 'mute', 'scan', 'from', 'to',
-	'width', 'job', 'offset', 'hold', 'dc', 'antenna', 'speaker'
+	'width', 'job', 'offset', 'hold', 'dc', 'antenna', 'speaker',
+	'ppm'
 ];
 
 /* Fill the range menu of the scanner from the first state reply. */

@@ -134,11 +134,36 @@ void demod_set_mode(int mode)
 
 /**
  * demod_set_squelch() - enable or disable the squelch
- * @on: true: set the threshold 6 dB above the present level. false: disable
+ * @how: 0: off, 1: set the threshold 6 dB above the present level, 2: automatic
  */
-void demod_set_squelch(bool on)
+void demod_set_squelch(int how)
 {
-	demod.squelch = on ? demod_level() + 6 : SQUELCH_OFF;
+	demod.squelch_auto = how == 2;
+	/* Automatic: closed until the noise is known. */
+	demod.squelch = how == 2 ? 200 :
+			how == 1 ? demod_level() + 6 :
+				   SQUELCH_OFF;
+}
+
+/* Differences to the noise, dB, at which the automatic squelch changes. */
+#define NOISE_OPEN 8
+#define NOISE_CLOSE 4
+
+/**
+ * demod_follow_noise() - set the threshold of the automatic squelch
+ * @noise: noise within a width of 1 Hz, dB. Not finite: unknown
+ *
+ * To be called after each change of @noise.
+ */
+void demod_follow_noise(float noise)
+{
+	bool open;
+
+	if (!demod.squelch_auto || !isfinite(noise))
+		return;
+	open = demod_level() >= demod.squelch;
+	demod.squelch = noise + 10 * log10f(demod.width) +
+			(open ? NOISE_CLOSE : NOISE_OPEN);
 }
 
 /* Signal power within the channel filter, dB relative to 1 LSB. */

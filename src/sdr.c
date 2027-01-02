@@ -30,6 +30,7 @@
 #include "adsb.h"
 #include "audio.h"
 #include "board.h"
+#include "crystal.h"
 #include "decoders.h"
 #include "demod.h"
 #include "diagnose.h"
@@ -92,6 +93,7 @@ struct options {
  * struct radio - state of the main loop
  * @khz: tuned frequency, kHz
  * @ppm: crystal error, ppm, positive: frequency too high
+ * @ppm_given: from the command line, not from crystal.txt
  * @gain: gain index, 0 to GAIN_MAX, -1: automatic
  * @step: tuning step of the arrow keys, index into steps_khz
  * @start: start time of the loop, s, see seconds_now()
@@ -104,6 +106,7 @@ struct options {
  * @gone: terminated because the board was disconnected
  * @expect: expected sample count of the next frame, 0: unknown
  * @missing: samples lost in transfer
+ * @skipped: those of them that the program skipped, as it was too slow
  * @unsent: those of them that the board could not send, as nobody read them
  * @unsent_count: @lost of the last frame
  * @load_max: maximum CPU load of the board, percent
@@ -115,6 +118,7 @@ struct options {
 struct radio {
 	double khz;
 	double ppm;
+	bool ppm_given;
 	int gain;
 	int step;
 	double start;
@@ -127,6 +131,7 @@ struct radio {
 	bool gone;
 	uint32_t expect;
 	uint32_t missing;
+	uint32_t skipped;
 	uint32_t unsent;
 	uint8_t unsent_count;
 	int load_max;
@@ -209,7 +214,9 @@ static struct settings current_settings(void)
 		.mode = demod.mode,
 		.gain = radio.gain,
 		.vol = lround(audio.volume * 100),
-		.sql = demod.squelch > SQUELCH_OFF,
+		.sql = demod.squelch_auto	     ? 2 :
+		       demod.squelch > SQUELCH_OFF ? 1 :
+						     0,
 		.scan = sweep.on,
 		.from = sweep.from,
 		.to = sweep.to,
@@ -223,6 +230,7 @@ static struct settings current_settings(void)
 		.hold = board.hold,
 		.dc = board.dc_off,
 		.antenna = board.antenna,
+		.ppm = lround(radio.ppm * 100),
 		.speaker = !audio.off,
 	};
 }
@@ -257,6 +265,12 @@ static void apply_tuning(const struct settings *s, unsigned int changed)
 		radio.gain = s->gain;
 	if (changed & SET_PPM)
 		radio.ppm = web.ppm;
+	if (changed & SET_CRYSTAL) {
+		radio.ppm = s->ppm / 100.;
+		if (!crystal_save(web_program_dir(), board.port.id, radio.ppm))
+			fputs("\ncannot write crystal.txt, the correction is lost at the end\n",
+			      stderr);
+	}
 	if (changed & SET_OFFSET) {
 		board.offset = s->offset;
 		/* Moves the LO even if @board.hold is set. */
@@ -292,7 +306,7 @@ static void apply_tuning(const struct settings *s, unsigned int changed)
 static void order_board(unsigned int changed)
 {
 	const unsigned int tuning = SET_KHZ | SET_MODE | SET_GAIN | SET_PPM |
-				    SET_OFFSET;
+				    SET_CRYSTAL | SET_OFFSET;
 
 	if (changed & SET_ANTENNA) {
 		/* Switching has ended the current operation. */
@@ -332,9 +346,13 @@ static void publish(void)
 	web.db = demod_level();
 	web.lost = radio.missing;
 	web.unsent = radio.unsent;
+	web.skipped = radio.skipped;
+	web.busy = board.busy;
+	web.behind = board_behind();
 	web.hop = sweep.mhz;
 	web.zoomed = sweep.center / (1 - radio.ppm / 1e6);
 	web.silent = board.silent;
+	web.quiet = demod_level() < demod.squelch;
 	web.pieces = board.pieces;
 	web.tcp = rtl_connected;
 	web.sound_problem = radio.wav ? "it goes to a file" : audio.problem;
@@ -421,11 +439,17 @@ static void serve_page(double now)
 /* The web page also runs without a board, the search is repeated every 1 s. */
 static void look_for_board(void)
 {
+	double before;
+
 	if (board_find(*radio.wanted ? radio.wanted : NULL, corrected_dial(),
 		       radio.gain)) {
 		radio.expect = 0;
 		radio.silent = 0;
-		if (sweep.on || board.job)
+		before = radio.ppm;
+		if (!radio.ppm_given)
+			radio.ppm = crystal_load(web_program_dir(),
+						 board.port.id);
+		if (sweep.on || board.job || radio.ppm != before)
 			restart();
 	}
 	radio.searched = seconds_now() - radio.start;
@@ -637,19 +661,39 @@ static bool board_silent(void)
 	return true;
 }
 
+/*
+ * If the program is too slow, or was held up, continue with the present instead
+ * of showing the past. Recordings have to be complete, though.
+ */
+#define BEHIND_MAX .5 /* s */
+
+static bool skip_old(void)
+{
+	if (!opt.web || opt.record || (radio.wav && radio.wav != stdout) ||
+	    keep_status(KEEP_SOUND).on || keep_status(KEEP_IQ).on ||
+	    board.settling || board_behind() < BEHIND_MAX)
+		return false;
+	board_skip();
+	return true;
+}
+
 static void count_lost(const struct frame *f)
 {
+	static bool skipped;
 	const uint32_t jump = f->count - radio.expect;
 
-	/* A jump of 1 s or more is a restart of the board, not a loss. */
+	/* Otherwise, a jump of 1 s or more is a restart of the board. */
 	if (board.settling)
 		board.settling--;
-	else if (radio.expect && jump < FS) {
+	else if (radio.expect && jump < (skipped ? 20 * FS : FS)) {
 		radio.missing += jump;
+		if (skipped)
+			radio.skipped += jump;
 		radio.unsent += (uint8_t)(f->lost - radio.unsent_count) * FRAME;
 	}
 	radio.unsent_count = f->lost;
 	radio.expect = f->count + FRAME;
+	skipped = skip_old();
 }
 
 /* Determine the SNR of the packets logged since index @from. */
@@ -672,6 +716,7 @@ static void feed_page(const struct frame *f)
 	unsigned int packets;
 
 	spectrum_feed(f->iq, FRAME);
+	demod_follow_noise(spectrum_noise());
 	rtl_feed(f->iq, FRAME, radio.khz - center, board.silent);
 
 	pthread_mutex_lock(&web_lock);
@@ -787,6 +832,9 @@ static void show_status(const struct frame *f)
 			 f->gain & 127);
 	text_add(&t, "vol %.0f%%%s  cpu %d%% gaps %d lost %u",
 		 audio.volume * 100, note, f->load, f->gaps, radio.missing);
+	if (width >= 80)
+		text_add(&t, "  computer %.0f%%, %.1f s behind",
+			 board.busy * 100, board_behind());
 	fprintf(stderr, "\r%.*s\033[K", width > 1 ? width - 1 : 1, line);
 }
 
@@ -1079,6 +1127,7 @@ static bool take_value(char option, const char *value)
 		return true;
 	case 'p':
 		radio.ppm = number(name, value, -200, 200, false);
+		radio.ppm_given = true;
 		return true;
 	case 'o':
 		board.offset = number(name, value, -45, 45, false);

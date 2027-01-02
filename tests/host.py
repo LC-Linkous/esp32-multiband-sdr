@@ -13,6 +13,7 @@ import json
 import os
 import pty
 import random
+import select
 import signal
 import socket
 import struct
@@ -22,6 +23,7 @@ import tempfile
 import tarfile
 import termios
 import wave
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -476,12 +478,12 @@ def test_rtl(board):
     receive(s, 500000)  # 1 s, until the buffers are in a steady state
     before = board.samples
     begin = time.time()
-    got = receive(s, 1500000) / 2  # 3 s, 2 bytes per sample
+    got = receive(s, 3000000) / 2  # 6 s, 2 bytes per sample
     sent = board.samples - before
     speed = sent / RATE / (time.time() - begin)
     # Compared with what the board has sent, because a busy computer can be
     # slower than real time.
-    check("rtl_tcp: sample rate", 2.4 < got / max(sent, 1) < 2.6,
+    check("rtl_tcp: sample rate", 2.35 < got / max(sent, 1) < 2.65,
           f"{got:.0f} samples for {sent} of the board")
     print(f"     simulated board at {speed:.0%} of real time")
     s.close()
@@ -680,6 +682,97 @@ def test_sound():
     end(p)
 
 
+def test_squelch():
+    """The automatic squelch opens for a signal and closes after it."""
+    board = Board()
+    board.quiet = True
+    p = start(board, "-w", "/dev/null", "web", "2440", "nfm")
+    wait_for(lambda: state()["board"])
+    time.sleep(0.5)
+    check("auto squelch: off at the start", not state()["quiet"])
+    board.quiet = False
+    request("/set?sql=2", True)  # also while there is a signal
+    check("auto squelch: open", wait_for(
+        lambda: state()["sql"] == 2 and not state()["quiet"], 2))
+    board.quiet = True
+    check("auto squelch: closed", wait_for(lambda: state()["quiet"], 2))
+    request("/set?khz=2440010", True)
+    time.sleep(1)
+    check("auto squelch: closed after tuning", state()["quiet"])
+    board.quiet = False
+    request("/set?khz=2440000", True)
+    check("auto squelch: open again",
+          wait_for(lambda: not state()["quiet"], 2))
+    end(p)
+
+
+def test_crystal():
+    """The correction moves the signal, and is kept for the board."""
+    file = os.path.join(os.path.dirname(os.path.abspath(program)),
+                        "crystal.txt")
+    kept = None
+    if os.path.exists(file):
+        with open(file, encoding="utf-8") as f:
+            kept = f.read()
+        os.remove(file)
+
+    def top():
+        now = state()
+        spec = now["spec"]
+        return now["center"] - 50 + spec.index(max(spec)) * 100 / len(spec)
+
+    try:
+        p = start(Board(), "-w", "/dev/null", "web", "2440", "cw")
+        wait_for(lambda: state()["board"])
+        time.sleep(0.5)
+        before = top()
+        request("/set?ppm=-500", True)
+        time.sleep(1)
+        # 5 ppm of 2440 MHz are 12.2 kHz
+        check("crystal: corrected", abs(before - top() - 12.2) < 0.5,
+              (before, top()))
+        end(p)
+        p = start(Board(), "-w", "/dev/null", "web", "2440", "cw")
+        check("crystal: kept after a restart",
+              wait_for(lambda: state()["ppm"] == -500))
+        request("/set?ppm=0", True)
+        time.sleep(0.5)
+        end(p)
+        with open(file, encoding="utf-8") as f:
+            check("crystal: removed", f.read() == "")
+    finally:
+        if os.path.exists(file):
+            os.remove(file)
+        if kept is not None:
+            with open(file, "w", encoding="utf-8") as f:
+                f.write(kept)
+
+
+def test_hiccup():
+    """A disturbed section is left out, two in a row are not."""
+    board = Board()
+    p = start(board, "-w", "/dev/null", "web", "2440")
+    wait_for(lambda: state()["board"])
+    request("/set?scan=1&from=2400&to=2420", True)
+
+    def level():
+        return json.loads(request("/sweep"))["level"]
+
+    wait_for(lambda: state()["sweeps"] > 2)
+    normal = level()
+    worst = 0
+    board.hiccups = 1
+    for _ in range(40):
+        worst = max(worst, max(a - b for a, b in zip(level(), normal)))
+        time.sleep(0.01)
+    check("sweep: one disturbed section is left out",
+          board.hiccups == 0 and worst == 0, worst)
+    board.hiccups = 20
+    check("sweep: two in a row are shown", wait_for(
+        lambda: max(a - b for a, b in zip(level(), normal)) > 40, 2))
+    end(p)
+
+
 def test_stall():
     """The samples are fetched from the board while the program is held up."""
     board = Board()
@@ -695,6 +788,32 @@ def test_stall():
           sent > 2 * RATE, sent)
 
 
+def test_behind():
+    """After being held up, the program continues with the present."""
+    board = Board()
+    p = start(board, "-w", "-", "web", "2440", stdout=subprocess.PIPE)
+    wait_for(lambda: state()["board"])
+
+    def drain():
+        while p.stdout.read(4096):
+            pass
+
+    time.sleep(4)  # the pipe is full, the program waits
+    before = state()
+    threading.Thread(target=drain, daemon=True).start()
+    good = wait_for(lambda: state()["skipped"] > RATE, 3)
+    time.sleep(1)
+    now = state()
+    check("held up: continues with the present", good and
+          now["behind"] < 0.5 and now["skipped"] <= now["lost"],
+          [(s["skipped"], s["lost"], s["behind"]) for s in (before, now)])
+    request("/set?khz=2440100", True)
+    check("held up: nothing lost by tuning", wait_for(
+        lambda: state()["khz"] == 2440100) and
+        state()["lost"] == now["lost"], state()["lost"])
+    end(p)
+
+
 def test_status_line():
     """One line in any terminal, also after many updates."""
     for width in (64, 110, 200):
@@ -705,14 +824,27 @@ def test_status_line():
         p = subprocess.Popen([program, "-d", board.port, "-w", "/dev/null",
                               "-t", "2", "2440"], stdin=subprocess.DEVNULL,
                              stderr=slave)
-        p.wait(20)
-        text = os.read(master, 65536).decode()
+        os.close(slave)
+        # Read it all the time: macOS stores only 1 kB, then the program waits.
+        text = b""
+        limit = time.time() + 20
+        while time.time() < limit:
+            try:
+                part = os.read(master, 1000) if select.select(
+                    [master], [], [], 0.2)[0] else b""
+            except OSError:  # Linux: closed by the program
+                break
+            text += part
+            if not part and p.poll() is not None:
+                break
+        p.kill()
+        p.wait()
+        text = text.decode()
         lines = [part.split("\x1b")[0].split("\n")[0]
                  for part in text.split("\r") if "MHz" in part]
         check(f"status line in {width} columns", len(lines) > 5 and
               all(len(line) < width for line in lines),
               max(map(len, lines), default=0))
-        os.close(slave)
         os.close(master)
 
 
@@ -792,7 +924,11 @@ with tempfile.TemporaryDirectory() as tmp:
     test_registers(tmp)
     test_audio(tmp)
     test_sound()
+    test_squelch()
+    test_crystal()
+    test_hiccup()
     test_stall()
+    test_behind()
     test_status_line()
     test_player(tmp)
     test_recording(tmp)

@@ -20,7 +20,7 @@
  * @mode: AM ... CW
  * @gain: gain index, 0 to 79, -1: automatic
  * @vol: volume, percent
- * @sql: squelch enabled
+ * @sql: squelch, see demod_set_squelch()
  * @scan: sweep enabled, instead of reception
  * @from: start of the sweep, MHz
  * @to: end of the sweep, MHz
@@ -34,6 +34,7 @@
  * @hold: keep the LO while tuning, see struct board
  * @dc: DC notch enabled
  * @antenna: ANTENNA_...
+ * @ppm: correction of the crystal, 0.01 ppm
  * @speaker: the program plays the sound, 0: a browser does, see web_sound()
  */
 struct settings {
@@ -55,6 +56,7 @@ struct settings {
 	int hold;
 	int dc;
 	int antenna;
+	int ppm;
 	int speaker;
 };
 
@@ -75,6 +77,7 @@ enum {
 	SET_PPM = 1 << 12,
 	SET_ANTENNA = 1 << 13,
 	SET_SPEAKER = 1 << 14,
+	SET_CRYSTAL = 1 << 15,
 };
 
 /* Requests to start and stop recordings, bits in @record of struct web. */
@@ -104,6 +107,10 @@ enum { LINK_NONE, LINK_ON, LINK_OFF };
  * @gaps: interruptions of the sampling on the board
  * @lost: samples lost in transfer
  * @unsent: those of them that the board could not send in time
+ * @skipped: those of them that the program skipped, as it was too slow
+ * @quiet: the squelch mutes the sound
+ * @busy: share of the time in which the program is busy
+ * @behind: delay of the program, s
  * @db: level within the channel filter, dB relative to 1 LSB
  * @center: center frequency of @spec, kHz
  * @spec: spectrum in dB relative to 1 LSB, ascending frequency
@@ -139,6 +146,10 @@ struct web {
 	int gaps;
 	unsigned int lost;
 	unsigned int unsent;
+	unsigned int skipped;
+	bool quiet;
+	double busy;
+	double behind;
 	double db;
 	double center;
 	float spec[SPECTRUM];
@@ -162,6 +173,7 @@ const char *web_program_dir(void);
 void web_sound(const int16_t *data, int n);
 bool web_start(int port, bool everyone);
 void spectrum_reset(void);
+float spectrum_noise(void);
 void spectrum_feed(const int16_t iq[][2], int n);
 int spectrum_snr(double off, double half);
 

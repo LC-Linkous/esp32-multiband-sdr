@@ -125,6 +125,20 @@ static bool may_stay(const struct range *r, double khz, double reach)
 	       fabs(khz - board.center) <= reach;
 }
 
+/* Return: age of the oldest samples that are not processed yet, s. */
+double board_behind(void)
+{
+	return (double)serial_waiting(board.fd) / sizeof(struct frame) * FRAME /
+	       FS;
+}
+
+/* Discard what is waiting, to continue with the present. */
+void board_skip(void)
+{
+	serial_discard(board.fd);
+	in_len = 0;
+}
+
 /* Discard all state that depends on the previous frequency. */
 static void forget_samples(void)
 {
@@ -186,6 +200,8 @@ void board_tune(double khz, int gain)
 	tuning = pll * 2 + range->divider;
 	if (tuning == last_tuning && gain == last_gain)
 		return;
+	/* What is waiting was received on the previous frequency. */
+	board_skip();
 	if (!board_command("\nT %ld %d %d\n", pll, range->divider, gain))
 		return;
 	last_tuning = tuning;
@@ -405,9 +421,39 @@ void sweep_start(int gain, double ppm)
 	board_retune();
 }
 
+/* Mean rise of bins @from to @to, compared to the previous sweep, 0.5 dB. */
+static int rise(const uint8_t *now, const uint8_t *old, int from, int to)
+{
+	int i, sum = 0;
+
+	for (i = from; i < to; i++)
+		sum += now[i] - old[i];
+	return sum / (to - from);
+}
+
+/**
+ * is_hiccup() - does a section contain a disturbance from the chip itself?
+ * @now: its levels
+ * @old: levels of the previous sweep
+ *
+ * Seldom, a section is strong close to the LO, which is its lower edge, and
+ * 20 MHz away from it, a quarter of the sample rate. This is the same at every
+ * frequency, so that it cannot be received. Cause unknown.
+ */
+static bool is_hiccup(const uint8_t *now, const uint8_t *old)
+{
+	const int peak = 224; /* bin 20 MHz from the LO, see sweep_hop() */
+	const int top = rise(now, old, peak - 4, peak + 5);
+
+	return old[peak] && top > 24 && rise(now, old, 0, 40) > 20 &&
+	       top > rise(now, old, 170, 200) + 8 &&
+	       top > rise(now, old, 240, HOP_LEVELS) + 8;
+}
+
 /* Store a section. Those that do not match the current sweep are dropped. */
 static void take_hop(const struct sweep_frame *h)
 {
+	static int hiccup = -1; /* section that was left out last */
 	int r, a, b, place;
 	int first = 0; /* index of the first section of this range */
 
@@ -419,7 +465,16 @@ static void take_hop(const struct sweep_frame *h)
 		if (h->mhz < a || h->mhz >= b || (h->mhz - a) % HOP)
 			continue;
 		place = first + (a - ranges[r].min) / HOP + (h->mhz - a) / HOP;
-		memcpy(sweep.level + place * HOP_LEVELS, h->level, HOP_LEVELS);
+		/* Two in a row are taken for a signal. */
+		if (place != hiccup &&
+		    is_hiccup(h->level, sweep.level + place * HOP_LEVELS)) {
+			hiccup = place;
+		} else {
+			if (place == hiccup)
+				hiccup = -1;
+			memcpy(sweep.level + place * HOP_LEVELS, h->level,
+			       HOP_LEVELS);
+		}
 		sweep.mhz = h->mhz;
 		if (h->mhz == last_hop)
 			sweep.count++;
@@ -633,7 +688,9 @@ static size_t is_cut(const uint8_t *p, size_t n, size_t size)
  */
 struct frame *board_read(int ms)
 {
+	static double since, waited;
 	static struct frame f;
+	double begin, now;
 	size_t skip, size, cut;
 	bool samples;
 	int n;
@@ -675,7 +732,15 @@ struct frame *board_read(int ms)
 		in_len -= skip;
 		memmove(in, in + skip, in_len);
 
+		begin = seconds_now();
 		n = serial_read(board.fd, in + in_len, sizeof(in) - in_len, ms);
+		now = seconds_now();
+		waited += now - begin;
+		if (now - since > 1) {
+			board.busy = 1 - fmin(1, waited / (now - since));
+			since = now;
+			waited = 0;
+		}
 		if (n <= 0)
 			return NULL;
 		in_len += n;

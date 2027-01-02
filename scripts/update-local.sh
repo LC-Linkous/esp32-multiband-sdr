@@ -4,9 +4,9 @@
 # Copy a version from the folder build into the repository, so that it can be
 # used without a release:
 #
-#	scripts/build-firmware.sh v0.11.0
-#	scripts/build-windows.sh v0.11.0
-#	scripts/update-local.sh v0.11.0
+#	scripts/build-firmware.sh v0.12.0
+#	scripts/build-windows.sh v0.12.0
+#	scripts/update-local.sh v0.12.0
 #
 # windows/local: program and flash tool. src/firmware/bin: firmware. Older
 # versions of the firmware stay.

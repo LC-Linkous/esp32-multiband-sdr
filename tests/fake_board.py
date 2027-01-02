@@ -61,6 +61,8 @@ class Board:
         # Block 0x62. Only the bits in KEPT can be changed.
         self.registers = {16: 0x17, 17: 0x20, 18: 0x01, 2: 0x40}
         self.upset = False  # by bit 0 of register 2, until it is tuned again
+        self.quiet = False  # the carrier is switched off
+        self.hiccups = 0  # disturbed sections that are still to come
         self.broken = False  # the antenna makes no difference in sweeps
         self.opened = None
         self.antenna = 0
@@ -246,11 +248,12 @@ class Board:
         sent = 0
         while self.job is job and not self.stopped:
             iq = []
+            now = 0 if self.quiet else level
             for i in range(count, count + FRAME):
                 angle = 2 * math.pi * ((turn * i) % 1)
-                iq += [int(level * math.cos(angle)) +
+                iq += [int(now * math.cos(angle)) +
                        random.randint(-noise, noise),
-                       int(level * math.sin(angle)) +
+                       int(now * math.sin(angle)) +
                        random.randint(-noise, noise)]
             count += FRAME
             sent += FRAME
@@ -280,6 +283,12 @@ class Board:
                 if self.antenna or self.broken:
                     # 20 dB less, down to the noise of the receiver
                     level = [max(v - 40, 60) for v in level]
+                if self.hiccups:
+                    # Strong at the lower edge, and 20 MHz from the LO
+                    self.hiccups -= 1
+                    level = [min(255, v + 30 + max(0, 50 - i // 2) +
+                                 50 * (abs(i - 224) < 9))
+                             for i, v in enumerate(level)]
                 with self.lock:
                     if self.job is not job:
                         return

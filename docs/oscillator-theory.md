@@ -134,7 +134,7 @@ handles this in two ways:
 ## 7. Crystal error
 
 The PLL is a multiple of the 40 MHz crystal, so its relative error applies to every receive frequency. 1 ppm is 0.43 kHz at 433 MHz and
-2.4 kHz at 2.4 GHz. The original board needed `-p -9.9`. With a XIAO, a handheld radio at 445 to 449 MHz appeared 2.0 to 2.5 kHz too high, which `-p -5` corrects: `src/run -p -5 web`. To measure yours, tune to a crystal-independent signal of known frequency: the
+2.4 kHz at 2.4 GHz. The original board needed `-p -9.9`. With a XIAO, a handheld radio at 445 to 449 MHz appeared 2.0 to 2.5 kHz too high, which is an error of -5 ppm. To correct it, press *Calibrate* on the page while a transmitter with a known frequency is received. The correction is kept in `crystal.txt` next to the program. Or start the program with `-p -5`. To measure yours, tune to a crystal-independent signal of known frequency: the
 harmonics of the on-board crystal shift together with the error and do not reveal it.
 
 ## Sources

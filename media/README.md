@@ -6,7 +6,7 @@
 | `system-current` | the same for the current code of this fork |
 | `page.png` | the web page of this fork, 1 January 2027. Simulated board, calculated signals |
 | `tuning-gap.png` | the wide view at a gap between two ranges, 1 January 2027. Measured with a XIAO ESP32-C6, onboard antenna |
-| `handheld-446.png` | a handheld radio at 446.000 MHz, 1 January 2027, saved with *Picture*. Measured with a XIAO ESP32-C6, onboard antenna |
+| `handheld-446.png` | a handheld radio at 446.000 MHz with voice, 1 January 2027, saved with *Picture*. Measured with a XIAO ESP32-C6, onboard antenna |
 | `original/` | images of the original project by Konrad Beckmann, unmodified. Do not edit or replace them |
 | `original/badges/` | badges of the original README, with the [MIT license](original/badges/LICENSE-MIT) of Shields.io |
 
