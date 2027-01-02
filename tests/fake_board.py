@@ -261,7 +261,12 @@ class Board:
                 if self.job is job:
                     self._write(self._frame(iq, count))
                     self.samples += FRAME
-            time.sleep(max(0, start + sent / RATE - time.time()))
+            early = start + sent / RATE - time.time()
+            if early < -0.5:
+                # After a pause of the computer: continue with the present,
+                # as a real board. It cannot send faster than it receives.
+                start -= early
+            time.sleep(max(0, early))
         return count
 
     def _turns(self, job):

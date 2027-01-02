@@ -1,11 +1,15 @@
 # Changelog
 
 Changes of this fork relative to the [original project](docs/original-project.md), newest first. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There are no releases yet, so everything is under *Unreleased*.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). What is not released yet is under *Unreleased*.
 
 Entries marked **Reflash** require writing the firmware to the board again.
 
 ## Unreleased
+
+## v0.12.0 - 1 January 2027
+
+The first release. What was tested is in the [release notes](docs/releases/v0.12.0.md).
 
 ### Added
 
@@ -86,6 +90,7 @@ Entries marked **Reflash** require writing the firmware to the board again.
 
 ### Fixed
 
+- The test of the `rtl_tcp` sample rate failed if the computer paused for a few seconds, for example on macOS in the CI.
 - `./flash` ended without any message where `/bin/sh` is dash, as on Debian and Ubuntu. It now runs in bash, and says so if ESP-IDF is
   missing or cannot be set up.
 - `./run web` ended on Linux because there is no direct audio output. It now continues without audio.

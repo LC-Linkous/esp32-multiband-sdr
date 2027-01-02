@@ -14,8 +14,8 @@
 No soldering, no extra parts. It covers 363 to 7321 MHz, with [gaps](#frequencies-it-can-tune-to), and **only receives.**
 
 <p align="center">
-<img src="media/page.png" width="75%" alt="The web page: connection to the board at the top, receiver controls on the left, spectrum and waterfall with six radio channels on the right"><br>
-<sub>The page with a simulated board and made-up signals.</sub>
+<img src="media/page.png" width="90%" alt="The web page: connection to the board at the top, receiver controls on the left, and a strong signal at 446 MHz in spectrum and waterfall"><br>
+<sub>A handheld radio at 446 MHz, received with a XIAO ESP32-C6 and its onboard antenna.</sub>
 </p>
 
 **[What you can receive](#what-you-can-receive)** · **[What you need](#what-you-need)** · **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[About this fork](#about-this-fork)** · **[Documentation](#documentation)**
@@ -89,7 +89,7 @@ The XIAO has a switch between its antenna and the connector. On the page, choose
 |---|---|
 | **Onboard** | the antenna on the board, made for 2.4 GHz. Selected at the start |
 | **U.FL** | your own antenna on the small round connector, for example one for 433 MHz. Without an antenna there, you receive very little |
-| **Off** | no antenna, as a check: a signal that stays as strong comes from the board itself, not from the air |
+| **Off** | no antenna, as a check: signals from the air get weaker. A line that stays as strong probably comes from the board itself |
 
 The firmware recognizes the XIAO by itself. On other boards, the setting is hidden.
 
@@ -102,7 +102,7 @@ Only needed once, and again for a new version. Flashing replaces what was on the
 
 **Connect the board.** The XIAO has one USB port. On boards with two, use the one marked **USB**. No other tools are needed. Close the receiver program, then choose one way:
 
-> **No release, or an old one?** Take the firmware from the most recent [GitHub release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, or if it is not recent, a few recent backups are in [`src/firmware/bin`](src/firmware/bin), with their checksums.
+> **Other versions?** All are under [Releases](https://github.com/LC-Linkous/esp32-multiband-sdr/releases). The last three firmware files are also in [`src/firmware/bin`](src/firmware/bin), with their checksums.
 
 **Windows, in an IDE or a terminal** (suggested)
 
@@ -126,7 +126,7 @@ To choose where the files come from, run `setup.bat` first:
 It shows the full path of everything it uses.
 
 **Windows, without Git or a terminal**
-1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest). If there is none, use *Code* > *Download ZIP* on the [main page](https://github.com/LC-Linkous/esp32-multiband-sdr), and its folder `windows`.
+1. Download `esp32-multiband-sdr-windows-….zip` from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest).
 2. Right-click it and choose *Extract All*.
 3. Double-click **`flash-board.bat`**. It finds the board by itself.
 
@@ -317,14 +317,17 @@ At 445 and 449 MHz, the difference was similar, 2.0 to 2.5 kHz. This is the erro
 [Crystal error](docs/oscillator-theory.md#7-crystal-error).</sub>
 
 **Is it a signal, or the board?** A thin, steady line at a multiple of 40 MHz, such as 800, 960, 1200 or 1880 MHz, is the crystal of the board. Press
-**Antenna on** at the top, or the key X, to switch the antenna off: what stays comes from the board itself. Signals from outside usually change over time. Phone towers are wide blocks with sharp edges, Wi-Fi is
+**Antenna on** at the top, or the key X, to switch the antenna off: signals from outside get weaker. Strong ones do not disappear, as the board itself picks up a little. Signals from outside usually change over time. Phone towers are wide blocks with sharp edges, Wi-Fi is
 short stripes approx. 20 MHz wide, and Bluetooth LE small dots at 2402, 2426 and 2480 MHz.
 
-### All ranges over time
+**Phone towers from 2110 to 2180 MHz,** with the antenna on and off:
 
-<img src="media/original/sweep3d.png" width="100%" alt="3D plot of 363 to 7321 MHz over 5 minutes, with signals from a handheld transceiver, cellular base stations, Wi-Fi and Bluetooth">
+<img src="media/phone-towers.png" width="100%" alt="Two waterfalls from 2060 to 2260 MHz. With the antenna on, there are bright flickering blocks from 2110 to 2180 MHz. With the antenna off, they are weaker. The thin lines of the crystal stay">
 
-<sub>Measured by the original project. Orange and blue: reception verified. Gray: unverified.</sub>
+<sub>Measured with a XIAO ESP32-C6 and its onboard antenna, 1 January 2027. Without the antenna, the blocks are 2 to 4 dB weaker on
+average, estimated from the colors. The thin lines at multiples of 40 MHz, for example 2080 and 2240 MHz, come from the crystal of the board.</sub>
+
+A measurement of all ranges by the original project is in [its description](docs/original-project.md).
 
 ## About this fork
 

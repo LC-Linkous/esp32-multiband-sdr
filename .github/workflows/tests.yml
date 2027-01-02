@@ -178,6 +178,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: release-files
@@ -188,6 +189,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           (cd release && sha256sum -c SHA256SUMS.txt)
+          ls release/*-"$GITHUB_REF_NAME".bin release/*-"$GITHUB_REF_NAME".zip
           gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
             --title "$GITHUB_REF_NAME" \
-            --notes "Built from this tag by GitHub Actions. Installation: see the quick start in the README. State here what was tested on a board."
+            --notes-file "docs/releases/$GITHUB_REF_NAME.md"

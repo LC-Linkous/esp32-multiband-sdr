@@ -41,4 +41,5 @@ cp "$from/$firmware" "$to"
 (cd "$to" && sha256sum -- *.bin >SHA256SUMS.txt)
 
 echo "Updated. Enter $version in windows/setup.bat, windows/local/README.md and"
-echo "src/firmware/bin/README.md as well."
+echo "src/firmware/bin/README.md as well. The text of the release is"
+echo "docs/releases/$version.md."

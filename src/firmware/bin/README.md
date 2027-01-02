@@ -1,10 +1,10 @@
 # Backups of the ready-made firmware
 
-**Take the firmware from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest) if you can.** This folder is for when there is no release yet, or when it is older than the versions here. It holds the last few versions only.
+**Take the firmware from the [latest release](https://github.com/LC-Linkous/esp32-multiband-sdr/releases/latest) if you can.** This folder holds the last three versions, also those that were not released.
 
 | Version | Date | Tested on a board |
 |---|---|---|
-| [v0.12.0](v0.12.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
+| [v0.12.0](v0.12.0) | 1 January 2027 | yes, XIAO ESP32-C6, on Windows and Debian Linux. Same source as v0.3.0, only the version differs |
 | [v0.11.0](v0.11.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 | [v0.10.0](v0.10.0) | 1 January 2027 | not yet. Same source as v0.3.0, only the version differs |
 

@@ -475,15 +475,21 @@ def test_rtl(board):
     second, greeting = rtl_connect()
     check("rtl_tcp: second client is rejected", greeting == b"", greeting)
     second.close()
-    receive(s, 500000)  # 1 s, until the buffers are in a steady state
-    before = board.samples
-    begin = time.time()
-    got = receive(s, 3000000) / 2  # 6 s, 2 bytes per sample
-    sent = board.samples - before
-    speed = sent / RATE / (time.time() - begin)
     # Compared with what the board has sent, because a busy computer can be
-    # slower than real time.
-    check("rtl_tcp: sample rate", 2.35 < got / max(sent, 1) < 2.65,
+    # slower than real time. Up to three times: when the program is held up,
+    # it leaves out samples to continue with the present. A wrong rate fails
+    # each time.
+    for _ in range(3):
+        receive(s, 500000)  # 1 s, until the buffers are in a steady state
+        before = board.samples
+        begin = time.time()
+        got = receive(s, 3000000) / 2  # 6 s, 2 bytes per sample
+        sent = board.samples - before
+        speed = sent / RATE / (time.time() - begin)
+        good = 2.35 < got / max(sent, 1) < 2.65
+        if good:
+            break
+    check("rtl_tcp: sample rate", good,
           f"{got:.0f} samples for {sent} of the board")
     print(f"     simulated board at {speed:.0%} of real time")
     s.close()
